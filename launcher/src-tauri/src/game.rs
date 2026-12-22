@@ -11,6 +11,7 @@ use crate::args::{server_address, Launch, Session};
 use crate::auth::Auth;
 use crate::channel::{self, Source};
 use crate::crash::{self, Private, Summary};
+use crate::ending;
 use crate::error::{AppError, Result};
 use crate::fsx;
 use crate::gamelog::{redact, Level, LogBuffer, LogLine};
@@ -71,6 +72,14 @@ struct CrashRecord {
     summary: Summary,
     report: Option<String>,
     log: String,
+    /// How the process ended and how long it ran. Empty in records from before beta 4.
+    #[serde(default)]
+    ending: String,
+    #[serde(default)]
+    lasted: String,
+    /// What Windows noted about the crash.
+    #[serde(default)]
+    notes: String,
 }
 
 /// Lines the game prints once its window is up.
@@ -352,18 +361,29 @@ impl Game {
             .and_then(|p| std::fs::read(p).ok())
             .map(|d| String::from_utf8_lossy(&d).into_owned());
         let diagnosis = crash::diagnose(&format!("{}\n{log}", written.unwrap_or_default()));
-        let detail = diagnosis
-            .cause
+        let ending = ending::describe(exit.status);
+        let notes = ending::windows_notes(Duration::ZERO);
+        let ended = ending::cause(&ending, &notes);
+        // With no report, what Windows says of the crash is worth more than an old line in the log.
+        let cause = if report.is_none() && !notes.is_empty() {
+            ended.or(diagnosis.cause)
+        } else {
+            diagnosis.cause.or(ended)
+        };
+        let detail = cause
             .clone()
             .unwrap_or_else(|| "Copy the crash report and open an issue".into());
         let record = CrashRecord {
             summary: Summary {
                 at: millis(),
-                cause: diagnosis.cause,
+                cause,
                 r#mod: diagnosis.r#mod,
             },
             report: report.map(|p| p.to_string_lossy().into_owned()),
             log,
+            ending,
+            lasted: ending::lasted(started.elapsed().unwrap_or_default()),
+            notes,
         };
         if let Err(error) = fsx::write_json(&self.paths.logs().join("last-crash.json"), &record) {
             eprintln!("crash record: {error}");
@@ -389,11 +409,39 @@ impl Game {
         })?;
         let report = record.report.and_then(|p| std::fs::read(p).ok());
         let report = report.map(|d| String::from_utf8_lossy(&d).into_owned());
-        let text = format!(
-            "{}\n\n--- game log ---\n{}",
-            report.unwrap_or_default(),
-            record.log
+        let settings = Settings::load(&self.paths);
+        let mut text = format!(
+            "Gooseify {} on {}, {} MB, extra Java arguments: {}\n",
+            env!("CARGO_PKG_VERSION"),
+            self.platform.key(),
+            settings.memory_mb,
+            Some(settings.jvm_args.as_str())
+                .filter(|a| !a.is_empty())
+                .unwrap_or("none"),
         );
+        if !record.ending.is_empty() {
+            text += &format!(
+                "The game ran for {} and ended with {}\n",
+                record.lasted, record.ending
+            );
+        }
+        text += &format!(
+            "\n{}\n",
+            report
+                .as_deref()
+                .unwrap_or("Neither Minecraft nor Java wrote a crash report")
+        );
+        if cfg!(windows) {
+            let ago = Duration::from_millis(millis().saturating_sub(record.summary.at));
+            let notes = Some(record.notes)
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| ending::windows_notes(ago));
+            let notes = Some(notes.as_str())
+                .filter(|n| !n.is_empty())
+                .unwrap_or("Nothing");
+            text += &format!("\n--- what Windows noted ---\n{notes}\n");
+        }
+        text += &format!("\n--- game log ---\n{}", record.log);
         let mut names: Vec<String> = self.auth.accounts().into_iter().map(|a| a.name).collect();
         names.extend(
             std::env::var("USER")

@@ -63,7 +63,8 @@ const RULES: &[(&str, &str)] = &[
         "The graphics driver couldn't open the game. Update your graphics driver",
     ),
     (
-        r"(?i)EXCEPTION_ACCESS_VIOLATION|SIGSEGV[\s\S]*(ig\w+|nvoglv|atio\w*|AppleMetalOpenGLRenderer)|(nvoglv(32|64)|atio6axx|ig\w*icd64)\.dll",
+        // Only the frame at fault: Java's file also lists every library in use, always with a driver among them.
+        r"(?i)#\s+C\s+\[(nvoglv|atio|atig|ig\w+\.dll|AppleMetalOpenGLRenderer|GLEngine)",
         "The graphics driver crashed. Update your graphics driver",
     ),
     (
@@ -76,7 +77,7 @@ const RULES: &[(&str, &str)] = &[
     ),
     (
         r"A fatal error has been detected by the Java Runtime",
-        "Java itself crashed. Update your graphics driver, then use Repair in settings",
+        crate::ending::JAVA_CRASHED,
     ),
 ];
 
@@ -182,11 +183,36 @@ pub struct Private {
 static ADDRESS_PATH: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(r"(?i)([/\\](?:Users|home)[/\\])[^/\\\s:;]+").ok());
 
-/// Chat lines are dropped; paths, names and tokens are blanked.
+/// Leaves out chat, but says when there was some: the last line may be the only sign of how long the game ran on.
+/// A message can have several lines, of which only the first is marked.
+fn without_chat(text: &str) -> Vec<String> {
+    let mut kept = Vec::new();
+    let (mut chat, mut time) = (0, "");
+    for line in text.lines().chain(["["]) {
+        if line.contains("[CHAT]") {
+            chat += 1;
+            time = line.split(' ').next().unwrap_or_default();
+            continue;
+        }
+        let starts = ["[", "#", "\t", "Exception", "Caused by"];
+        if chat > 0 && !starts.iter().any(|s| line.starts_with(s)) {
+            continue;
+        }
+        if chat > 0 {
+            let messages = if chat == 1 { "message" } else { "messages" };
+            kept.push(format!("{time} ({chat} chat {messages} left out)"));
+            chat = 0;
+        }
+        kept.push(line.to_owned());
+    }
+    kept.pop();
+    kept
+}
+
+/// Chat is left out; paths, names and tokens are blanked.
 pub fn sanitize(text: &str, private: &Private) -> String {
-    let lines: Vec<String> = text
-        .lines()
-        .filter(|l| !l.contains("[CHAT]"))
+    let lines: Vec<String> = without_chat(text)
+        .iter()
         .map(|line| {
             let mut line = redact(line, &[]);
             if let Some(home) = private.home.as_ref().filter(|h| h.len() > 1) {
@@ -225,6 +251,8 @@ mod tests {
         assert!(
             cause("# A fatal error has been detected\n# C  [nvoglv64.dll+0x1]").contains("driver")
         );
+        let java = "# A fatal error has been detected by the Java Runtime Environment:\n# EXCEPTION_ACCESS_VIOLATION\n# V  [jvm.dll+0x266470]\nDynamic libraries:\nnvoglv64.dll";
+        assert!(cause(java).starts_with("Java itself"));
         assert_eq!(diagnose("all is well"), Diagnosis::default());
     }
 
@@ -246,6 +274,23 @@ mod tests {
         let found = diagnose(log);
         assert_eq!(found.r#mod.as_deref(), Some("zoomify"));
         assert!(found.cause.unwrap().contains("clashes"));
+    }
+
+    #[test]
+    fn chat_leaves_only_its_time() {
+        let log = "[16:00:01] [a/INFO]: one\n[16:00:02] [a/INFO]: [CHAT] ----\n  secret\n[16:00:09] [a/INFO]: [CHAT] hi\n# A fatal error\n#\n[16:00:10] [a/INFO]: [CHAT] bye\nsecret";
+        assert_eq!(
+            sanitize(log, &Private::default())
+                .lines()
+                .collect::<Vec<_>>(),
+            [
+                "[16:00:01] [a/INFO]: one",
+                "[16:00:09] (2 chat messages left out)",
+                "# A fatal error",
+                "#",
+                "[16:00:10] (1 chat message left out)",
+            ]
+        );
     }
 
     #[test]

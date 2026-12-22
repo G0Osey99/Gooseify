@@ -7,6 +7,7 @@ pub mod channel;
 mod commands;
 pub mod crash;
 pub mod download;
+pub mod ending;
 pub mod error;
 pub mod fsx;
 pub mod game;
