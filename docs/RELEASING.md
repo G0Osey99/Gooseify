@@ -5,6 +5,9 @@ Push a tag and `.github/workflows/build.yml` builds, tests and publishes it:
 1. Write the notes in `docs/releases/v0.1.0-beta.1.md`.
 2. Tag it: `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`. A version with a `-` is a pre-release.
 
+Check that the last build of `main` passed on Apple silicon first. GitHub is often short of those machines, so a release
+builds that installer on an Intel Mac and doesn't wait for the test on the real thing.
+
 The tag's version is written into the mod and the launcher during the build, so nothing has to be bumped by hand.
 To change it in the repository too: `node tools/version.mjs 0.1.0-beta.1`.
 

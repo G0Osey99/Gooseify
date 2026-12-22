@@ -58,8 +58,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, name: macos-arm64, bundles: "app,dmg" }
           - { os: macos-15-intel, name: macos-x64, bundles: "app,dmg" }
+          # Built on Intel as well: GitHub is often short of Apple silicon machines. The apple-silicon job tests it.
+          - { os: macos-15-intel, name: macos-arm64, bundles: "app,dmg", target: aarch64-apple-darwin }
           - { os: windows-latest, name: windows-x64, bundles: nsis }
     runs-on: ${{ matrix.os }}
     env:
@@ -75,6 +76,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: launcher/src-tauri
+          key: ${{ matrix.name }}
       - uses: actions/download-artifact@v8
         with:
           name: mod
@@ -92,6 +94,7 @@ jobs:
           npm test
           npm run build
       - name: Check the launcher
+        if: ${{ !matrix.target }}
         working-directory: launcher/src-tauri
         shell: bash
         run: |
@@ -108,21 +111,24 @@ jobs:
         run: |
           signed=false
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$GOOSEIFY_UPDATE_PUBLIC_KEY" ]; then signed=true; fi
-          npx tauri build --bundles ${{ matrix.bundles }} \
+          target="${{ matrix.target }}"
+          if [ -n "$target" ]; then rustup target add "$target"; fi
+          npx tauri build ${target:+--target "$target"} --bundles ${{ matrix.bundles }} \
             --config "{\"bundle\":{\"createUpdaterArtifacts\":$signed},\"plugins\":{\"updater\":{\"pubkey\":\"$GOOSEIFY_UPDATE_PUBLIC_KEY\"}}}"
           version=$(node -p "require('./package.json').version")
           base="Gooseify-$version-${{ matrix.name }}"
           mkdir ../release
-          cd src-tauri/target/release/bundle
+          out="$(cd ../release && pwd)"
+          cd "src-tauri/target/${target:+$target/}release/bundle"
           if [ -d dmg ]; then
-            cp dmg/*.dmg ../../../../../release/"$base.dmg"
+            cp dmg/*.dmg "$out/$base.dmg"
             if $signed; then
-              cp macos/*.app.tar.gz ../../../../../release/"$base.app.tar.gz"
-              cp macos/*.app.tar.gz.sig ../../../../../release/"$base.app.tar.gz.sig"
+              cp macos/*.app.tar.gz "$out/$base.app.tar.gz"
+              cp macos/*.app.tar.gz.sig "$out/$base.app.tar.gz.sig"
             fi
           else
-            cp nsis/*-setup.exe ../../../../../release/"$base-setup.exe"
-            if $signed; then cp nsis/*-setup.exe.sig ../../../../../release/"$base-setup.exe.sig"; fi
+            cp nsis/*-setup.exe "$out/$base-setup.exe"
+            if $signed; then cp nsis/*-setup.exe.sig "$out/$base-setup.exe.sig"; fi
           fi
       - uses: actions/upload-artifact@v7
         with:
@@ -132,6 +138,7 @@ jobs:
 
       # The real game, installed by the launcher with every speed mod and played from a script.
       - name: Install the game
+        if: ${{ !matrix.target }}
         shell: bash
         run: node tools/playtest.mjs --install
       - name: Software OpenGL
@@ -145,6 +152,7 @@ jobs:
           $java = Get-ChildItem launcher/src-tauri/target/playtest/java -Recurse -Filter javaw.exe | Select-Object -First 1
           Copy-Item mesa/x64/*.dll $java.DirectoryName
       - name: Play
+        if: ${{ !matrix.target }}
         shell: bash
         env:
           PLAYTEST_INSTALLED: "1"
@@ -153,6 +161,38 @@ jobs:
         if: always()
         with:
           name: playtest-${{ matrix.name }}
+          path: playtest/
+          if-no-files-found: ignore
+
+  # A release doesn't wait for this one, so look at it before pushing a tag.
+  apple-silicon:
+    needs: mod
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/src-tauri
+      - uses: actions/download-artifact@v8
+        with:
+          name: mod
+      - name: Check the launcher
+        working-directory: launcher
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          cd src-tauri && cargo test
+      - name: Play
+        run: node tools/playtest.mjs mod/src/dev/scripts/smoke.txt playtest 240
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: playtest-macos-arm64
           path: playtest/
           if-no-files-found: ignore
 
