@@ -73,6 +73,8 @@ public final class Harness {
     private static final List<Thread> WRITERS = new ArrayList<>();
     private static boolean loaded;
     private static int wait;
+    /** Frames drawn since the last command. */
+    private static int drawn;
     private static String shot;
     private static String fpsLabel;
     private static long fpsUntil;
@@ -112,11 +114,13 @@ public final class Harness {
             return;
         }
         if (wait > 0) {
-            wait--;
+            // A wait ends after a frame: on a slow machine all its ticks can pass between two, and a screen needs one to take keys.
+            if (wait > 1 || drawn > 0) wait--;
             return;
         }
         if (shot != null || fpsLabel != null) return;
         String line = SCRIPT.peek();
+        drawn = 0;
         if (run(mc, line.split(" "), line)) SCRIPT.poll();
     }
 
@@ -410,6 +414,7 @@ public final class Harness {
     }
 
     public static void frame(Minecraft mc) {
+        drawn++;
         long now = System.nanoTime();
         if (fpsLabel != null) {
             if (frameCount < frames.length) frames[frameCount++] = now - last;
