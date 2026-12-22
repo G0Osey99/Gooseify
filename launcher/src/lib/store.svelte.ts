@@ -212,7 +212,7 @@ export class Store {
     this.settings = { ...before, ...patch }
     const ok = await this.run(async () => (this.settings = await this.backend.call('settings_set', { patch })))
     if (!ok) this.settings = before
-    else if (this.settings.channel !== before.channel) await this.checkUpdate()
+    else if (this.settings.channel !== before.channel) await Promise.all([this.checkUpdate(), this.loadNews()])
   }
 
   async toggleMod(id: string, enabled: boolean): Promise<void> {

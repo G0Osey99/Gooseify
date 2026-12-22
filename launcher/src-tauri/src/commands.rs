@@ -207,7 +207,8 @@ pub async fn server_status(address: String) -> Result<ServerStatus> {
 #[tauri::command]
 pub async fn news(game: App<'_>) -> Result<Vec<NewsItem>> {
     let cache = game.paths.cache().join("news.json");
-    Ok(news::news(&game.http, news::RELEASES, &cache).await)
+    let channel = Settings::load(&game.paths).channel;
+    Ok(news::news(&game.http, news::RELEASES, &cache, channel).await)
 }
 
 #[tauri::command]

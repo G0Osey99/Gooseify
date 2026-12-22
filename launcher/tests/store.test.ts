@@ -53,11 +53,12 @@ describe('store', () => {
     expect(call).toHaveBeenCalledWith('update_check')
   })
 
-  it('looks for updates again after a change of channel', async () => {
+  it('looks for updates and release notes again after a change of channel', async () => {
     const { store, call } = fakeBackend({ settings_set: () => ({ ...settings, channel: 'stable' }) })
     store.settings = { ...settings, channel: 'beta' } as never
     await store.saveSettings({ channel: 'stable' })
     expect(call).toHaveBeenCalledWith('update_check')
+    expect(call).toHaveBeenCalledWith('news')
   })
 
   it('keeps the sign-in error on screen', async () => {
