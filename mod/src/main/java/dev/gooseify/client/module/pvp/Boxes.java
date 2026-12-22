@@ -2,9 +2,10 @@ package dev.gooseify.client.module.pvp;
 
 import net.minecraft.client.render.vertex.BufferBuilder;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 
 /** Boxes in the world, as lines or faces, added to a buffer the caller has begun. */
-final class Boxes {
+public final class Boxes {
     private Boxes() {
     }
 
@@ -31,6 +32,19 @@ final class Boxes {
         quad(buffer, argb, b.minX, b.maxY, b.maxZ, b.maxX, b.maxY, b.maxZ, b.maxX, b.maxY, b.minZ, b.minX, b.maxY, b.minZ);
         quad(buffer, argb, b.maxX, b.minY, b.minZ, b.minX, b.minY, b.minZ, b.minX, b.maxY, b.minZ, b.maxX, b.maxY, b.minZ);
         quad(buffer, argb, b.minX, b.minY, b.maxZ, b.maxX, b.minY, b.maxZ, b.maxX, b.maxY, b.maxZ, b.minX, b.maxY, b.maxZ);
+    }
+
+    /** One face of the block whose lowest corner is at x, y, z, seen from outside, for GL_QUADS. */
+    public static void face(BufferBuilder buffer, Direction side, double x, double y, double z, int argb) {
+        double X = x + 1, Y = y + 1, Z = z + 1;
+        switch (side) {
+            case WEST -> quad(buffer, argb, x, y, z, x, y, Z, x, Y, Z, x, Y, z);
+            case EAST -> quad(buffer, argb, X, y, Z, X, y, z, X, Y, z, X, Y, Z);
+            case DOWN -> quad(buffer, argb, x, y, z, X, y, z, X, y, Z, x, y, Z);
+            case UP -> quad(buffer, argb, x, Y, Z, X, Y, Z, X, Y, z, x, Y, z);
+            case NORTH -> quad(buffer, argb, X, y, z, x, y, z, x, Y, z, X, Y, z);
+            case SOUTH -> quad(buffer, argb, x, y, Z, X, y, Z, X, Y, Z, x, Y, Z);
+        }
     }
 
     private static void quad(BufferBuilder buffer, int argb, double... corners) {

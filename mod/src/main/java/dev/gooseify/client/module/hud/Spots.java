@@ -46,8 +46,13 @@ public final class Spots {
         return new Place(1, 0, 0, 4);
     }
 
+    /** Right under a boss bar, since it's the one to keep an eye on. */
+    public static Place heightLimit() {
+        return new Place(1, 0, 0, 38);
+    }
+
     static Place direction() {
-        return new Place(1, 0, 0, 44);
+        return new Place(1, 0, 0, 64);
     }
 
     static Place armour() {
@@ -57,6 +62,16 @@ public final class Spots {
     /** Above the armour, and growing up from there. */
     static Place effects() {
         return new Place(1, 2, 316, 150);
+    }
+
+    /** Under the chat, and left of the item count. */
+    public static Place resources() {
+        return new Place(0, 2, EDGE, 29);
+    }
+
+    /** Between the armour and the game panel. */
+    public static Place upgrades() {
+        return new Place(2, 2, 190, EDGE);
     }
 
     static Place heldCount() {

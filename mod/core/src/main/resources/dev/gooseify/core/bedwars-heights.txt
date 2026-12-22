@@ -1,0 +1,218 @@
+# Bed Wars maps and the first height you can't build at, so the highest block goes one below it.
+#
+# The heights come from the Hypixel Wiki (hypixel.fandom.com) and its contributors, under CC BY-SA 3.0
+# (creativecommons.org/licenses/by-sa/3.0), and so does this list. They were collected by proxhy
+# (github.com/proxhyhq/proxhy, assets/bedwars_maps.json at 66f1620, August 2026), under this licence:
+#
+#   MIT License
+#
+#   Copyright (c) 2024 Kavi Bidlack
+#
+#   Permission is hereby granted, free of charge, to any person obtaining a copy
+#   of this software and associated documentation files (the "Software"), to deal
+#   in the Software without restriction, including without limitation the rights
+#   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+#   copies of the Software, and to permit persons to whom the Software is
+#   furnished to do so, subject to the following conditions:
+#
+#   The above copyright notice and this permission notice shall be included in all
+#   copies or substantial portions of the Software.
+#
+#   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+#   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+#   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+#   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+#   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+#   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+#   SOFTWARE.
+
+acropolis = 101
+acropora = 99
+aetius = 95
+airshow = 101
+alaric = 98
+amazon = 94
+ambush = 102
+antenna = 89
+apollo = 99
+aqil = 91
+aquarium = 111
+arcade = 91
+archway = 87
+arid = 84
+artemis = 97
+ashfire = 121
+ashore = 95
+atlas prime = 95
+babylon = 107
+beeeee = 102
+bio-hazard = 96
+blitzen = 111
+blizzard bay = 93
+bloom = 100
+blossom = 97
+boardwalk = 93
+boletum = 86
+bucket bay = 92
+build site = 97
+bunnywars = 100
+burrow = 101
+carapace = 95
+cascade = 88
+casita = 94
+catalyst = 102
+cauldron = 100
+chained = 91
+chalk cliffs = 108
+cliffside = 101
+coastal = 90
+comet = 116
+crimson = 106
+crogorm = 124
+crypt = 96
+cryptic = 105
+daolong = 91
+darkened = 82
+deadwood = 84
+deposit = 82
+dockyard = 98
+dragon light = 96
+dragonstar = 101
+dreamgrove = 116
+duye = 95
+easter basket = 94
+easter garden = 99
+eastwood = 101
+echo ruins = 98
+egg factory = 93
+egg hunt = 101
+egg run = 99
+enchanted = 101
+entangle = 96
+extinction = 96
+fang outpost = 100
+fireplace = 96
+fort doon = 140
+foxtrots = 95
+frogiton = 91
+frost = 122
+frosted = 91
+fruitbrawl = 101
+gardens = 102
+gateway = 129
+gelato = 81
+ghoulish = 87
+gingerbread = 107
+glacier = 106
+graveship = 124
+grotto = 101
+hanging gardens = 108
+harvest = 84
+harvesting = 96
+hell temple = 115
+highland peaks = 89
+hollow = 89
+holmgang = 98
+horizon = 101
+impere = 105
+infinite = 89
+invasion = 116
+ironclad = 88
+ivory castle = 111
+jurassic = 95
+katsu = 97
+keep = 62
+kubo = 92
+lectus = 91
+lighthouse = 111
+lightstone = 96
+lions temple = 104
+loft = 83
+lost temple = 92
+lotice = 91
+lotus = 90
+lunarhouse = 111
+meadow = 81
+meso = 96
+mirage = 87
+montipora = 99
+mortuus = 91
+mosdalr = 105
+mystery = 93
+nebuc = 106
+nostalgia = 97
+nutcracker = 99
+obelisk = 115
+ominosity = 124
+orbit = 97
+orchestra = 107
+orchid = 87
+orientwood = 101
+paladin = 99
+pantheon = 97
+paradox = 85
+pavilion = 98
+pernicious = 91
+pharaoh = 96
+picnic = 121
+planet 98 = 106
+playground = 101
+polygon = 94
+pool party = 87
+pumpkin bay = 86
+raze = 89
+relic = 91
+rise = 97
+rooftop = 92
+rooted = 96
+salmon bay = 91
+sanctum = 92
+sandcastle = 103
+santa's rush = 93
+scareshow = 101
+scorched sands = 93
+seraph = 95
+serenity = 94
+shark attack = 95
+siege = 109
+silver birch = 115
+sky festival = 95
+sky rise = 91
+slumber = 94
+snails = 91
+snowkeep = 96
+snowy square = 96
+solace = 101
+speedway = 91
+springtide = 87
+station = 113
+steampumpkin = 100
+steampunk = 100
+stilted = 81
+stonekeep = 96
+sunflower = 96
+swashbuckle = 86
+symphonic = 107
+temple = 107
+tengshe = 101
+terminal = 88
+terraced = 90
+tigris = 107
+tinselbury = 101
+toro = 93
+treenan = 96
+trick or yeet = 95
+turtle cove = 99
+tuzi = 92
+unchained = 91
+unturned = 93
+urban plaza = 84
+usagi = 97
+varyth = 105
+vigilante = 88
+waterfall = 101
+whiskers = 88
+yandi = 81
+yue = 102
+zarzul = 115
+zen plaza = 84

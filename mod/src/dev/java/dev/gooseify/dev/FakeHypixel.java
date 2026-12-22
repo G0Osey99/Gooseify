@@ -8,7 +8,9 @@ import dev.gooseify.core.Clock;
 import dev.gooseify.core.game.GooseifyCore;
 import dev.gooseify.core.net.Http;
 import dev.gooseify.dev.mixin.PlayNetworkHandlerAccessor;
+import dev.gooseify.dev.mixin.PlayerInfoInvoker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.living.player.RemoteClientPlayerEntity;
 import net.minecraft.client.network.PlayerInfo;
 import net.minecraft.entity.living.ArmorStandEntity;
 import net.minecraft.network.packet.s2c.play.TitlesS2CPacket;
@@ -101,7 +103,9 @@ final class FakeHypixel {
         for (String[] p : PLAYERS) {
             String name = name(mc, p), id = "bw" + p[1];
             UUID uuid = uuid(name);
-            online.put(uuid, new PlayerInfo(new GameProfile(uuid, name)));
+            PlayerInfo info = new PlayerInfo(new GameProfile(uuid, name));
+            ((PlayerInfoInvoker) info).dev$setPing(new int[]{-1, 24, 61, 118, 236, 480, 1204}[online.size() % 7]);
+            online.put(uuid, info);
             Team team = board.getTeam(id) != null ? board.getTeam(id) : board.addTeam(id);
             team.setPrefix("\u00a7" + p[1].charAt(0) + "\u00a7l" + p[1].charAt(1) + " \u00a7r\u00a7" + p[1].charAt(0));
             board.addMemberToTeam(name, id);
@@ -116,6 +120,23 @@ final class FakeHypixel {
             stand.setInvisible(true);
             mc.world.forceEntity(-1000 - i, stand);
         }
+    }
+
+    static void pregame(Minecraft mc, String map) {
+        sidebar(mc, "&e&lBED WARS", "&712/22/26  &8m12A", "", "&fMap: &a" + map, "&fPlayers: &a7/8", "", "&fStarting in &a5s", "", "&fMode: &aDoubles", "", "&ewww.hypixel.net");
+    }
+
+    static void bridge(Minecraft mc) {
+        sidebar(mc, "&e&lDUELS", "&712/22/26 &8m26CU", "", "&fTime Left: &a14:47", "", "&c[R] &7\u2b24\u2b24\u2b24\u2b24\u2b24", "&9[B] &7\u2b24\u2b24\u2b24\u2b24\u2b24", "",
+                "&fKills: &a0", "&fGoals: &a0", "", "&fMode: &aBridge Duel", "&fOverall Winstreak: &a1", "&fMode Winstreak: &a2", "", "&ewww.hypixel.net");
+    }
+
+    /** One of the players above, standing in the world. */
+    static void player(Minecraft mc, String name, double ahead, double aside) {
+        RemoteClientPlayerEntity player = new RemoteClientPlayerEntity(mc.world, new GameProfile(uuid(name), name));
+        double yaw = Math.toRadians(mc.player.yaw);
+        player.setPosition(mc.player.x - Math.sin(yaw) * ahead + Math.cos(yaw) * aside, mc.player.y, mc.player.z + Math.cos(yaw) * ahead + Math.sin(yaw) * aside);
+        mc.world.forceEntity(-2000 - name.hashCode() % 1000, player);
     }
 
     private static void sidebar(Minecraft mc, String title, String... lines) {

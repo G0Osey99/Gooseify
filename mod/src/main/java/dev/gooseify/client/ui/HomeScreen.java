@@ -7,6 +7,7 @@ import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
 import dev.gooseify.client.hud.Hud;
 import dev.gooseify.client.module.Modules;
+import dev.gooseify.client.module.pvp.PvpMods;
 import net.minecraft.client.gui.screen.menu.multiplayer.ConnectScreen;
 import net.minecraft.client.gui.screen.menu.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.menu.options.OptionsScreen;
@@ -53,6 +54,7 @@ public final class HomeScreen extends GooseScreen {
         if (ui.button("quit", "Quit", x + (each + 8) * 2, y, each, 38, Ui.Style.PLAIN)) minecraft.stop();
 
         c.text("Version " + Gooseify.version(), x, height - 28, 12, Theme.MUTED);
+        PvpMods.NICK_HIDER.refresh();
         String name = minecraft.getSession().getUsername();
         c.right("Signed in as " + name, width - 28, height - 28, 12, Weight.MEDIUM, Theme.MUTED);
     }

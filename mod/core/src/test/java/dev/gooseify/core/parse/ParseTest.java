@@ -78,6 +78,7 @@ class ParseTest {
     void sidebarPlaces() {
         assertEquals(Place.UNKNOWN, Sidebar.read(List.of(), "").place());
         var pregame = read("", "12/21/26 m181CJ", "Map: Lighthouse", "Players: 3/8", "Waiting...");
+        assertEquals("Lighthouse", pregame.map());
         assertEquals(Place.PREGAME, pregame.place());
         assertEquals("m181CJ", pregame.serverId());
         assertEquals(Place.GAME, read("", "12/21/26 m181CJ", "R Red: 12", "B Blue: 9", "Kills: 0").place());
@@ -146,6 +147,12 @@ class ParseTest {
         assertTrue(waiting.mode() == GameMode.DUELS && waiting.place() == Place.PREGAME);
         assertEquals("Bridge", Duels.name(waiting.duel()));
         assertEquals(Place.HUB, read("DUELS", "12/21/26 L2A", "Tokens: 10").place());
+        // As Hypixel had them on 12/22/26.
+        assertEquals(Place.HUB, read("DUELS", "12/22/26 L2E", "", "Duel other players with:", "/duel <player>", "", "Tokens: 44,277", "", "Overall Winstreak: 1",
+                "Best Winstreak: 13", "", "Overall Wins: 977", "Overall Kills: 530", "", "www.hypixel.net").place());
+        var bridge = read("DUELS", "12/22/26 m26CU", "", "Time Left: 14:47", "", "[R] \u2b24\u2b24\u2b24\u2b24\u2b24", "[B] \u2b24\u2b24\u2b24\u2b24\u2b24", "", "Kills: 0", "Goals: 0", "",
+                "Mode: Bridge Duel", "Overall Winstreak: 1", "Mode Winstreak: 2", "", "www.hypixel.net");
+        assertTrue(bridge.mode() == GameMode.DUELS && bridge.place() == Place.GAME);
         assertEquals(GameMode.DUELS, read("SKYWARS", "Mode: SkyWars Duel", "Players left: 2").mode());
         assertEquals(GameMode.DUELS, read("BED WARS DUEL", "R Red: 1", "B Blue: 1", "Mode: Bed Wars Duel").mode());
         assertEquals(GameMode.SKYWARS, read("SKYWARS", "Players left: 9", "Mode: Doubles").mode());
@@ -224,6 +231,14 @@ class ParseTest {
         assertTrue(r.isPlayer("Me", (char) 0, "Me"));
         r.clear();
         assertTrue(r.isPlayer("vs08r6jxn4", (char) 0, "Me"));
+    }
+
+    @Test
+    void tooHigh() {
+        assertTrue(ChatLines.tooHigh("Build height limit reached!"));
+        assertFalse(ChatLines.tooHigh("Goose: Build height limit reached!"));
+        assertFalse(ChatLines.tooHigh("Build limit reached!"));
+        assertFalse(ChatLines.tooHigh("You cannot build any further down!"));
     }
 
     @Test

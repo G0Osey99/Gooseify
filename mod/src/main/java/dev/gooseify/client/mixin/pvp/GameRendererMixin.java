@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.gooseify.client.hypixel.HypixelMods;
 import dev.gooseify.client.module.pvp.PvpMods;
 import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
 import net.minecraft.client.render.Culler;
@@ -88,6 +89,12 @@ public class GameRendererMixin {
     }
 
     // --- World ---
+
+    /** Once everything in the world is drawn, stained glass included. */
+    @Inject(method = "render(IFJ)V", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V", args = "ldc=hand"))
+    private void gooseify$topBlocks(int pass, float tickDelta, long limit, CallbackInfo ci) {
+        HypixelMods.HEIGHT_LIMIT.renderBlocks(tickDelta);
+    }
 
     @Inject(method = "renderWorld", at = @At("HEAD"))
     private void gooseify$worldStarts(float tickDelta, long limit, CallbackInfo ci) {

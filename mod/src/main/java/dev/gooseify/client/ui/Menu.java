@@ -36,6 +36,11 @@ public final class Menu extends GooseScreen {
         Minecraft.getInstance().openScreen(new Menu(null));
     }
 
+    public static void open(Page page) {
+        current = page;
+        open();
+    }
+
     /** Opens straight at one module's settings. */
     public static void openAt(Module module, Screen back) {
         current = MODS;

@@ -7,6 +7,7 @@ import dev.gooseify.client.hud.Hud;
 import dev.gooseify.client.hud.HudModule;
 import dev.gooseify.client.hud.Place;
 import dev.gooseify.client.hypixel.ApiKeys;
+import dev.gooseify.client.hypixel.HypixelMods;
 import dev.gooseify.client.module.Module;
 import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.module.pvp.ChatLines;
@@ -20,6 +21,7 @@ import dev.gooseify.client.ui.Notices;
 import dev.gooseify.client.util.Pointer;
 import dev.gooseify.dev.mixin.ScreenInvoker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.game.ChatScreen;
 import net.minecraft.client.gui.screen.menu.GameMenuScreen;
 import net.minecraft.client.gui.screen.menu.TitleScreen;
@@ -32,6 +34,7 @@ import net.minecraft.client.gui.screen.menu.options.VideoOptionsScreen;
 import net.minecraft.client.gui.screen.menu.world.SelectWorldScreen;
 import net.minecraft.client.options.KeyBinding;
 import net.minecraft.client.options.ServerListEntry;
+import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
 import net.minecraft.text.LiteralText;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.gen.WorldGeneratorType;
@@ -117,6 +120,20 @@ public final class Harness {
         if (run(mc, line.split(" "), line)) SCRIPT.poll();
     }
 
+    private static void realKey(Minecraft mc, int key, int typed) {
+        try {
+            for (Object[] field : new Object[][]{{"eventKey", key}, {"eventCharacter", typed}, {"eventKeyState", true}, {"eventRepeat", false}}) {
+                var f = org.lwjgl.input.Keyboard.class.getDeclaredField((String) field[0]);
+                f.setAccessible(true);
+                f.set(null, field[1]);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        if (mc.screen == null) KeyBinding.click(key);
+        if (mc.screen != null) mc.screen.handleKeyboard();
+    }
+
     /** Returns false to try the same command again next tick. */
     private static boolean run(Minecraft mc, String[] a, String line) {
         switch (a[0]) {
@@ -153,6 +170,24 @@ public final class Harness {
             case "hypixel" -> FakeHypixel.start(mc);
             case "apikey" -> ApiKeys.set(ApiKeys.Service.HYPIXEL, a.length > 1 ? a[1] : "");
             case "bedwars" -> FakeHypixel.game(mc);
+            // pregame <map>: the lobby before that game, which is the only place that says which map it is.
+            case "pregame" -> FakeHypixel.pregame(mc, line.substring(8));
+            case "bridge" -> FakeHypixel.bridge(mc);
+            // player <name> <metres ahead> <metres to the side>
+            case "player" -> FakeHypixel.player(mc, a[1], Double.parseDouble(a[2]), Double.parseDouble(a[3]));
+            // above-hotbar <text>: as a server writes it there
+            case "above-hotbar" -> mc.getNetworkHandler().handleChatMessage(new ChatMessageS2CPacket(new LiteralText(line.substring(13)), (byte) 2));
+            case "placing" -> HypixelMods.HEIGHT_LIMIT.placing(mc.world, new net.minecraft.util.math.BlockPos(0, Integer.parseInt(a[1]), 0), net.minecraft.block.Blocks.WOOL);
+            case "tab-text" -> {
+                mc.gui.getPlayerTabOverlay().setHeader(new LiteralText("\u00a7bYou are playing on \u00a7eTEST.HYPIXEL"));
+                mc.gui.getPlayerTabOverlay().setFooter(new LiteralText("\u00a7aRanks, boosters and more\n\u00a7cat the store"));
+            }
+            // tooltip <lines>: a screen with a description that long. wheel <1 up, -1 down>: as if the mouse was over it.
+            case "tooltip" -> mc.openScreen(new TooltipScreen(Integer.parseInt(a[1])));
+            case "wheel" -> {
+                PvpMods.TOOLTIPS.scrolled(Integer.parseInt(a[1]));
+                wait = 2;
+            }
             case "receive" -> FakeHypixel.receive(mc, line.substring(8));
             case "big-title" -> FakeHypixel.bigTitle(mc, line.substring(10));
             case "say" -> mc.player.sendChat(line.substring(4));
@@ -215,6 +250,13 @@ public final class Harness {
             case "state" -> say(String.format("STATE sprint=%b sneak=%b yaw=%.1f pitch=%.1f x=%.2f z=%.2f perspective=%d focused=%b active=%b screen=%s slot=%d",
                     mc.player.isSprinting(), mc.player.isSneaking(), mc.player.yaw, mc.player.pitch, mc.player.x, mc.player.z, mc.options.perspective,
                     mc.focused, Display.isActive(), mc.screen, mc.player.inventory.selectedSlot));
+            // screen <class name, or none>: fails the playtest if something else is open
+            case "screen" -> {
+                String open = mc.screen == null ? "none" : mc.screen.getClass().getSimpleName();
+                if (!open.equals(a[1])) say("CHECK FAILED: the screen is " + open + ", not " + a[1]);
+            }
+            // real-key <key>: through the keyboard's own event, handled in the order Minecraft.tick does it
+            case "real-key" -> realKey(mc, code(a[1]), a[1].length() == 1 ? Character.toLowerCase(a[1].charAt(0)) : 0);
             case "click" -> {
                 int x = Integer.parseInt(a[1]), y = Integer.parseInt(a[2]);
                 ((ScreenInvoker) mc.screen).dev$mouseClicked(x, y, 0);
@@ -323,6 +365,22 @@ public final class Harness {
             default -> throw new IllegalArgumentException("Unknown harness command: " + line);
         }
         return true;
+    }
+
+    private static final class TooltipScreen extends Screen {
+        private final List<String> text = new ArrayList<>();
+
+        TooltipScreen(int lines) {
+            for (int i = 1; i <= lines; i++) text.add(i == 1 ? "\u00a76Heavily Enchanted Sword" : "\u00a77Line " + i + " of the description");
+        }
+
+        @Override
+        public void render(int mouseX, int mouseY, float tickDelta) {
+            renderBackground();
+            // As an auction's time left does.
+            if (text.size() > 1) text.set(1, "\u00a77Ends in: " + System.currentTimeMillis() / 100 % 1000);
+            renderTooltip(text, width / 2 - 80, height / 2);
+        }
     }
 
     /** A key by LWJGL's name, or MOUSE0 and MOUSE1 for the buttons. */

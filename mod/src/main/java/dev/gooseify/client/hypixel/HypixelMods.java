@@ -159,10 +159,15 @@ public final class HypixelMods {
     static final PlayerTable TABLE = new PlayerTable();
     static final SessionHud SESSION = new SessionHud();
     static final GameHud GAME = new GameHud();
+    public static final HeightLimit HEIGHT_LIMIT = new HeightLimit();
+    static final Resources RESOURCES = new Resources();
+    static final Upgrades UPGRADES = new Upgrades();
     static final QuestsHud QUESTS = new QuestsHud();
     static final Tab TAB = new Tab();
+    public static final NametagStats NAMETAGS = new NametagStats();
     static final Chat CHAT = new Chat();
     static final Alerts ALERTS = new Alerts();
+    public static final Quickplay QUICKPLAY = new Quickplay();
     static final AutoGg AUTO_GG = new AutoGg();
     static final Requeue REQUEUE = new Requeue();
 
@@ -170,7 +175,9 @@ public final class HypixelMods {
     }
 
     public static void register() {
-        for (Module module : new Module[]{STATS, TABLE, SESSION, GAME, QUESTS, TAB, CHAT, ALERTS, AUTO_GG, REQUEUE}) Modules.add(module);
+        for (Module module : new Module[]{STATS, TABLE, SESSION, GAME, HEIGHT_LIMIT, RESOURCES, UPGRADES, QUESTS,
+                TAB, NAMETAGS, CHAT, ALERTS, QUICKPLAY, AUTO_GG, REQUEUE}) Modules.add(module);
+        Menu.addPage(QUICKPLAY.page());
         Menu.addPage(new StatsPage());
     }
 

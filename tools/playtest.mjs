@@ -51,7 +51,7 @@ writeFileSync(join(shots, 'game.log'), output)
 const lines = output.split('\n')
 for (const line of lines.filter((l) => l.includes('[harness]'))) console.log(line)
 
-const trouble = /failed injection check|InvalidInjection|InvalidMixin|MixinTransformerError|MixinApplyError|SHOT FAILED|\[harness\] TIMEOUT|Reported exception|at dev\.gooseify\./
+const trouble = /failed injection check|InvalidInjection|InvalidMixin|MixinTransformerError|MixinApplyError|SHOT FAILED|CHECK FAILED|\[harness\] TIMEOUT|Reported exception|at dev\.gooseify\./
 const bad = lines.filter((l) => trouble.test(l))
 for (const line of bad.slice(0, 40)) console.error(line)
 if (bad.length || !output.includes('[harness] DONE')) {

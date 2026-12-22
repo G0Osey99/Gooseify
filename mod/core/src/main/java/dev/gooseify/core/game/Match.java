@@ -5,6 +5,7 @@ import dev.gooseify.core.parse.LiveGame;
 import dev.gooseify.core.parse.PartyList;
 import dev.gooseify.core.parse.Place;
 import dev.gooseify.core.parse.Rosters;
+import dev.gooseify.core.parse.TeamUpgrades;
 import dev.gooseify.core.stats.GameMode;
 import dev.gooseify.core.stats.Hypixel;
 import dev.gooseify.core.stats.Playing;
@@ -21,6 +22,7 @@ final class Match {
     final Rosters.Game roster = new Rosters.Game();
     final LiveGame live = new LiveGame();
     final PartyList party = new PartyList();
+    final TeamUpgrades upgrades = new TeamUpgrades();
 
     Place place = Place.UNKNOWN;
     GameMode mode = GameMode.BEDWARS;
@@ -30,6 +32,8 @@ final class Match {
     String sidebarServer = ""; // the sidebar's id for the server you're on; "" until it shows one
     String leftServer = "";    // its id for the last one: still shown for a moment after you've moved
     String newServer = "";     // an id that doesn't fit where you should be, seen once
+    String map = "";           // from the pregame lobby; the game's own sidebar doesn't say
+    private LeftGame leftGame = new LeftGame("", "", TeamUpgrades.View.NONE);
     private long movedAt;
 
     /** The key encounters count games by: the server from "Sending you to", else the sidebar's id. */
@@ -53,9 +57,12 @@ final class Match {
         parties.clear();
         roster.clear();
         live.clear();
+        upgrades.clear();
+        map = "";
     }
 
     void movedTo(String to, long now) {
+        if (gameHere && !sidebarServer.isEmpty()) leftGame = new LeftGame(sidebarServer, map, upgrades.view());
         forgetPlayers();
         bedwars = 0;
         server = to;
@@ -65,6 +72,16 @@ final class Match {
         newServer = "";
         pregameHere = gameHere = false;
     }
+
+    /** In a game: if it's the one you last left, what was known about it. */
+    void backIn() {
+        if (sidebarServer.isEmpty() || !sidebarServer.equals(leftGame.server)) return;
+        if (map.isEmpty()) map = leftGame.map;
+        if (upgrades.view().isEmpty()) upgrades.restore(leftGame.upgrades);
+        leftGame = new LeftGame("", "", TeamUpgrades.View.NONE);
+    }
+
+    private record LeftGame(String server, String map, TeamUpgrades.View upgrades) {}
 
     boolean isPlayer(String name) { return players.contains(name); }
 

@@ -1,6 +1,7 @@
 package dev.gooseify.client.mixin;
 
 import dev.gooseify.client.hypixel.ChatTagger;
+import dev.gooseify.client.hypixel.HypixelMods;
 import dev.gooseify.client.hypixel.StatsEngine;
 import dev.gooseify.client.module.Modules;
 import net.minecraft.client.network.handler.ClientPlayNetworkHandler;
@@ -19,7 +20,10 @@ public class ClientPlayNetworkHandlerMixin {
     /** Chat lines only: type 2 is the text above the hotbar. */
     @Inject(method = "handleChatMessage", cancellable = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/network/packet/s2c/play/ChatMessageS2CPacket;getType()B"))
     private void gooseify$chat(ChatMessageS2CPacket packet, CallbackInfo ci) {
-        if (packet.getType() == 2) return;
+        if (packet.getType() == 2) {
+            HypixelMods.HEIGHT_LIMIT.heard(Formatting.strip(packet.getMessage().getFormattedString()));
+            return;
+        }
         String formatted = packet.getMessage().getFormattedString();
         boolean hide = StatsEngine.chat(formatted);
         if (Modules.chat(formatted, Formatting.strip(formatted)) || hide) ci.cancel();

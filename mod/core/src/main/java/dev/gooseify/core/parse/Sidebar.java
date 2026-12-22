@@ -13,11 +13,11 @@ import java.util.regex.Pattern;
  * What the sidebar scoreboard says. mode: also in that mode's lobby; Bed Wars anywhere else. serverId: from the date
  * line ("12/21/26 m181CJ"). teams: in the game. tiers: 1 to 3 from the next event, 0 if unknown. teamMode: more than
  * one player a team (known in the pregame lobby). foreign: a language this can't read. eventIn, gameTime: seconds, -1
- * if unknown. bedwars: the size, from a pregame lobby.
+ * if unknown. bedwars: the size, from a pregame lobby. map: its name, also from there, "" if unknown.
  */
 public record Sidebar(Place place, GameMode mode, int duel, String serverId, int teams, int diamondTier, int emeraldTier,
         boolean teamMode, boolean foreign, List<Team> beds, String event, int eventIn, int gameTime, int bedwars,
-        boolean dream, boolean privateGame) {
+        boolean dream, boolean privateGame, String map) {
 
     /** left: players still in, once the bed is gone. */
     public record Team(char letter, boolean bed, int left, boolean yours) {
@@ -25,7 +25,7 @@ public record Sidebar(Place place, GameMode mode, int duel, String serverId, int
     }
 
     public static final Sidebar NONE = new Sidebar(Place.UNKNOWN, GameMode.BEDWARS, 0, "", 0, 0, 0, false, false, List.of(),
-            "", -1, -1, 0, false, false);
+            "", -1, -1, 0, false, false, "");
 
     // Bed Wars' timetable: the next event says which tiers the generators are at, and how long the game has run.
     private record Event(String name, int at, int diamond, int emerald) {}
@@ -59,7 +59,7 @@ public record Sidebar(Place place, GameMode mode, int duel, String serverId, int
     // What the lines had.
     private static final class Found {
         final List<Team> beds = new ArrayList<>();
-        String serverId = "", event = "", modeLine = "";
+        String serverId = "", event = "", modeLine = "", mapName = "";
         int teams, most, like, diamond, emerald, eventIn = -1, gameTime = -1;
         boolean anyTeam, players, map, left, opponent, clock, streaks, dream, privateGame;
 
@@ -73,6 +73,7 @@ public record Sidebar(Place place, GameMode mode, int duel, String serverId, int
             Matcher id = ID.matcher(l);
             if (serverId.isEmpty() && id.find()) serverId = id.group(1);
             String s = Text.lower(l).stripLeading();
+            if (s.startsWith("map: ")) mapName = l.strip().substring(5).strip();
             words(s);
             events(l, s);
         }
@@ -146,7 +147,7 @@ public record Sidebar(Place place, GameMode mode, int duel, String serverId, int
 
         private Sidebar result(Place place, GameMode mode, int duel, boolean teamMode, boolean foreign, int size) {
             return new Sidebar(place, mode, duel, serverId, teams, diamond, emerald, teamMode, foreign, List.copyOf(beds), event,
-                    eventIn, gameTime, size, dream, privateGame);
+                    eventIn, gameTime, size, dream, privateGame, mapName);
         }
     }
 

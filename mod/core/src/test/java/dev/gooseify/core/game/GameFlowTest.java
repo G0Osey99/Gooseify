@@ -147,6 +147,52 @@ class GameFlowTest {
     }
 
     @Test
+    void mapAndUpgradesLastAsLongAsTheGame() {
+        h.go("mini1B", Place.PREGAME, "m1B");
+        assertEquals("X", snapshot().map());
+        h.place(Place.GAME, "m1B");
+        h.say(Harness.START);
+        h.say("Bob purchased Alarm Trap");
+        h.say("Goose purchased Reinforced Armor II");
+        h.say("Al: Bob purchased Heal Pool");
+        assertEquals("X", snapshot().map());
+        assertEquals(java.util.List.of("Alarm"), snapshot().upgrades().traps());
+        assertEquals(1, snapshot().upgrades().tiers().size());
+        h.say("Red Bed: Alarm trap set off by Bob from Blue team!");
+        h.core.title("TRAP TRIGGERED!", "Your Alarm Trap has been set off!");
+        assertTrue(snapshot().upgrades().traps().isEmpty());
+
+        // Out to a lobby and back into the same game.
+        h.go("bedwarslobby1", Place.HUB, "L1");
+        assertTrue(snapshot().upgrades().isEmpty() && snapshot().map().isEmpty());
+        h.go("mini1B", Place.GAME, "m1B");
+        assertEquals("X", snapshot().map());
+        assertEquals(1, snapshot().upgrades().tiers().size());
+
+        h.go("mini7C", Place.GAME, "m7C");
+        assertTrue(snapshot().upgrades().isEmpty() && snapshot().map().isEmpty());
+    }
+
+    @Test
+    void learnsHowHighAMapGoes() {
+        h.core.buildRefused(100);
+        h.go("mini1B", Place.PREGAME, "m1B");
+        h.core.buildRefused(100);
+        assertEquals(0, snapshot().buildLimit());
+        h.place(Place.GAME, "m1B");
+        h.core.buildRefused(100);
+        assertEquals(100, snapshot().buildLimit());
+
+        duel("5D");
+        assertEquals(0, snapshot().buildLimit());
+    }
+
+    private Snapshot snapshot() {
+        h.core.tick();
+        return h.core.snapshot();
+    }
+
+    @Test
     void theLobbyFollowsYou() {
         h.go("mini2A", Place.PREGAME, "m2A");
         h.startTab("m2A", "A", "B");

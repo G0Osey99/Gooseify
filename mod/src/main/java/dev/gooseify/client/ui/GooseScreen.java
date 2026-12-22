@@ -10,6 +10,8 @@ import org.lwjgl.input.Mouse;
 public abstract class GooseScreen extends Screen {
     protected final Ui ui = new Ui();
     private final long opened = System.nanoTime();
+    /** Minecraft also hands a screen the key press that opened it, and its repeats while it's held. Those aren't for the screen. */
+    private boolean drawn, pressed;
 
     protected abstract void draw(Ui ui, float width, float height);
 
@@ -23,6 +25,7 @@ public abstract class GooseScreen extends Screen {
 
     @Override
     public void init() {
+        drawn = pressed = false;
         Keyboard.enableRepeatEvents(true);
     }
 
@@ -34,6 +37,7 @@ public abstract class GooseScreen extends Screen {
 
     @Override
     public final void render(int mouseX, int mouseY, float tickDelta) {
+        drawn = true;
         handleInputs();
         if (minecraft.screen != this) return;
         ui.begin(minecraft.height);
@@ -57,6 +61,9 @@ public abstract class GooseScreen extends Screen {
 
     @Override
     public void handleKeyboard() {
+        if (!drawn) return;
+        pressed |= Keyboard.getEventKeyState() && !Keyboard.isRepeatEvent();
+        if (!pressed) return;
         if (Keyboard.getEventKeyState()) keyPressed(Keyboard.getEventCharacter(), Keyboard.getEventKey());
         minecraft.handleGuiKeyBindings();
     }

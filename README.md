@@ -6,6 +6,7 @@ A Minecraft 1.8.9 client for Hypixel and PvP, for macOS and Windows. Free and op
 - **Fast.** Runs on Java 25 with Argentum, Cera, Sarcio and other speed mods set up for you, natively on Apple silicon.
 - **One menu.** Press Right Shift for every mod, the HUD editor and your profiles.
 - **Hypixel stats built in.** Stats for everyone in your lobby, Bed Wars timers, session stats, tags and notes. No injecting.
+- **Made for Bed Wars and duels.** Your resources and team upgrades on screen, blocks at the height limit darkened, and any game two clicks away on the Play page.
 
 > Not affiliated with or endorsed by Hypixel, Mojang or Microsoft. You need to own Minecraft: Java Edition.
 
@@ -38,5 +39,7 @@ cd launcher && npm install && npm run tauri dev
 ## Credits
 
 Gooseify is under the [MIT licence](LICENSE). The speed mods belong to their authors and are downloaded from Modrinth, unchanged: Argentum, Argentum Extras, Cera and Sarcio (QuicksilverMC), Pylon, Async Logger, Exploint, Dynamic FPS, Slipstream, GLA and Windows Priority Boost. Built on [Ornithe](https://ornithemc.net), Fabric Loader, Tauri and Svelte, with the Inter and Lucide fonts.
+
+The Bed Wars height limits come from the [Hypixel Wiki](https://hypixel.fandom.com) and its contributors, collected by [proxhy](https://github.com/proxhyhq/proxhy) (MIT). [That list](mod/core/src/main/resources/dev/gooseify/core/bedwars-heights.txt) is under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0).
 
 Looking for the old injected overlay? It's now [Gooseify Overlay](https://github.com/G0Osey99/Gooseify-Overlay).

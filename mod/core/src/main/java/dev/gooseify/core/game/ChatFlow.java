@@ -64,6 +64,7 @@ final class ChatFlow {
         if (match.mode == GameMode.BEDWARS) {
             services.session().gameStarted();
             match.live.clear();
+            match.upgrades.clear();
         }
         services.session().startClock(match.mode);
         autoplay.gameStarted();
@@ -126,6 +127,7 @@ final class ChatFlow {
     private void followGame(String msg) {
         if (match.mode != GameMode.BEDWARS || match.place != Place.GAME || !ChatLines.isServerLine(msg)) return;
         match.live.onLine(msg, match::isPlayer, services.session().self(), services.clock().millis());
+        match.upgrades.onLine(msg);
     }
 
     // Someone said your name: their stats, once per person every few minutes.

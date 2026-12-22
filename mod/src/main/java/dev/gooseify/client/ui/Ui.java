@@ -471,11 +471,10 @@ public final class Ui {
     }
 
     /** Characters typed this frame while nothing had the focus, so a page can start searching. */
-    public String typedText() {
-        if (focused != null || popup != null || Screen.isControlDown()) return "";
-        StringBuilder out = new StringBuilder();
-        for (Typed t : typed) if (t.character > ' ' && t.character < 127) out.append(t.character);
-        return out.toString();
+    public boolean startsTyping() {
+        if (focused != null || popup != null || Screen.isControlDown()) return false;
+        for (Typed t : typed) if (t.character > ' ' && t.character != 127) return true;
+        return false;
     }
 
     public boolean keyTyped(int key) {

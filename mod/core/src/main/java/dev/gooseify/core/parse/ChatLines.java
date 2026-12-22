@@ -75,6 +75,12 @@ public final class ChatLines {
         return isServerLine(plain) && (plain.contains("WINNER!") || DUEL_SUMMARY.matcher(plain).matches());
     }
 
+    /** "Build height limit reached!", in chat or above the hotbar. */
+    public static boolean tooHigh(String plain) {
+        String lower = Text.lower(plain).strip();
+        return lower.contains("height limit") && lower.length() < 80 && !lower.contains(":");
+    }
+
     public static boolean trapWentOff(String lower) {
         return lower.contains("trap") && (lower.contains("triggered") || lower.contains("set off")) && !lower.contains("purchased");
     }

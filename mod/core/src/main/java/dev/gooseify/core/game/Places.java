@@ -104,6 +104,7 @@ final class Places {
         if (p == Place.PREGAME) { // the game's own sidebar doesn't say
             match.teamMode = s.teamMode();
             match.bedwars = s.bedwars();
+            if (!s.map().isEmpty()) match.map = s.map();
         }
         if ((s.dream() || s.privateGame()) && (p == Place.PREGAME || p == Place.GAME)) services.session().doesNotCount();
         match.place = p;
@@ -116,6 +117,7 @@ final class Places {
         boolean started = p == Place.GAME && match.pregameHere && !match.gameHere;
         match.pregameHere |= p == Place.PREGAME;
         match.gameHere |= p == Place.GAME;
+        if (p == Place.GAME) match.backIn();
         // Leaving a game or pregame for a hub: those players are gone. (Games this doesn't cover also read as "hub", so
         // a /who there is kept unless you came from one it does.)
         if (left) {

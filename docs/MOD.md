@@ -49,6 +49,9 @@ Then add a constant to the right list (`HudMods`, `PvpMods`); its order there is
   `GlStateManager`. Prefer `@Inject`, `@ModifyArg`, `@WrapOperation` to `@Redirect` and `@Overwrite`, which clash.
 - Write a mixin target with its owner (`Lnet/minecraft/…;name(…)V`). Without one it works in `runClient` and fails in
   the released jar, where names are remapped. Only `tools/playtest.mjs` catches that.
+- Argentum draws the whole tab list in one batch and holds back `GlStateManager`'s matrix changes until something is
+  drawn. Draw nothing from inside the list, and after scaling around it read the matrix once
+  (`GlStateManager.getFloat`), as `PlayerList.draw` does.
 - Leave GL state as you found it, and change it only through `GlStateManager`.
 - Draw into the game's render target, before it is shown. On Macs Slipstream then takes that picture straight to the
   screen, so anything drawn to the window afterwards is never seen.
@@ -77,7 +80,10 @@ quit
 ```
 
 For Hypixel, `hypixel` starts the stats engine on made-up players with no network, `bedwars` sets up a game, and
-`receive &7some chat` sends a line as the server would.
+`receive &7some chat` sends a line as the server would. `bridge` sets up a Bridge duel.
+
+`key` calls the open screen or the key bindings directly. To check a key that opens something, use `real-key N`, which
+goes the way a real press does: Minecraft gives the same press to the screen it just opened.
 
 That runs the mod by itself. To play the released jar with every speed mod, as the launcher installs it, which is also
 what the build does on macOS and Windows:

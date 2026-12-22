@@ -20,6 +20,8 @@ public final class PvpMods {
     public static final ViewBobbing VIEW_BOBBING = add(new ViewBobbing());
     public static final Overlays OVERLAYS = add(new Overlays());
     public static final Nametags NAMETAGS = add(new Nametags());
+    public static final PlayerList PLAYER_LIST = add(new PlayerList());
+    public static final Titles TITLES = add(new Titles());
     public static final Particles PARTICLES = add(new Particles());
     public static final MotionBlur MOTION_BLUR = add(new MotionBlur());
     public static final Glint GLINT = add(new Glint());
@@ -28,6 +30,9 @@ public final class PvpMods {
     public static final Freelook FREELOOK = add(new Freelook());
 
     public static final Chat CHAT = add(new Chat());
+    public static final ChatFilter CHAT_FILTER = add(new ChatFilter());
+    public static final Tooltips TOOLTIPS = add(new Tooltips());
+    public static final NickHider NICK_HIDER = add(new NickHider());
     public static final InterfaceTweaks INTERFACE = add(new InterfaceTweaks());
     public static final Performance PERFORMANCE = add(new Performance());
 

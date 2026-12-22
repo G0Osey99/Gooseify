@@ -3,6 +3,7 @@ package dev.gooseify.client.gfx;
 import dev.gooseify.client.gfx.Fonts.Face;
 import dev.gooseify.client.gfx.Fonts.Glyph;
 import dev.gooseify.client.gfx.Fonts.Weight;
+import dev.gooseify.client.util.Names;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.render.platform.GlStateManager;
 import net.minecraft.client.render.platform.Lighting;
@@ -336,6 +337,7 @@ public final class Canvas {
 
     public float width(String text, float size, Weight weight) {
         if (text == null || text.isEmpty()) return 0;
+        text = Names.shown(text);
         Face face = Fonts.face(weight, size * scale);
         float width = 0;
         for (int i = 0; i < text.length(); ) {
@@ -364,6 +366,7 @@ public final class Canvas {
 
     private float draw(String text, float x, float centreY, float size, Weight weight, int argb, boolean oneColour) {
         if (text == null || text.isEmpty() || alpha <= 0) return 0;
+        text = Names.shown(text);
         Face face = Fonts.face(weight, size * scale);
         float start = ox + x * scale, pen = start;
         float baseline = Math.round(oy + centreY * scale + face.capHeight / 2);

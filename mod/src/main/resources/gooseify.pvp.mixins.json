@@ -29,6 +29,11 @@
     "MinecraftMixin",
     "MouseMixin",
     "ParticleManagerMixin",
+    "PlayerInfoMixin",
+    "PlayerRendererMixin",
+    "PlayerTabOverlayMixin",
+    "ScreenMixin",
+    "TextRendererMixin",
     "ToastGuiMixin",
     "WorldMixin",
     "WorldRendererMixin"

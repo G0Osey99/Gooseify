@@ -60,6 +60,7 @@ final class Alerts {
         long now = services.clock().millis();
         if (now - trapAt < SAME_TRAP_MS) return;
         trapAt = now;
+        match.upgrades.trapWentOff(Text.lower(text));
         String which = ChatLines.trapName(Text.lower(text)), by = ChatLines.trapSetOffBy(text);
         String body = by.isEmpty() ? (which.isEmpty() ? "An enemy walked into your base" : which)
                 : (which.isEmpty() ? "" : which + ", ") + "by " + by;

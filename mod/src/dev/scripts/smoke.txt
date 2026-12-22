@@ -8,6 +8,12 @@ wait 3
 shot 3-sounds
 world flat
 inworld
+real-key RSHIFT
+wait 5
+screen Menu
+real-key RSHIFT
+wait 5
+screen none
 wait 40
 shot 4-world
 menu Mods

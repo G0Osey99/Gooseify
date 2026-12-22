@@ -170,6 +170,18 @@ public final class Card {
         return title.text().isEmpty() ? after : DIM + "[" + S + title.color() + title.text() + DIM + "] " + after;
     }
 
+    /** The line over a player's head: their level, their ratio or both. "" with neither. */
+    public static String overName(Settings settings, PlayerStats s, Playing now, boolean level, boolean ratio) {
+        String own = ownTag(s);
+        if (s.state() == PlayerStats.State.NICKED) return "\u00a7cNICK" + (own.isEmpty() ? "" : " " + own);
+        if (s.state() != PlayerStats.State.OK) return own;
+        List<String> parts = new ArrayList<>();
+        if (level && now.mode() != GameMode.DUELS) parts.add(s.levelText(now.mode()));
+        if (ratio || now.mode() == GameMode.DUELS) parts.add(ratioColor(settings, now.mode(), s.ratio(now)) + fixed(s.ratio(now)));
+        if (!own.isEmpty()) parts.add(own);
+        return String.join(" ", parts);
+    }
+
     static String plainAfterName(Settings settings, PlayerStats s) {
         String plain = Text.stripColors(inviteLine(settings, s, ""));
         return plain.substring(Math.min(s.name().length(), plain.length())).stripLeading(); // the title has the name

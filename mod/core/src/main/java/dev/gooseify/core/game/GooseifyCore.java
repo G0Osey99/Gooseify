@@ -6,6 +6,7 @@ import dev.gooseify.core.Outbox;
 import dev.gooseify.core.Settings;
 import dev.gooseify.core.data.Backup;
 import dev.gooseify.core.data.Encounters;
+import dev.gooseify.core.data.Heights;
 import dev.gooseify.core.data.Notes;
 import dev.gooseify.core.data.Quests;
 import dev.gooseify.core.data.Session;
@@ -49,6 +50,7 @@ public final class GooseifyCore implements AutoCloseable {
     private final ChatTags chatTags;
     private final SnapshotBuilder snapshots;
     private final Quests quests;
+    private final Heights heights;
     private final Backup backup;
     private final AutoCloseable owned;
     private long keptFreshAt = Long.MIN_VALUE / 2;
@@ -78,6 +80,7 @@ public final class GooseifyCore implements AutoCloseable {
         Outbox out = new Outbox(clock, settings);
         Hypixel hypixel = new Hypixel(clock, http, store, settings, executor);
         this.quests = new Quests(clock, http);
+        this.heights = new Heights(store, executor);
         Session session = new Session(clock, executor, hypixel, new SessionFile(clock, store), quests::update);
         Notes notes = new Notes(clock, store, executor);
         Encounters encounters = new Encounters(clock, store, executor);
@@ -90,7 +93,7 @@ public final class GooseifyCore implements AutoCloseable {
         this.chat = new ChatFlow(services, match, places, autoplay, lookups, alerts);
         this.tab = new TabFlow(services, match, lookups);
         this.chatTags = new ChatTags(services, match, this::playing);
-        this.snapshots = new SnapshotBuilder(services, match, tab, quests);
+        this.snapshots = new SnapshotBuilder(services, match, tab, quests, heights);
         this.snapshot = snapshots.build(playing());
     }
 
@@ -125,6 +128,16 @@ public final class GooseifyCore implements AutoCloseable {
 
     /** The named armour stands near you, about twice a second in Bed Wars games. */
     public void floatingTexts(List<Generators.FloatingText> texts) { snapshots.floatingTexts(texts, playing()); }
+
+    /** The server wouldn't take your block at this height because of the build limit. */
+    public void buildRefused(int y) {
+        if (match.place == Place.GAME) heights.refused(playing(), match.map, y);
+    }
+
+    /** The server took your block at this height. */
+    public void built(int y) {
+        if (match.place == Place.GAME) heights.built(playing(), match.map, y);
+    }
 
     /** You joined or left a server some way chat didn't say (disconnect, world change). */
     public void serverChanged() { places.movedTo(""); }
@@ -194,6 +207,11 @@ public final class GooseifyCore implements AutoCloseable {
         var s = services.player(name);
         if (!s.resolved() && Card.ownTag(s).isEmpty()) return Optional.empty();
         return Optional.of(Card.tabName(settings.get(), s, playing(), formatted));
+    }
+
+    /** What to write over a player's head; "" if nothing is known. Never looks anyone up. */
+    public String overName(String name, boolean level, boolean ratio) {
+        return Card.overName(settings.get(), services.player(name), playing(), level, ratio);
     }
 
     // ---- for the menu ----

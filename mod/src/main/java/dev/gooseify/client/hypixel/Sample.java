@@ -10,6 +10,7 @@ import dev.gooseify.core.parse.Generators.Generator;
 import dev.gooseify.core.parse.LiveGame;
 import dev.gooseify.core.parse.Place;
 import dev.gooseify.core.parse.Sidebar;
+import dev.gooseify.core.parse.TeamUpgrades;
 import dev.gooseify.core.stats.Bedwars;
 import dev.gooseify.core.stats.BedwarsRecord;
 import dev.gooseify.core.stats.Duels;
@@ -78,7 +79,8 @@ final class Sample {
                 new Quests.Quest("Weekly Final Killer", "", true, Quests.Status.NOT_STARTED, 0, 250)));
         Playing playing = Playing.OVERALL;
         return new Snapshot(Place.GAME, playing, "m12A", rows, Rows.teams(rows, playing, beds), Rows.summary(rows, playing), List.of(), beds,
-                "Emerald II", 82, 638, new Generator(4, 18, "II", false), new Generator(2, 41, "I", true), new LiveGame.Tally(9, 3, 1),
+                "Emerald II", 82, 638, new Generator(4, 18, "II", false), new Generator(2, 41, "I", true), new LiveGame.Tally(9, 3, 1), "Lighthouse", 111,
+                TeamUpgrades.View.NONE,
                 session, quests, Health.OFF, List.of(), false, false, false);
     }
 }

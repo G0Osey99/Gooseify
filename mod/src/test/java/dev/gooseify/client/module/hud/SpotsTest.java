@@ -52,7 +52,11 @@ class SpotsTest {
         // Eight players with the columns shown at first; more of either reaches into the game's middle or its chat.
         hud("Player table", Spots.playerTable(), 430, 250);
         hud("Session stats", Spots.sessionStats(), 257, 166);
-        hud("Bed Wars game", Spots.game(), 182, 112);
+        hud("Bed Wars game", Spots.game(), 180, 112);
+        hud("Height limit", Spots.heightLimit(), 112, 22);
+        hud("Resources", Spots.resources(), 200, 26);
+        // Four upgrades and two traps.
+        hud("Team upgrades", Spots.upgrades(), 94, 6 * 18 + 6);
     }
 
     @Test

@@ -60,10 +60,8 @@ final class ModsPage implements Page {
     private void grid(Ui ui, float x, float y, float w, float h) {
         Canvas c = ui.c;
         c.text("Mods", x, y + 17, 20, Weight.STRONG, Theme.TEXT);
-        String typed = ui.typedText();
-        if (!typed.isEmpty()) {
-            search += typed;
-            ui.focus("mods+search");
+        if (ui.startsTyping()) {
+            ui.focus("mods+search");  // and the field takes it from here
             ui.scrollToTop("mods");
         }
         search = ui.field("mods+search", search, "Search", Icons.SEARCH, x + w - 240, y, 240, 34, 40);
