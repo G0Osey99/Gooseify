@@ -170,6 +170,8 @@ public final class Harness {
             case "hypixel" -> FakeHypixel.start(mc);
             case "apikey" -> ApiKeys.set(ApiKeys.Service.HYPIXEL, a.length > 1 ? a[1] : "");
             case "bedwars" -> FakeHypixel.game(mc);
+            // game-time <seconds>: that game that long after the start, with no generator in sight
+            case "game-time" -> FakeHypixel.gameTime(mc, Integer.parseInt(a[1]));
             // pregame <map>: the lobby before that game, which is the only place that says which map it is.
             case "pregame" -> FakeHypixel.pregame(mc, line.substring(8));
             case "bridge" -> FakeHypixel.bridge(mc);

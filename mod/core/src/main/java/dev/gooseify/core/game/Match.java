@@ -33,7 +33,7 @@ final class Match {
     String leftServer = "";    // its id for the last one: still shown for a moment after you've moved
     String newServer = "";     // an id that doesn't fit where you should be, seen once
     String map = "";           // from the pregame lobby; the game's own sidebar doesn't say
-    private LeftGame leftGame = new LeftGame("", "", TeamUpgrades.View.NONE);
+    private LeftGame leftGame = new LeftGame("", "", 0, TeamUpgrades.View.NONE);
     private long movedAt;
 
     /** The key encounters count games by: the server from "Sending you to", else the sidebar's id. */
@@ -62,7 +62,7 @@ final class Match {
     }
 
     void movedTo(String to, long now) {
-        if (gameHere && !sidebarServer.isEmpty()) leftGame = new LeftGame(sidebarServer, map, upgrades.view());
+        if (gameHere && !sidebarServer.isEmpty()) leftGame = new LeftGame(sidebarServer, map, bedwars, upgrades.view());
         forgetPlayers();
         bedwars = 0;
         server = to;
@@ -77,11 +77,12 @@ final class Match {
     void backIn() {
         if (sidebarServer.isEmpty() || !sidebarServer.equals(leftGame.server)) return;
         if (map.isEmpty()) map = leftGame.map;
+        if (bedwars == 0) bedwars = leftGame.bedwars;
         if (upgrades.view().isEmpty()) upgrades.restore(leftGame.upgrades);
-        leftGame = new LeftGame("", "", TeamUpgrades.View.NONE);
+        leftGame = new LeftGame("", "", 0, TeamUpgrades.View.NONE);
     }
 
-    private record LeftGame(String server, String map, TeamUpgrades.View upgrades) {}
+    private record LeftGame(String server, String map, int bedwars, TeamUpgrades.View upgrades) {}
 
     boolean isPlayer(String name) { return players.contains(name); }
 

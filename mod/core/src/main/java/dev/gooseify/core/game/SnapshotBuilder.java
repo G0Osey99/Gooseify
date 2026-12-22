@@ -1,10 +1,12 @@
 package dev.gooseify.core.game;
 
+import dev.gooseify.core.data.GeneratorTimes;
 import dev.gooseify.core.data.Heights;
 import dev.gooseify.core.data.Quests;
 import dev.gooseify.core.parse.Generators;
 import dev.gooseify.core.parse.Place;
 import dev.gooseify.core.parse.Sidebar;
+import dev.gooseify.core.stats.Bedwars;
 import dev.gooseify.core.stats.GameMode;
 import dev.gooseify.core.stats.Playing;
 import java.util.List;
@@ -17,17 +19,19 @@ final class SnapshotBuilder {
     private final TabFlow tab;
     private final Quests quests;
     private final Heights heights;
+    private final GeneratorTimes times;
     private final Generators.Clock diamondClock = new Generators.Clock(true), emeraldClock = new Generators.Clock(false);
     private Generators.Generator diamond = Generators.Generator.NONE, emerald = Generators.Generator.NONE;
     private Sidebar sidebar = Sidebar.NONE;
     private long sidebarAt;
 
-    SnapshotBuilder(Services services, Match match, TabFlow tab, Quests quests, Heights heights) {
+    SnapshotBuilder(Services services, Match match, TabFlow tab, Quests quests, Heights heights, GeneratorTimes times) {
         this.services = services;
         this.match = match;
         this.tab = tab;
         this.quests = quests;
         this.heights = heights;
+        this.times = times;
     }
 
     void sidebar(Sidebar read) {
@@ -46,8 +50,19 @@ final class SnapshotBuilder {
         if (match.place != Place.GAME || now.mode() != GameMode.BEDWARS) return;
         var read = Generators.read(texts);
         long at = services.clock().millis();
-        diamond = diamondClock.update(read.diamond(), sidebar.diamondTier(), sidebar.teams() <= 4, at);
-        emerald = emeraldClock.update(read.emerald(), sidebar.emeraldTier(), sidebar.teams() <= 4, at);
+        diamond = generator(diamondClock, true, read.diamond(), sidebar.diamondTier(), at);
+        emerald = generator(emeraldClock, false, read.emerald(), sidebar.emeraldTier(), at);
+    }
+
+    private Generators.Generator generator(Generators.Clock clock, boolean isDiamond, Generators.Generator read, int tier, long at) {
+        var scheduled = Generators.Scheduled.UNKNOWN;
+        // Dreams, Castle and private games can have timetables of their own.
+        if (match.bedwars > 0 && !sidebar.dream() && !sidebar.privateGame()) {
+            int teams = Bedwars.teams(match.bedwars);
+            if (read.count() > 0) times.saw(isDiamond, teams, sidebar.gameTime(), read.seconds(), at);
+            scheduled = times.next(isDiamond, teams, sidebar.gameTime());
+        }
+        return clock.update(read, tier, sidebar.teams() <= 4, at, scheduled);
     }
 
     Snapshot build(Playing playing) {

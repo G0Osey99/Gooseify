@@ -33,7 +33,10 @@ class HeightsTest {
         assertEquals(0, heights().limit(new Playing(GameMode.DUELS, Duels.typeFrom("Sumo Duel"), 0), "Lighthouse"));
         assertEquals(0, heights().limit(new Playing(GameMode.SKYWARS, 0, 0), "Lighthouse"));
         heights().refused(bridge, "Aquatica", 99);
-        assertEquals(99, heights().limit(bridge, ""));
+        assertEquals(99, heights().limit(bridge, "aquatica"));
+        assertEquals(100, heights().limit(bridge, "Hyperfrost"));
+        assertEquals(103, heights().limit(bridge, "Bashe"));
+        assertEquals(100, heights().limit(bridge, ""));
     }
 
     @Test

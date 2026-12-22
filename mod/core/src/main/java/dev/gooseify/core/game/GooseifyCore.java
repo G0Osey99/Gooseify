@@ -6,6 +6,7 @@ import dev.gooseify.core.Outbox;
 import dev.gooseify.core.Settings;
 import dev.gooseify.core.data.Backup;
 import dev.gooseify.core.data.Encounters;
+import dev.gooseify.core.data.GeneratorTimes;
 import dev.gooseify.core.data.Heights;
 import dev.gooseify.core.data.Notes;
 import dev.gooseify.core.data.Quests;
@@ -93,7 +94,7 @@ public final class GooseifyCore implements AutoCloseable {
         this.chat = new ChatFlow(services, match, places, autoplay, lookups, alerts);
         this.tab = new TabFlow(services, match, lookups);
         this.chatTags = new ChatTags(services, match, this::playing);
-        this.snapshots = new SnapshotBuilder(services, match, tab, quests, heights);
+        this.snapshots = new SnapshotBuilder(services, match, tab, quests, heights, new GeneratorTimes(store, executor));
         this.snapshot = snapshots.build(playing());
     }
 

@@ -12,7 +12,7 @@ import dev.gooseify.core.stats.GameMode;
 final class GameHud extends PanelHud {
     private final Toggle events = toggle("events", "Next event", true).about("With the game's length");
     private final Toggle tally = toggle("tally", "Your kills, finals and beds", true);
-    private final Toggle generators = toggle("generators", "Diamonds and emeralds", true).about("Read near a generator, then counted on. A ~ marks a guess");
+    private final Toggle generators = toggle("generators", "Diamonds and emeralds", true).about("By the game's timetable, and exact near a generator. A ~ marks a guess");
 
     GameHud() {
         super("bedwars-game", "Bed Wars game", "Timers, events and kills", Icons.BED, true, Spots.game());

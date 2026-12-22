@@ -269,9 +269,9 @@ class ParseTest {
 
     @Test
     void generatorTimers() {
-        assertEquals(50, Generators.interval(false, "II", false));
-        assertEquals(40, Generators.interval(false, "II", true));
-        assertEquals(12, Generators.interval(true, "III", true));
+        assertEquals(50, Generators.interval(false, 2, false));
+        assertEquals(40, Generators.interval(false, 2, true));
+        assertEquals(12, Generators.interval(true, 3, true));
         var emerald = new Generators.Clock(false);
         assertEquals(-1, away(emerald, 1, true, 1000).seconds());
         beside(emerald, 10, "I", true, 1000);
@@ -291,12 +291,25 @@ class ParseTest {
         assertEquals(44, away(odd, 1, false, 47_000).seconds());
     }
 
+    @Test
+    void generatorsGoByTheTimetableUntilOneIsSeen() {
+        var clock = new Generators.Clock(true);
+        var g = clock.update(Generators.Generator.NONE, 1, false, 1000, new Generators.Scheduled(12, 30, false));
+        assertEquals(new Generators.Generator(0, 12, "I", true), g);
+        g = clock.update(new Generators.Generator(1, 20, "I", false), 1, false, 2000, new Generators.Scheduled(11, 30, true));
+        assertEquals(new Generators.Generator(1, 20, "I", false), g);
+        // Away again: it counts on from what it saw, with the timetable's time between spawns.
+        assertEquals(24, clock.update(Generators.Generator.NONE, 1, false, 24_000, new Generators.Scheduled(3, 26, true)).seconds());
+        // A tier later, a time that came from a generator beats counting on.
+        assertEquals(9, clock.update(Generators.Generator.NONE, 2, false, 25_000, new Generators.Scheduled(9, 23, true)).seconds());
+    }
+
     private static Generators.Generator away(Generators.Clock c, int tier, boolean four, long now) {
-        return c.update(Generators.Generator.NONE, tier, four, now);
+        return c.update(Generators.Generator.NONE, tier, four, now, Generators.Scheduled.UNKNOWN);
     }
 
     private static void beside(Generators.Clock c, int seconds, String tier, boolean four, long now) {
-        var g = c.update(new Generators.Generator(1, seconds, tier, false), 0, four, now);
+        var g = c.update(new Generators.Generator(1, seconds, tier, false), 0, four, now, Generators.Scheduled.UNKNOWN);
         assertEquals(seconds, g.seconds());
         assertFalse(g.estimated());
     }

@@ -81,6 +81,7 @@ quit
 
 For Hypixel, `hypixel` starts the stats engine on made-up players with no network, `bedwars` sets up a game, and
 `receive &7some chat` sends a line as the server would. `bridge` sets up a Bridge duel.
+`pregame <map>`, `bedwars` and `game-time <seconds>` show a Bed Wars game at that moment, away from any generator.
 
 `key` calls the open screen or the key bindings directly. To check a key that opens something, use `real-key N`, which
 goes the way a real press does: Minecraft gives the same press to the screen it just opened.

@@ -44,6 +44,9 @@ public final class Bedwars {
         return 0;
     }
 
+    /** How many teams play a mode, by its number here. */
+    public static int teams(int mode) { return mode <= 2 ? 8 : mode <= 4 ? 4 : 2; }
+
     /** The level from Hypixel's Experience value. */
     public static double star(long xp) {
         // Each prestige is 100 levels and 487,000 XP. Levels 1-4 of a prestige cost 500/1000/2000/3500, the rest 5000.

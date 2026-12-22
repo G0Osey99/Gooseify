@@ -18,14 +18,14 @@ import java.util.TreeMap;
 import java.util.concurrent.Executor;
 
 /**
- * The first height you can't build at in Bed Wars, by map, and in The Bridge. A list comes with the client, and what
+ * The first height you can't build at in Bed Wars and The Bridge, by map. A list comes with the client, and what
  * Hypixel refuses for being too high, or takes above it, corrects that: maps get added and changed.
  */
 public final class Heights {
     private static final String FILE = "heights.json";
-    /** A refusal further than this from the list is something else, such as a block against a tall part of the map. */
-    private static final int BELIEVABLE = 8;
-    /** Every map of The Bridge has the same one. */
+    /** Further than this from the list is something else, such as a block that only seemed to stay. */
+    private static final int BELIEVABLE = 16;
+    /** Nearly every map of The Bridge has the same one. A map's own goes by "the bridge/<map>". */
     private static final String BRIDGE = "the bridge";
     private static final int BRIDGE_LIMIT = 100;
 
@@ -51,6 +51,7 @@ public final class Heights {
             throw new UncheckedIOException(e);
         }
         list.put(BRIDGE, BRIDGE_LIMIT);
+        list.put(BRIDGE + "/bashe", BRIDGE_LIMIT + 3);
         return list;
     }
 
@@ -59,7 +60,7 @@ public final class Heights {
         if (playing.mode() == GameMode.BEDWARS) return map;
         if (playing.mode() != GameMode.DUELS) return "";
         return switch (Duels.id(playing.duel())) {
-            case "bridge" -> BRIDGE;
+            case "bridge" -> map.isEmpty() ? BRIDGE : BRIDGE + "/" + map;
             case "bedwars" -> map;
             default -> "";
         };
@@ -88,7 +89,9 @@ public final class Heights {
         if (map.isEmpty()) return 0;
         String key = Text.lower(map);
         Integer known = learned.get(key);
-        return known != null ? known : listed.getOrDefault(key, 0);
+        if (known == null) known = listed.get(key);
+        if (known != null) return known;
+        return key.startsWith(BRIDGE + "/") ? limit(BRIDGE) : 0;
     }
 
     /** Hypixel wouldn't take a block at this height because of the limit, so that's no higher than this. */
@@ -108,8 +111,8 @@ public final class Heights {
         synchronized (this) {
             if (map.isEmpty() || y <= 0 || y > 255) return;
             String key = Text.lower(map);
-            Integer expected = listed.get(key);
-            if (expected != null && Math.abs(expected - y) > BELIEVABLE) return;
+            int expected = listed.getOrDefault(key, key.startsWith(BRIDGE + "/") ? BRIDGE_LIMIT : 0);
+            if (expected != 0 && Math.abs(expected - y) > BELIEVABLE) return;
             learned.put(key, y);
             JsonObject json = new JsonObject();
             new TreeMap<>(learned).forEach(json::addProperty);

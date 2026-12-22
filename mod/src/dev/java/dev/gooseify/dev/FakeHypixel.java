@@ -122,6 +122,14 @@ final class FakeHypixel {
         }
     }
 
+    static void gameTime(Minecraft mc, int seconds) {
+        for (int i = 0; i < 3; i++) mc.world.removeEntity(-1000 - i);
+        String[] events = {"Diamond II", "Emerald II", "Diamond III", "Emerald III"};
+        int next = seconds / 360, in = (next + 1) * 360 - seconds;
+        sidebar(mc, "&e&lBED WARS", "&712/22/26  &8m12A", "", String.format("&f%s in &a%d:%02d", events[next], in / 60, in % 60), "", "&cR &fRed: &a\u2713 &7YOU",
+                "&9B &fBlue: &a\u2713", "&aG &fGreen: &c\u2717", "&eY &fYellow: &a2", "", "&ewww.hypixel.net");
+    }
+
     static void pregame(Minecraft mc, String map) {
         sidebar(mc, "&e&lBED WARS", "&712/22/26  &8m12A", "", "&fMap: &a" + map, "&fPlayers: &a7/8", "", "&fStarting in &a5s", "", "&fMode: &aDoubles", "", "&ewww.hypixel.net");
     }
