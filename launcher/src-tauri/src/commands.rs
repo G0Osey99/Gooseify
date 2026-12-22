@@ -1,0 +1,307 @@
+//! One function per entry in `ipc.ts`.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, State};
+use tauri_plugin_updater::{Update, UpdaterExt};
+
+use crate::auth::Account;
+use crate::channel::{self, Source};
+use crate::crash::Summary;
+use crate::error::{blocking, AppError, Result};
+use crate::game::{Game, GameState};
+use crate::gamelog::LogLine;
+use crate::import::{self, ImportChoice, ImportSource, Roots};
+use crate::mods::{Mod, Mods};
+use crate::news::{self, NewsItem};
+use crate::ping::{self, ServerStatus};
+use crate::settings::{total_memory_mb, Settings};
+
+type App<'a> = State<'a, Arc<Game>>;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    version: String,
+    os: &'static str,
+    arch: &'static str,
+    total_memory_mb: u32,
+}
+
+#[tauri::command]
+pub fn app_info(app: AppHandle) -> AppInfo {
+    AppInfo {
+        version: app.package_info().version.to_string(),
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+        total_memory_mb: total_memory_mb(),
+    }
+}
+
+#[tauri::command]
+pub fn accounts_list(game: App) -> Vec<Account> {
+    game.auth.accounts()
+}
+
+fn open_in_system(target: impl AsRef<std::ffi::OsStr>) -> Result<()> {
+    open::that_detached(target)
+        .map_err(|e| AppError::unknown("It couldn't be opened", format!("{e}. Open it by hand")))
+}
+
+#[tauri::command]
+pub async fn account_login(game: App<'_>) -> Result<Account> {
+    game.auth.login(|url| open_in_system(url)).await
+}
+
+#[tauri::command]
+pub fn account_login_cancel(game: App) {
+    game.auth.cancel_login();
+}
+
+#[tauri::command]
+pub fn account_select(game: App, uuid: String) -> Result<Vec<Account>> {
+    game.auth.select(&uuid)
+}
+
+#[tauri::command]
+pub async fn account_remove(game: App<'_>, uuid: String) -> Result<Vec<Account>> {
+    game.auth.remove(&uuid).await
+}
+
+#[tauri::command]
+pub fn game_state(game: App) -> GameState {
+    game.state()
+}
+
+#[tauri::command]
+pub async fn game_play(game: App<'_>, server: Option<String>) -> Result<()> {
+    game.inner().play(server).await
+}
+
+#[tauri::command]
+pub fn game_stop(game: App) {
+    game.stop();
+}
+
+#[tauri::command]
+pub async fn game_repair(game: App<'_>) -> Result<()> {
+    game.repair().await
+}
+
+#[tauri::command]
+pub fn game_log(game: App) -> Vec<LogLine> {
+    game.log_lines()
+}
+
+#[tauri::command]
+pub fn settings_get(game: App) -> Settings {
+    Settings::load(&game.paths)
+}
+
+#[tauri::command]
+pub fn settings_set(game: App, patch: Value) -> Result<Settings> {
+    let next = Settings::load(&game.paths).patched(&patch, total_memory_mb())?;
+    next.save(&game.paths)?;
+    Ok(next)
+}
+
+/// Runs a change to the mods off the async runtime, then lists them.
+async fn with_mods(
+    game: Arc<Game>,
+    change: impl FnOnce(&Mods) -> Result<()> + Send + 'static,
+) -> Result<Vec<Mod>> {
+    blocking(move || {
+        let manifest = game.manifest()?;
+        let mods = Mods {
+            paths: &game.paths,
+            manifest: &manifest,
+            platform: game.platform,
+        };
+        change(&mods)?;
+        mods.list()
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn mods_list(game: App<'_>) -> Result<Vec<Mod>> {
+    with_mods(game.inner().clone(), |_| Ok(())).await
+}
+
+#[tauri::command]
+pub async fn mod_set_enabled(game: App<'_>, id: String, enabled: bool) -> Result<Vec<Mod>> {
+    with_mods(game.inner().clone(), move |m| m.set_enabled(&id, enabled)).await
+}
+
+#[tauri::command]
+pub async fn mods_add(game: App<'_>, paths: Vec<PathBuf>) -> Result<Vec<Mod>> {
+    with_mods(game.inner().clone(), move |m| m.add(&paths)).await
+}
+
+#[tauri::command]
+pub async fn mod_remove(game: App<'_>, id: String) -> Result<Vec<Mod>> {
+    with_mods(game.inner().clone(), move |m| m.remove(&id)).await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Folder {
+    Game,
+    Mods,
+    Resourcepacks,
+    Screenshots,
+    Logs,
+}
+
+#[tauri::command]
+pub fn open_folder(game: App, folder: Folder) -> Result<()> {
+    let path = match folder {
+        Folder::Game => game.paths.game(),
+        Folder::Mods => game.paths.mods(),
+        Folder::Resourcepacks => game.paths.game().join("resourcepacks"),
+        Folder::Screenshots => game.paths.game().join("screenshots"),
+        Folder::Logs => game.paths.logs(),
+    };
+    std::fs::create_dir_all(&path)?;
+    open_in_system(path)
+}
+
+/// Only web pages over HTTPS, never a file or another program's scheme.
+fn web_address(text: &str) -> Result<String> {
+    url::Url::parse(text)
+        .ok()
+        .filter(|u| u.scheme() == "https" && u.host_str().is_some())
+        .map(String::from)
+        .ok_or_else(|| {
+            AppError::unknown("That link wasn't opened", "Only https links can be opened")
+        })
+}
+
+#[tauri::command]
+pub fn open_url(url: String) -> Result<()> {
+    open_in_system(web_address(&url)?)
+}
+
+#[tauri::command]
+pub async fn import_sources() -> Result<Vec<ImportSource>> {
+    blocking(|| Ok(import::sources(&Roots::system()?))).await
+}
+
+#[tauri::command]
+pub async fn import_from(game: App<'_>, id: String, choice: ImportChoice) -> Result<()> {
+    if game.busy() {
+        return Err(AppError::busy());
+    }
+    let paths = game.paths.clone();
+    blocking(move || import::import(&Roots::system()?, &paths, &id, choice)).await
+}
+
+#[tauri::command]
+pub async fn server_status(address: String) -> Result<ServerStatus> {
+    ping::status(&address).await
+}
+
+#[tauri::command]
+pub async fn news(game: App<'_>) -> Result<Vec<NewsItem>> {
+    let cache = game.paths.cache().join("news.json");
+    Ok(news::news(&game.http, news::RELEASES, &cache).await)
+}
+
+#[tauri::command]
+pub fn crash_last(game: App) -> Option<Summary> {
+    game.last_crash()
+}
+
+#[tauri::command]
+pub async fn crash_report(game: App<'_>) -> Result<String> {
+    let game = game.inner().clone();
+    blocking(move || game.crash_report()).await
+}
+
+#[derive(Serialize)]
+pub struct LauncherUpdate {
+    version: String,
+    notes: String,
+}
+
+fn update_failed(error: tauri_plugin_updater::Error) -> AppError {
+    AppError::download(format!(
+        "The launcher update failed: {error}. Try again later"
+    ))
+}
+
+/// The channel decides where to look. A failure there is an error here, not "no update".
+async fn find_update(app: &AppHandle, game: &Game) -> Result<Option<Update>> {
+    let source = Source::default();
+    if source.public_key.is_empty() {
+        return Ok(None);
+    }
+    let channel = Settings::load(&game.paths).channel;
+    let list = channel::asset(&game.http, &source, channel, "latest.json").await?;
+    let list = url::Url::parse(&list)
+        .map_err(|e| AppError::unknown("The update list has a bad address", e.to_string()))?;
+    let updater = app
+        .updater_builder()
+        .pubkey(source.public_key)
+        .endpoints(vec![list])
+        .and_then(tauri_plugin_updater::UpdaterBuilder::build)
+        .map_err(update_failed)?;
+    updater.check().await.map_err(update_failed)
+}
+
+#[tauri::command]
+pub async fn update_check(app: AppHandle, game: App<'_>) -> Result<Option<LauncherUpdate>> {
+    Ok(find_update(&app, &game).await?.map(|u| LauncherUpdate {
+        version: u.version,
+        notes: u.body.unwrap_or_default(),
+    }))
+}
+
+#[derive(Clone, Serialize)]
+struct UpdateProgress {
+    done: u64,
+    total: u64,
+}
+
+#[tauri::command]
+pub async fn update_install(app: AppHandle, game: App<'_>) -> Result<()> {
+    // Installing ends this program, so nothing may start before it's done.
+    let _hold = game.hold()?;
+    let Some(update) = find_update(&app, &game).await? else {
+        return Ok(());
+    };
+    let mut done = 0;
+    let events = app.clone();
+    let progress = move |chunk: usize, total: Option<u64>| {
+        done += chunk as u64;
+        let total = total.unwrap_or(done);
+        let _ = events.emit("update-progress", UpdateProgress { done, total });
+    };
+    update
+        .download_and_install(progress, || {})
+        .await
+        .map_err(update_failed)?;
+    app.restart()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_https_links_are_opened() {
+        assert!(web_address("https://modrinth.com/mod/pylon").is_ok());
+        for bad in [
+            "http://a.com",
+            "file:///etc",
+            "javascript:alert(1)",
+            "minecraft://x",
+            "nonsense",
+        ] {
+            assert!(web_address(bad).is_err(), "{bad}");
+        }
+    }
+}

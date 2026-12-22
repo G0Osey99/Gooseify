@@ -1,0 +1,17 @@
+.DS_Store
+.gradle/
+build/
+run/
+node_modules/
+dist/
+target/
+*.log
+.idea/
+.vscode/
+.env
+.env.*
+*.key
+*.p12
+*.pfx
+.claude-flow/
+.swarm/

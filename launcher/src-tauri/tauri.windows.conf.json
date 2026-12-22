@@ -1,0 +1,18 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Gooseify",
+        "width": 1040,
+        "height": 680,
+        "minWidth": 880,
+        "minHeight": 580,
+        "center": true,
+        "visible": false,
+        "backgroundColor": "#141415",
+        "decorations": false
+      }
+    ]
+  }
+}

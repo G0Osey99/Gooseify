@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "package": "dev.gooseify.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ButtonWidgetMixin",
+    "ChatGuiAccessor",
+    "ClientPlayNetworkHandlerMixin",
+    "GameGuiMixin",
+    "GameMenuScreenMixin",
+    "GameRendererMixin",
+    "KeyBindingMixin",
+    "LocalClientPlayerEntityMixin",
+    "MinecraftMixin",
+    "PlayerTabOverlayMixin",
+    "SliderMixin",
+    "ToastGuiAccessor",
+    "ToastGuiMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

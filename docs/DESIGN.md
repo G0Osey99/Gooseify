@@ -1,0 +1,39 @@
+# Gooseify design
+
+Same character as the overlay it grew from: quick, exact, a little competitive. Graphite and quiet everywhere, so the
+content (stats, your game) is the only rich colour.
+
+## Colour
+
+| Token | Value | Use |
+|---|---|---|
+| `sidebar` | `#0f0f10` | navigation, the darkest surface |
+| `window` | `#141415` | the page |
+| `card` | `#19191b` | groups |
+| `raised` | `#232325` | inputs, hovered and selected rows |
+| `hairline` | `#ededed` at 8% | borders and row dividers |
+| `text` / `soft` / `muted` | `#ededed` / `#a1a1a6` / `#909096` | primary / secondary / captions |
+| `accent` | `#6cb4ff` | selected or switched on, and the one main action. Never decoration |
+| `on-accent` | `#0a121f` | text on an accent fill |
+| `good` / `bad` / `caution` | `#4cc38a` / `#f0625f` / `#f5a524` | meaning only |
+
+No gradients, glows, coloured shadows or glass. Depth is surface steps and hairlines.
+
+## Type, icons, space
+
+- Inter, Medium for text and SemiBold for titles and names, tabular digits. Lucide icons in the muted colour.
+- 14 body, 12 descriptions, 20 page titles. Sentence case. Never under 12 px.
+- A 4 px grid. Radii nest: windows 12, controls 8, badges 4.
+- Motion is 120 to 200 ms with one ease-out curve, and all of it stops under *Reduce motion*.
+
+## Words
+
+Plain and short. No exclamation marks, no trailing periods on labels. An empty state says what will appear and when.
+An error says what happened and what to do next, in that order.
+
+## In the game
+
+The menu holds far more than the overlay's did, so it opens on a grid of mods with a search field and a few
+categories, not a long list. A mod is a small tile: icon, name, a switch. Its settings open in the same window.
+HUDs are one component: panel, optional header, rows. HUD panels are 94% opaque where there is text to read;
+small readouts (FPS, CPS, keystrokes) may be lighter and are the player's to style.

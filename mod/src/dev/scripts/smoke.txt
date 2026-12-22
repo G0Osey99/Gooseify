@@ -1,0 +1,27 @@
+title
+shot 1-home
+vanilla options
+wait 3
+shot 2-options
+vanilla sounds
+wait 3
+shot 3-sounds
+world flat
+inworld
+wait 40
+shot 4-world
+menu Mods
+wait 3
+shot 5-menu
+edit-huds
+wait 3
+shot 6-hud-editor
+close
+hypixel
+wait 5
+receive &7Protect your bed and destroy the enemy beds.
+bedwars
+wait 60
+shot 7-bed-wars
+fps world 5
+quit

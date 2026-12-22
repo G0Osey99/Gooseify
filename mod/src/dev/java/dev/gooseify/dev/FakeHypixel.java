@@ -1,0 +1,148 @@
+package dev.gooseify.dev;
+
+import com.mojang.authlib.GameProfile;
+import dev.gooseify.client.config.Config;
+import dev.gooseify.client.hypixel.StatsEngine;
+import dev.gooseify.client.util.Server;
+import dev.gooseify.core.Clock;
+import dev.gooseify.core.game.GooseifyCore;
+import dev.gooseify.core.net.Http;
+import dev.gooseify.dev.mixin.PlayNetworkHandlerAccessor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.network.PlayerInfo;
+import net.minecraft.entity.living.ArmorStandEntity;
+import net.minecraft.network.packet.s2c.play.TitlesS2CPacket;
+import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
+import net.minecraft.scoreboard.ScoreboardObjective;
+import net.minecraft.scoreboard.criterion.ScoreboardCriterion;
+import net.minecraft.scoreboard.team.Team;
+import net.minecraft.text.LiteralText;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+
+/** A Bed Wars game made up on this computer, to see the stats HUDs work without Hypixel or a key. Uses no network. */
+final class FakeHypixel {
+    /** name, team colour and letter, Bed Wars experience, final kills, final deaths, wins, losses, winstreak. */
+    private static final String[][] PLAYERS = {
+            {"@", "cR", "1032000", "4120", "1630", "1310", "880", "4"},
+            {"pondhopper", "cR", "467000", "610", "590", "240", "310", "0"},
+            {"Larkspur_", "9B", "5766000", "51200", "3920", "9640", "2210", "37"},
+            {"tidewater", "9B", "1957000", "9880", "2400", "2110", "1300", "6"},
+            {"Mossbank", "aG", "282000", "210", "330", "70", "150", ""},
+            {"quietfern", "aG", "", "", "", "", "", ""},
+            {"EmberVale", "eY", "5040000", "22100", "2950", "4810", "1720", "12"},
+            {"Thistlewood", "eY", "706000", "1220", "1110", "400", "470", "1"},
+    };
+
+    private FakeHypixel() {
+    }
+
+    static void start(Minecraft mc) {
+        Server.pretendHypixel(true);
+        Map<String, String[]> byUuid = new HashMap<>();
+        for (String[] p : PLAYERS) byUuid.put(uuid(name(mc, p)).toString().replace("-", ""), p);
+        Http http = request -> {
+            String url = request.url(), who = url.substring(Math.max(url.lastIndexOf('/'), url.lastIndexOf('=')) + 1);
+            try {
+                Thread.sleep(250);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            if (url.contains("mojang")) {
+                for (var entry : byUuid.entrySet()) {
+                    String[] p = entry.getValue();
+                    if (name(mc, p).equalsIgnoreCase(who)) return p[2].isEmpty() ? Http.Response.of(404, "") : Http.Response.of(200, "{\"id\":\"" + entry.getKey() + "\"}");
+                }
+                return Http.Response.of(404, "");
+            }
+            if (url.contains("/v2/player")) {
+                String[] p = byUuid.get(who);
+                return Http.Response.of(200, p == null || p[2].isEmpty() ? "{\"success\":true,\"player\":null}" : player(name(mc, p), p));
+            }
+            return Http.Response.of(404, "");
+        };
+        Clock clock = new Clock() {
+            @Override
+            public long millis() {
+                return System.nanoTime() / 1_000_000;
+            }
+
+            @Override
+            public long epochMillis() {
+                return System.currentTimeMillis();
+            }
+        };
+        StatsEngine.start(new GooseifyCore(clock, http, Config.folder().resolve("stats-test"), StatsEngine::settings, Executors.newVirtualThreadPerTaskExecutor()));
+    }
+
+    private static String name(Minecraft mc, String[] p) {
+        return p[0].equals("@") ? mc.getSession().getUsername() : p[0];
+    }
+
+    private static UUID uuid(String name) {
+        long bits = name.hashCode() * 0x9E3779B97F4A7C15L;
+        return new UUID(bits & ~0xF000L | 0x4000L, bits >>> 2 | 0x8000000000000000L);
+    }
+
+    private static String player(String name, String[] p) {
+        return "{\"success\":true,\"player\":{\"displayname\":\"" + name + "\",\"stats\":{\"Bedwars\":{\"Experience\":" + p[2]
+                + ",\"final_kills_bedwars\":" + p[3] + ",\"final_deaths_bedwars\":" + p[4] + ",\"wins_bedwars\":" + p[5] + ",\"losses_bedwars\":" + p[6]
+                + ",\"beds_broken_bedwars\":" + Integer.parseInt(p[5]) * 2 + ",\"beds_lost_bedwars\":" + p[6] + (p[7].isEmpty() ? "" : ",\"winstreak\":" + p[7]) + "}}}}";
+    }
+
+    /** Everyone in the player list, on their teams, with a Bed Wars sidebar and a diamond generator nearby. */
+    static void game(Minecraft mc) {
+        var board = mc.world.getScoreboard();
+        Map<UUID, PlayerInfo> online = ((PlayNetworkHandlerAccessor) mc.getNetworkHandler()).dev$onlinePlayers();
+        online.clear();
+        for (String[] p : PLAYERS) {
+            String name = name(mc, p), id = "bw" + p[1];
+            UUID uuid = uuid(name);
+            online.put(uuid, new PlayerInfo(new GameProfile(uuid, name)));
+            Team team = board.getTeam(id) != null ? board.getTeam(id) : board.addTeam(id);
+            team.setPrefix("\u00a7" + p[1].charAt(0) + "\u00a7l" + p[1].charAt(1) + " \u00a7r\u00a7" + p[1].charAt(0));
+            board.addMemberToTeam(name, id);
+        }
+        sidebar(mc, "&e&lBED WARS", "&712/22/26  &8m12A", "", "&fEmerald II in &a1:22", "", "&cR &fRed: &a\u2713 &7YOU", "&9B &fBlue: &a\u2713",
+                "&aG &fGreen: &c\u2717", "&eY &fYellow: &a2", "", "&ewww.hypixel.net");
+        String[] signs = {"\u00a7eTier \u00a7cII", "\u00a7b\u00a7lDiamond", "\u00a7eSpawns in \u00a7c18 \u00a7eseconds"};
+        for (int i = 0; i < signs.length; i++) {
+            ArmorStandEntity stand = new ArmorStandEntity(mc.world, mc.player.x + 4, mc.player.y + 3 - i * 0.3, mc.player.z + 4);
+            stand.setCustomName(signs[i]);
+            stand.setCustomNameVisible(true);
+            stand.setInvisible(true);
+            mc.world.forceEntity(-1000 - i, stand);
+        }
+    }
+
+    private static void sidebar(Minecraft mc, String title, String... lines) {
+        var board = mc.world.getScoreboard();
+        ScoreboardObjective old = board.getObjective("fake");
+        if (old != null) board.removeObjective(old);
+        ScoreboardObjective shown = board.createObjective("fake", ScoreboardCriterion.DUMMY);
+        shown.setDisplayName(title.replace('&', '\u00a7'));
+        for (int i = 0; i < lines.length; i++) {
+            // As Hypixel does it: the text is a team's prefix and suffix around an invisible owner.
+            String owner = "\u00a7" + Integer.toHexString(i) + "\u00a7r", id = "line" + i, text = lines[i].replace('&', '\u00a7');
+            Team team = board.getTeam(id) != null ? board.getTeam(id) : board.addTeam(id);
+            int cut = Math.min(16, text.length());
+            team.setPrefix(text.substring(0, cut));
+            team.setSuffix(text.substring(cut));
+            board.addMemberToTeam(owner, id);
+            board.getScore(owner, shown).set(lines.length - i);
+        }
+        board.setDisplayObjective(1, shown);
+    }
+
+    /** A chat line as if the server had sent it. */
+    static void receive(Minecraft mc, String line) {
+        mc.getNetworkHandler().handleChatMessage(new ChatMessageS2CPacket(new LiteralText(line.replace('&', '\u00a7'))));
+    }
+
+    static void bigTitle(Minecraft mc, String line) {
+        mc.getNetworkHandler().handleTitles(new TitlesS2CPacket(TitlesS2CPacket.Type.TITLE, new LiteralText(line.replace('&', '\u00a7'))));
+    }
+}

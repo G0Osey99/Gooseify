@@ -1,0 +1,185 @@
+// The contract between the interface and the Rust backend. Every command and event is listed here,
+// with the exact names and shapes both sides use (camelCase JSON). Change both sides or neither.
+
+export type Phase = 'idle' | 'checking' | 'downloading' | 'launching' | 'running' | 'failed'
+
+export interface GameState {
+  phase: Phase
+  /** What's being done, for people: "Downloading Java", "Checking files". */
+  step?: string
+  /** Bytes, while downloading. */
+  done?: number
+  total?: number
+  /** Unix milliseconds, while running. */
+  startedAt?: number
+  error?: AppError
+  /** Version of the Gooseify mod that is installed; null before the first install. */
+  installedVersion: string | null
+  /** Newest version in the channel, once known. */
+  latestVersion: string | null
+}
+
+/** Every failed command rejects with one of these. */
+export interface AppError {
+  /** Stable, for code: "offline", "auth-cancelled", "auth-no-game", "auth-not-configured", "auth-expired", "download", "disk", "java", "crash", "busy", "unknown". */
+  code: string
+  /** What happened, in one short sentence. */
+  title: string
+  /** What to do about it. */
+  detail: string
+}
+
+export interface Account {
+  uuid: string
+  name: string
+  active: boolean
+  /** The saved sign-in no longer works; the player has to sign in again. */
+  expired: boolean
+}
+
+export interface Settings {
+  memoryMb: number
+  width: number
+  height: number
+  fullscreen: boolean
+  /** Extra Java arguments, as typed. */
+  jvmArgs: string
+  /** What the launcher does once the game is open. */
+  afterLaunch: 'keep' | 'hide' | 'quit'
+  autoUpdate: boolean
+  channel: 'stable' | 'beta'
+  reduceMotion: boolean
+  /** Set after the welcome screens are finished. */
+  onboarded: boolean
+}
+
+export type ModKind = 'gooseify' | 'performance' | 'library' | 'user'
+
+export interface Mod {
+  id: string
+  name: string
+  description: string
+  version: string
+  kind: ModKind
+  enabled: boolean
+  /** The game needs it, so it can't be turned off. */
+  required: boolean
+  author: string
+  license: string
+  /** Its page, when it has one. */
+  url: string | null
+}
+
+export type Folder = 'game' | 'mods' | 'resourcepacks' | 'screenshots' | 'logs'
+
+/** Another launcher found on this computer whose settings can be brought over. */
+export interface ImportSource {
+  id: string
+  name: string
+  options: boolean
+  servers: boolean
+  resourcePacks: number
+}
+
+export interface ImportChoice {
+  options: boolean
+  servers: boolean
+  resourcePacks: boolean
+}
+
+export interface ServerStatus {
+  online: boolean
+  players: number
+  max: number
+  pingMs: number
+}
+
+export interface NewsItem {
+  version: string
+  title: string
+  /** Markdown, from the release notes. Untrusted: sanitise before showing it as HTML. */
+  body: string
+  /** ISO date. */
+  date: string
+  url: string
+}
+
+export interface LauncherUpdate {
+  version: string
+  notes: string
+}
+
+export interface CrashSummary {
+  /** Unix milliseconds. */
+  at: number
+  /** The likely cause in a sentence, when it's a known one. */
+  cause: string | null
+  /** A mod the report points at, when it names one. */
+  mod: string | null
+}
+
+export interface AppInfo {
+  version: string
+  os: 'macos' | 'windows' | 'linux'
+  arch: string
+  totalMemoryMb: number
+}
+
+export interface LogLine {
+  level: 'info' | 'warn' | 'error'
+  text: string
+}
+
+export interface Commands {
+  app_info(): AppInfo
+
+  accounts_list(): Account[]
+  /** Opens the browser; resolves once the player has signed in there. */
+  account_login(): Account
+  account_login_cancel(): void
+  account_select(args: { uuid: string }): Account[]
+  account_remove(args: { uuid: string }): Account[]
+
+  game_state(): GameState
+  /** Installs or updates what's missing, then starts the game. `server` joins it directly. */
+  game_play(args: { server?: string }): void
+  game_stop(): void
+  /** Checks every file against its hash and downloads what's wrong again. */
+  game_repair(): void
+  /** The last 2,000 lines of the running or last game. */
+  game_log(): LogLine[]
+
+  settings_get(): Settings
+  settings_set(args: { patch: Partial<Settings> }): Settings
+
+  mods_list(): Mod[]
+  mod_set_enabled(args: { id: string; enabled: boolean }): Mod[]
+  /** Copies jars into the mods folder. */
+  mods_add(args: { paths: string[] }): Mod[]
+  /** Only mods of kind "user". Moves the jar to the system's bin. */
+  mod_remove(args: { id: string }): Mod[]
+
+  open_folder(args: { folder: Folder }): void
+  open_url(args: { url: string }): void
+
+  import_sources(): ImportSource[]
+  import_from(args: { id: string; choice: ImportChoice }): void
+
+  server_status(args: { address: string }): ServerStatus
+  news(): NewsItem[]
+
+  crash_last(): CrashSummary | null
+  /** The report as text to paste in an issue: no tokens, no user name in paths, no chat. */
+  crash_report(): string
+
+  /** Null when the launcher is up to date. */
+  update_check(): LauncherUpdate | null
+  /** Downloads, checks the signature, installs and restarts. */
+  update_install(): void
+}
+
+export interface Events {
+  'game-state': GameState
+  'game-log': LogLine[]
+  'update-progress': { done: number; total: number }
+}

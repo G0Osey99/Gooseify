@@ -1,0 +1,563 @@
+package dev.gooseify.client.ui;
+
+import dev.gooseify.client.gfx.Canvas;
+import dev.gooseify.client.gfx.Fonts.Weight;
+import dev.gooseify.client.gfx.Icons;
+import dev.gooseify.client.gfx.Theme;
+import dev.gooseify.client.module.Modules;
+import dev.gooseify.client.setting.Key;
+import dev.gooseify.client.util.Keys;
+import dev.gooseify.client.util.Pointer;
+import net.minecraft.client.gui.screen.Screen;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Controls that are drawn and handled in one call, every frame: {@code if (ui.button(...)) doIt();}. An id names a
+ * control so its animation, focus and drag survive from frame to frame.
+ */
+public final class Ui {
+    public static final float ROW = 36, CONTROL = 28, BODY = 13.5f, SMALL = 12;
+
+    public enum Style { PLAIN, ACCENT, QUIET, DANGER }
+
+    private record Typed(char character, int key) {
+    }
+
+    /** Something drawn above the rest that takes the mouse while it's open. */
+    private static final class Popup {
+        final String id;
+        final float x, y, w, h, scale;  // pixels
+        final Runnable draw;
+        boolean fresh = true;
+
+        Popup(String id, float x, float y, float w, float h, float scale, Runnable draw) {
+            this.id = id;
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+            this.scale = scale;
+            this.draw = draw;
+        }
+    }
+
+    private static final class Scroll {
+        float at, target, content, view;
+    }
+
+    public final Canvas c = Canvas.get();
+    /** The mouse in pixels, from the top left. */
+    public float mouseX, mouseY;
+    private final boolean[] pressed = new boolean[8], released = new boolean[8];
+    private int wheel;
+    private final List<Typed> typed = new ArrayList<>();
+    private final Map<String, Float> moving = new HashMap<>();
+    private final Map<String, Scroll> scrolls = new HashMap<>();
+    private long lastFrame = System.nanoTime();
+    private float dt;
+    private String dragging, focused, capturing;
+    private Consumer<Integer> captured;
+    private int caret, anchor;
+    private Popup popup;
+    private boolean inPopup;
+    private String tip;
+    private float tipX, tipY;
+    private String hoverTipId;
+    private long hoverSince;
+
+    // --- Frame ---
+
+    void begin(int screenHeight) {
+        long now = System.nanoTime();
+        dt = Math.min(0.1f, (now - lastFrame) / 1e9f);
+        lastFrame = now;
+        mouseX = Pointer.x();
+        mouseY = Pointer.y(screenHeight);
+        tip = null;
+        if (dragging != null && !Pointer.leftDown() && !released[0] && !pressed[0]) dragging = null;
+    }
+
+    void end() {
+        if (popup != null) {
+            Popup p = popup;
+            inPopup = true;
+            c.push(p.x, p.y, p.scale, 1);
+            c.rect(-1, -1, p.w + 2, p.h + 2, 9, Theme.HAIRLINE_STRONG);
+            c.rect(0, 0, p.w, p.h, 8, Theme.CARD);
+            p.draw.run();
+            boolean outside = !hit(0, 0, p.w, p.h);
+            c.pop();
+            inPopup = false;
+            if (!p.fresh && pressed[0] && outside && popup == p && dragging == null) popup = null;
+            p.fresh = false;
+        } else if (pressed[0] && focused != null && !focusClicked) {
+            focused = null;
+        }
+        focusClicked = false;
+        if (tip != null) drawTip();
+        else hoverTipId = null;
+        java.util.Arrays.fill(pressed, false);
+        java.util.Arrays.fill(released, false);
+        wheel = 0;
+        typed.clear();
+    }
+
+    private boolean focusClicked;
+
+    // --- Input, from the screen ---
+
+    void mouseEvent(int button, boolean down, int scrolled) {
+        if (button >= 0 && button < pressed.length) {
+            if (down && capturing != null) {
+                finishCapture(button - 100);
+                return;
+            }
+            if (down) pressed[button] = true;
+            else released[button] = true;
+        }
+        wheel += scrolled;
+    }
+
+    /** True if the interface used the key, so the screen shouldn't act on it. */
+    boolean keyEvent(char character, int key) {
+        if (capturing != null) {
+            finishCapture(key == Keys.ESCAPE ? Key.NONE : key);
+            return true;
+        }
+        if (popup != null && key == Keys.ESCAPE) {
+            popup = null;
+            return true;
+        }
+        if (focused != null && key == Keys.ESCAPE) {
+            focused = null;
+            return true;
+        }
+        typed.add(new Typed(character, key));
+        return focused != null;
+    }
+
+    private void finishCapture(int code) {
+        Consumer<Integer> then = captured;
+        capturing = null;
+        captured = null;
+        then.accept(code);
+    }
+
+    public boolean typing() {
+        return focused != null || capturing != null;
+    }
+
+    public void focus(String id) {
+        focused = id;
+        caret = anchor = Integer.MAX_VALUE;
+    }
+
+    public boolean popupOpen() {
+        return popup != null;
+    }
+
+    public void closePopup() {
+        popup = null;
+    }
+
+    // --- Pointer ---
+
+    /** Whether the mouse is over this rectangle and nothing is in the way. */
+    public boolean hit(float x, float y, float w, float h) {
+        if (popup != null && !inPopup) return false;
+        float px = c.localX(mouseX), py = c.localY(mouseY);
+        return px >= x && px < x + w && py >= y && py < y + h && c.inClip(mouseX, mouseY);
+    }
+
+    public boolean clicked(float x, float y, float w, float h) {
+        return pressed[0] && dragging == null && hit(x, y, w, h);
+    }
+
+    public boolean rightClicked(float x, float y, float w, float h) {
+        return pressed[1] && hit(x, y, w, h);
+    }
+
+    public boolean pressedAnywhere() {
+        return pressed[0] && popup == null;
+    }
+
+    public boolean releasedNow() {
+        return released[0];
+    }
+
+    public int wheel() {
+        return popup != null && !inPopup ? 0 : wheel;
+    }
+
+    /** True from the press on this rectangle until the button is let go. */
+    public boolean drag(String id, float x, float y, float w, float h) {
+        if (clicked(x, y, w, h)) {
+            dragging = id;
+            return true;
+        }
+        boolean mine = id.equals(dragging);
+        if (mine && released[0]) dragging = null;
+        return mine;
+    }
+
+    public boolean isDragging(String id) {
+        return id.equals(dragging);
+    }
+
+    /** Moves a remembered value towards its target. Finishes in about the given time; at once under Reduce motion. */
+    public float ease(String id, float target, float ms) {
+        Float now = moving.get(id);
+        if (now == null || Modules.GENERAL.reduceMotion.on()) {
+            moving.put(id, target);
+            return target;
+        }
+        float next = now + (target - now) * (1 - (float) Math.exp(-dt * 1000 / (ms / 4)));
+        if (Math.abs(next - target) < 0.002f) next = target;
+        moving.put(id, next);
+        return next;
+    }
+
+    public float ease(String id, boolean on) {
+        return ease(id, on ? 1 : 0, 140);
+    }
+
+    public void forget(String id) {
+        moving.remove(id);
+    }
+
+    static float easeOut(float t) {
+        float u = 1 - Math.clamp(t, 0f, 1f);
+        return 1 - u * u * u;
+    }
+
+    // --- Controls ---
+
+    public boolean button(String id, String label, float x, float y, float w, float h, Style style) {
+        return button(id, label, (char) 0, x, y, w, h, style, true);
+    }
+
+    public float buttonWidth(String label, char icon) {
+        return c.width(label, BODY, Weight.MEDIUM) + 28 + (icon != 0 ? 22 : 0);
+    }
+
+    public boolean button(String id, String label, char icon, float x, float y, float w, float h, Style style, boolean enabled) {
+        boolean over = enabled && hit(x, y, w, h);
+        float t = ease(id, over);
+        int fill = switch (style) {
+            case ACCENT -> Theme.mix(Theme.accent(), 0xFFFFFFFF, t * 0.18f);
+            case PLAIN -> Theme.mix(Theme.RAISED, Theme.RAISED_HOVER, t);
+            case QUIET -> Theme.alpha(Theme.RAISED, t);
+            case DANGER -> Theme.mix(0xFF3A2020, 0xFF4A2626, t);
+        };
+        int ink = switch (style) {
+            case ACCENT -> Theme.ON_ACCENT;
+            case DANGER -> Theme.BAD;
+            default -> Theme.TEXT;
+        };
+        c.push(0, 0, 1, enabled ? 1 : 0.45f);
+        c.rect(x, y, w, h, 8, fill);
+        float textW = c.width(label, BODY), total = textW + (icon != 0 ? 22 : 0);
+        float at = x + (w - total) / 2;
+        if (icon != 0) {
+            c.icon(icon, at + 7.5f, y + h / 2, 15, ink);
+            at += 22;
+        }
+        c.text(label, at, y + h / 2, BODY, style == Style.ACCENT ? Weight.STRONG : Weight.MEDIUM, ink);
+        c.pop();
+        return enabled && clicked(x, y, w, h);
+    }
+
+    /** A square button with only an icon. Say what it does in the tip. */
+    public boolean iconButton(String id, char icon, String hint, float x, float y, float size, int colour) {
+        boolean over = hit(x, y, size, size);
+        float t = ease(id, over);
+        c.rect(x, y, size, size, 8, Theme.alpha(Theme.RAISED_HOVER, t));
+        c.icon(icon, x + size / 2, y + size / 2, size * 0.55f, Theme.mix(colour, Theme.TEXT, t));
+        if (over) tip(id, hint);
+        return clicked(x, y, size, size);
+    }
+
+    public static final float SWITCH_W = 34, SWITCH_H = 20;
+
+    /** The new value, which is the old one unless it was clicked. */
+    public boolean toggle(String id, boolean on, float x, float y) {
+        float t = ease(id, on);
+        boolean over = hit(x, y, SWITCH_W, SWITCH_H);
+        c.rect(x, y, SWITCH_W, SWITCH_H, SWITCH_H / 2, Theme.mix(over ? 0xFF45454A : 0xFF38383C, Theme.accent(), t));
+        c.circle(x + 10 + t * (SWITCH_W - 20), y + SWITCH_H / 2, 7, Theme.mix(0xFFC8C8CC, Theme.ON_ACCENT, t));
+        return clicked(x, y, SWITCH_W, SWITCH_H) != on;
+    }
+
+    /** The new position, from 0 to 1. Click or drag anywhere on it. */
+    public float slider(String id, float at, float x, float y, float w) {
+        float h = CONTROL;
+        boolean held = drag(id, x - 6, y, w + 12, h);
+        if (held) at = Math.clamp((c.localX(mouseX) - x) / w, 0f, 1f);
+        float t = ease(id, held || hit(x - 6, y, w + 12, h));
+        float mid = y + h / 2;
+        c.rect(x, mid - 2, w, 4, 2, 0xFF38383C);
+        c.rect(x, mid - 2, Math.max(4, w * at), 4, 2, Theme.accent());
+        c.circle(x + w * at, mid, 6 + t, Theme.TEXT);
+        return at;
+    }
+
+    /** A row of choices with one selected. Returns the selected index. */
+    public int segments(String id, String[] labels, int selected, float x, float y, float w) {
+        float h = CONTROL, each = (w - 4) / labels.length;
+        c.rect(x, y, w, h, 8, Theme.SIDEBAR);
+        c.border(x, y, w, h, 8, 1, Theme.HAIRLINE);
+        float at = ease(id, selected, 160);
+        c.rect(x + 2 + at * each, y + 2, each, h - 4, 6, Theme.RAISED_HOVER);
+        int next = selected;
+        for (int i = 0; i < labels.length; i++) {
+            float sx = x + 2 + i * each;
+            boolean over = hit(sx, y, each, h);
+            int ink = i == selected ? Theme.TEXT : over ? Theme.TEXT : Theme.SOFT;
+            c.centred(c.fit(labels[i], each - 8, SMALL, Weight.MEDIUM), sx + each / 2, y + h / 2, SMALL, Weight.MEDIUM, ink);
+            if (clicked(sx, y, each, h)) next = i;
+        }
+        return next;
+    }
+
+    /** A pill used for filters. Returns true when clicked. */
+    public boolean chip(String id, String label, boolean selected, float x, float y, float w, float h) {
+        float on = ease(id + "+on", selected), over = ease(id, hit(x, y, w, h));
+        c.rect(x, y, w, h, 8, Theme.mix(Theme.alpha(Theme.RAISED, over), Theme.RAISED_HOVER, on));
+        c.centred(label, x + w / 2, y + h / 2, 13, Weight.MEDIUM, Theme.mix(Theme.mix(Theme.SOFT, Theme.TEXT, over), Theme.TEXT, on));
+        return clicked(x, y, w, h);
+    }
+
+    /** Opens a list under the control; picking calls back with the index. */
+    public void dropdown(String id, String[] labels, int selected, float x, float y, float w, Consumer<Integer> pick) {
+        boolean open = popup != null && popup.id.equals(id);
+        float t = ease(id, open || hit(x, y, w, CONTROL));
+        c.rect(x, y, w, CONTROL, 8, Theme.mix(Theme.RAISED, Theme.RAISED_HOVER, t));
+        c.text(c.fit(labels[selected], w - 36, BODY, Weight.MEDIUM), x + 10, y + CONTROL / 2, BODY, Theme.TEXT);
+        c.icon(Icons.CHEVRON_DOWN, x + w - 15, y + CONTROL / 2, 14, Theme.MUTED);
+        if (clicked(x, y, w, CONTROL)) {
+            float itemH = 30, h = labels.length * itemH + 8;
+            openPopup(id, x, y, w, CONTROL, w, h, () -> {
+                for (int i = 0; i < labels.length; i++) {
+                    float iy = 4 + i * itemH;
+                    if (hit(4, iy, w - 8, itemH)) c.rect(4, iy, w - 8, itemH, 6, Theme.RAISED);
+                    c.text(c.fit(labels[i], w - 44, BODY, Weight.MEDIUM), 14, iy + itemH / 2, BODY, Theme.TEXT);
+                    if (i == selected) c.icon(Icons.CHECK, w - 18, iy + itemH / 2, 14, Theme.accent());
+                    if (clicked(4, iy, w - 8, itemH)) {
+                        popup = null;
+                        pick.accept(i);
+                        return;
+                    }
+                }
+            });
+        }
+    }
+
+    /** Opens a panel under (or above, or inside the screen beside) a control given in current units. */
+    public void openPopup(String id, float x, float y, float w, float h, float popW, float popH, Runnable draw) {
+        float scale = c.scale(), gap = 4 * scale;
+        float px = mouseX - (c.localX(mouseX) - x) * scale, py = mouseY - (c.localY(mouseY) - y) * scale;
+        float left = Math.clamp(px + w * scale - popW * scale, 8f, Math.max(8f, c.width() - popW * scale - 8));
+        float below = py + h * scale + gap, above = py - popH * scale - gap;
+        float top = below + popH * scale <= c.height() - 8 ? below : above >= 8 ? above : Math.max(8, c.height() - popH * scale - 8);
+        popup = new Popup(id, left, top, popW, popH, scale, draw);
+        focused = null;
+    }
+
+    // --- Text field ---
+
+    public String field(String id, String text, String placeholder, char icon, float x, float y, float w, float h, int maxLength) {
+        return field(id, text, placeholder, icon, x, y, w, h, maxLength, false);
+    }
+
+    public String field(String id, String text, String placeholder, char icon, float x, float y, float w, float h, int maxLength, boolean secret) {
+        boolean mine = id.equals(focused);
+        if (clicked(x, y, w, h)) {
+            if (!mine) focus(id);
+            focusClicked = true;
+            mine = true;
+        }
+        if (mine) text = edit(text, maxLength);
+        float t = ease(id, mine);
+        c.rect(x, y, w, h, 8, Theme.RAISED);
+        c.border(x, y, w, h, 8, 1, Theme.mix(Theme.HAIRLINE, Theme.accent(), t));
+        float left = x + 10;
+        if (icon != 0) {
+            c.icon(icon, x + 17, y + h / 2, 15, Theme.MUTED);
+            left = x + 32;
+        }
+        float room = x + w - 10 - left;
+        String shown = secret ? "\u2022".repeat(text.length()) : text;
+        if (shown.isEmpty()) {
+            c.text(c.fit(placeholder, room, BODY, Weight.MEDIUM), left, y + h / 2, BODY, Theme.MUTED);
+        }
+        c.clip(left - 1, y, room + 2, h);
+        float caretX = mine ? c.width(shown.substring(0, Math.min(caret, shown.length())), BODY) : 0;
+        float shift = Math.max(0, caretX - room);
+        if (mine && anchor != caret) {
+            int from = Math.min(Math.min(caret, anchor), shown.length()), to = Math.min(Math.max(caret, anchor), shown.length());
+            float a = c.width(shown.substring(0, from), BODY), b = c.width(shown.substring(0, to), BODY);
+            c.rect(left - shift + a, y + h / 2 - 9, b - a, 18, 2, Theme.alpha(Theme.accent(), 0.35f));
+        }
+        c.text(shown, left - shift, y + h / 2, BODY, Theme.TEXT);
+        if (mine && System.currentTimeMillis() / 530 % 2 == 0) c.rect(left - shift + caretX, y + h / 2 - 8, 1.5f, 16, Theme.TEXT);
+        c.unclip();
+        return text;
+    }
+
+    private String edit(String text, int maxLength) {
+        caret = Math.min(caret, text.length());
+        anchor = Math.min(anchor, text.length());
+        for (Typed t : typed) {
+            boolean shift = Screen.isShiftDown(), command = Screen.isControlDown();
+            int from = Math.min(caret, anchor), to = Math.max(caret, anchor);
+            String insert = null;
+            if (Screen.isSelectAll(t.key)) {
+                anchor = 0;
+                caret = text.length();
+                continue;
+            } else if (Screen.isCopy(t.key) || Screen.isCut(t.key)) {
+                if (from != to) Screen.setClipboard(text.substring(from, to));
+                if (Screen.isCopy(t.key)) continue;
+                insert = "";
+            } else if (Screen.isPaste(t.key)) {
+                insert = Screen.getClipboard().replaceAll("\\p{Cntrl}", "");
+            } else {
+                switch (t.key) {
+                    case Keys.BACK -> {
+                        if (from == to) from = command ? wordStart(text, from) : Math.max(0, from - 1);
+                        insert = "";
+                    }
+                    case Keys.DELETE -> {
+                        if (from == to) to = Math.min(text.length(), to + 1);
+                        insert = "";
+                    }
+                    case Keys.LEFT, Keys.RIGHT, Keys.HOME, Keys.END -> {
+                        caret = switch (t.key) {
+                            case Keys.LEFT -> Math.max(0, caret - 1);
+                            case Keys.RIGHT -> Math.min(text.length(), caret + 1);
+                            case Keys.HOME -> 0;
+                            default -> text.length();
+                        };
+                        if (!shift) anchor = caret;
+                    }
+                    case Keys.RETURN, Keys.NUMPADENTER -> {
+                        focused = null;
+                        return text;
+                    }
+                    default -> {
+                        if (t.character >= ' ' && t.character != 127 && t.character != '\u00a7' && !command) insert = String.valueOf(t.character);
+                    }
+                }
+            }
+            if (insert != null) {
+                int space = maxLength - (text.length() - (to - from));
+                if (insert.length() > space) insert = insert.substring(0, Math.max(0, space));
+                text = text.substring(0, from) + insert + text.substring(to);
+                caret = anchor = from + insert.length();
+            }
+        }
+        return text;
+    }
+
+    private static int wordStart(String text, int at) {
+        while (at > 0 && text.charAt(at - 1) == ' ') at--;
+        while (at > 0 && text.charAt(at - 1) != ' ') at--;
+        return at;
+    }
+
+    /** Characters typed this frame while nothing had the focus, so a page can start searching. */
+    public String typedText() {
+        if (focused != null || popup != null || Screen.isControlDown()) return "";
+        StringBuilder out = new StringBuilder();
+        for (Typed t : typed) if (t.character > ' ' && t.character < 127) out.append(t.character);
+        return out.toString();
+    }
+
+    public boolean keyTyped(int key) {
+        if (focused != null) return false;
+        for (Typed t : typed) if (t.key == key) return true;
+        return false;
+    }
+
+    /** A box that waits for the next key or mouse button when clicked. Escape clears it. */
+    public void keyBox(String id, int code, float x, float y, float w, Consumer<Integer> set) {
+        boolean waiting = id.equals(capturing);
+        float t = ease(id, waiting || hit(x, y, w, CONTROL));
+        c.rect(x, y, w, CONTROL, 8, Theme.mix(Theme.RAISED, Theme.RAISED_HOVER, t));
+        if (waiting) c.border(x, y, w, CONTROL, 8, 1, Theme.accent());
+        String label = waiting ? "Press a key" : Key.label(code);
+        c.centred(c.fit(label, w - 12, BODY, Weight.MEDIUM), x + w / 2, y + CONTROL / 2, BODY, Weight.MEDIUM,
+                waiting ? Theme.accent() : code == Key.NONE ? Theme.MUTED : Theme.TEXT);
+        if (!waiting && clicked(x, y, w, CONTROL)) {
+            capturing = id;
+            captured = set;
+            pressed[0] = false;
+        }
+    }
+
+    // --- Scrolling ---
+
+    /** Clips to the area and moves what's drawn until {@link #endScroll}, which wants to know how tall it all was. */
+    public void beginScroll(String id, float x, float y, float w, float h) {
+        Scroll s = scrolls.computeIfAbsent(id, k -> new Scroll());
+        s.view = h;
+        float most = Math.max(0, s.content - h);
+        if (hit(x, y, w, h) && wheel() != 0) s.target -= wheel() / 120f * 56;
+        s.target = Math.clamp(s.target, 0f, most);
+        s.at = Modules.GENERAL.reduceMotion.on() || Math.abs(s.target - s.at) < 0.3f ? s.target
+                : s.at + (s.target - s.at) * (1 - (float) Math.exp(-dt * 22));
+        c.clip(x, y, w, h);
+        c.push(0, -Math.round(s.at * c.scale()) / c.scale(), 1, 1);
+    }
+
+    public void endScroll(String id, float x, float y, float w, float h, float content) {
+        c.pop();
+        c.unclip();
+        Scroll s = scrolls.get(id);
+        s.content = content;
+        float most = content - h;
+        if (most <= 1) return;
+        float barH = Math.max(28, h * h / content), barY = y + (h - barH) * (s.at / most), barX = x + w - 5;
+        boolean held = drag(id + "+bar", barX - 4, y, 10, h);
+        if (held) s.target = Math.clamp((c.localY(mouseY) - y - barH / 2) / (h - barH), 0f, 1f) * most;
+        c.rect(barX, barY, 3, barH, 1.5f, held ? Theme.SOFT : 0x40EDEDED);
+    }
+
+    public void scrollToTop(String id) {
+        scrolls.remove(id);
+    }
+
+    // --- Tips ---
+
+    /** Shows a short hint once the mouse has rested on something. Call while it's hovered. */
+    public void tip(String id, String text) {
+        if (text == null || text.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (!id.equals(hoverTipId)) {
+            hoverTipId = id;
+            hoverSince = now;
+        }
+        tip = text;
+        tipX = mouseX;
+        tipY = mouseY;
+    }
+
+    private void drawTip() {
+        if (System.currentTimeMillis() - hoverSince < 450) return;
+        float s = Modules.GENERAL.menuScale();
+        float w = c.width(tip, SMALL) + 20;  // measured at scale 1; close enough to place it
+        c.push(0, 0, s, 1);
+        w = c.width(tip, SMALL) + 20;
+        float x = Math.clamp(tipX / s - w / 2, 4f, Math.max(4f, c.width() / s - w - 4)), y = tipY / s + 20;
+        if (y + 28 > c.height() / s) y = tipY / s - 34;
+        c.rect(x - 1, y - 1, w + 2, 28, 7, Theme.HAIRLINE_STRONG);
+        c.rect(x, y, w, 26, 6, Theme.RAISED);
+        c.text(tip, x + 10, y + 13, SMALL, Theme.TEXT);
+        c.pop();
+    }
+}

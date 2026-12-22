@@ -1,0 +1,196 @@
+name: Build
+
+# Every push is built and tested. Pushing a tag like v0.1.0-beta.1 also publishes it, with its notes from
+# docs/releases. See docs/RELEASING.md for the values the owner sets.
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  mod:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]  # Windows for the test of its own encryption
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: node tools/version.mjs "${GITHUB_REF_NAME#v}"
+      - name: Test and build
+        working-directory: mod
+        shell: bash
+        run: ./gradlew test :core:test remapJar remapDevJar --console=plain
+
+      - name: Pin the jar
+        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          node tools/channel.mjs --only-gooseify --gooseify "mod/build/libs/gooseify-$version.jar" --gooseify-version "$version"
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: mod
+          path: |
+            mod/build/libs/*.jar
+            mod/build/harness/*.jar
+            channel/client.json
+          if-no-files-found: error
+
+  launcher:
+    needs: mod
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, name: macos-arm64, bundles: "app,dmg" }
+          - { os: macos-15-intel, name: macos-x64, bundles: "app,dmg" }
+          - { os: windows-latest, name: windows-x64, bundles: nsis }
+    runs-on: ${{ matrix.os }}
+    env:
+      GOOSEIFY_MSA_CLIENT_ID: ${{ vars.GOOSEIFY_MSA_CLIENT_ID }}
+      GOOSEIFY_UPDATE_PUBLIC_KEY: ${{ vars.GOOSEIFY_UPDATE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/src-tauri
+      - uses: actions/download-artifact@v8
+        with:
+          name: mod
+      - name: Version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: node tools/version.mjs "${GITHUB_REF_NAME#v}"
+
+      - name: Check the interface
+        working-directory: launcher
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npm test
+          npm run build
+      - name: Check the launcher
+        working-directory: launcher/src-tauri
+        shell: bash
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: Installer
+        working-directory: launcher
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          signed=false
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$GOOSEIFY_UPDATE_PUBLIC_KEY" ]; then signed=true; fi
+          npx tauri build --bundles ${{ matrix.bundles }} \
+            --config "{\"bundle\":{\"createUpdaterArtifacts\":$signed},\"plugins\":{\"updater\":{\"pubkey\":\"$GOOSEIFY_UPDATE_PUBLIC_KEY\"}}}"
+          version=$(node -p "require('./package.json').version")
+          base="Gooseify-$version-${{ matrix.name }}"
+          mkdir ../release
+          cd src-tauri/target/release/bundle
+          if [ -d dmg ]; then
+            cp dmg/*.dmg ../../../../../release/"$base.dmg"
+            if $signed; then
+              cp macos/*.app.tar.gz ../../../../../release/"$base.app.tar.gz"
+              cp macos/*.app.tar.gz.sig ../../../../../release/"$base.app.tar.gz.sig"
+            fi
+          else
+            cp nsis/*-setup.exe ../../../../../release/"$base-setup.exe"
+            if $signed; then cp nsis/*-setup.exe.sig ../../../../../release/"$base-setup.exe.sig"; fi
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: launcher-${{ matrix.name }}
+          path: release/
+          if-no-files-found: error
+
+      # The real game, installed by the launcher with every speed mod and played from a script.
+      - name: Install the game
+        shell: bash
+        run: node tools/playtest.mjs --install
+      - name: Software OpenGL
+        if: runner.os == 'Windows'  # these machines have no graphics card
+        shell: pwsh
+        run: |
+          $url = "https://github.com/pal1000/mesa-dist-win/releases/download/26.3.2/mesa3d-26.3.2-release-msvc.7z"
+          Invoke-WebRequest $url -OutFile mesa.7z
+          if ((Get-FileHash mesa.7z -Algorithm SHA256).Hash -ne "c84f03ab5732298821e9d72c9d459f5301a1f1a98ce9a195f0e5fabfc8056d08") { throw "Mesa doesn't match its hash" }
+          7z x mesa.7z -omesa | Out-Null
+          $java = Get-ChildItem launcher/src-tauri/target/playtest/java -Recurse -Filter javaw.exe | Select-Object -First 1
+          Copy-Item mesa/x64/*.dll $java.DirectoryName
+      - name: Play
+        shell: bash
+        env:
+          PLAYTEST_INSTALLED: "1"
+        run: node tools/playtest.mjs mod/src/dev/scripts/smoke.txt playtest 240
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: playtest-${{ matrix.name }}
+          path: playtest/
+          if-no-files-found: ignore
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: launcher
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: launcher-*
+          path: release
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: mod
+          path: mod-files
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GOOSEIFY_UPDATE_PUBLIC_KEY: ${{ vars.GOOSEIFY_UPDATE_PUBLIC_KEY }}
+        run: |
+          version="${TAG#v}"
+          notes="docs/releases/$TAG.md"
+          cp "mod-files/mod/build/libs/gooseify-$version.jar" mod-files/channel/client.json release/
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$GOOSEIFY_UPDATE_PUBLIC_KEY" ]; then
+            (cd launcher && npm ci --no-audit --no-fund && npx tauri signer sign ../release/client.json)
+            node tools/latest.mjs release "$version" "$notes"
+          fi
+          beta=""
+          case "$TAG" in *-*) beta="--prerelease" ;; esac
+          gh release create "$TAG" release/* --verify-tag --title "Gooseify $TAG" --notes-file "$notes" $beta

@@ -1,0 +1,9 @@
+# Title screen, a flat world, a screenshot of each and a frame rate.
+title
+shot title
+world flat
+inworld
+wait 60
+shot world
+fps flat 8
+quit

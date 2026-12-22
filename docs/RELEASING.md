@@ -1,0 +1,49 @@
+# Releasing
+
+Push a tag and `.github/workflows/build.yml` builds, tests and publishes it:
+
+1. Write the notes in `docs/releases/v0.1.0-beta.1.md`.
+2. Tag it: `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`. A version with a `-` is a pre-release.
+
+The tag's version is written into the mod and the launcher during the build, so nothing has to be bumped by hand.
+To change it in the repository too: `node tools/version.mjs 0.1.0-beta.1`.
+
+## What a release contains
+
+| File | For |
+|---|---|
+| `Gooseify-<version>-macos-arm64.dmg`, `-macos-x64.dmg`, `-windows-x64-setup.exe` | Players |
+| `gooseify-<version>.jar` | The launcher, which downloads our mod from here |
+| `client.json` | The launcher: every file it installs, pinned by hash |
+| `latest.json`, `client.json.sig`, `*.app.tar.gz`, `*.sig` | Automatic updates. Only with a signing key |
+
+## Values the owner sets
+
+In the repository's Settings, under Secrets and variables, Actions.
+
+| Name | Kind | What it is | Without it |
+|---|---|---|---|
+| `GOOSEIFY_MSA_CLIENT_ID` | Variable | The Microsoft app's client ID | Nobody can sign in |
+| `GOOSEIFY_UPDATE_PUBLIC_KEY` | Variable | The contents of the `.pub` file below | No automatic updates |
+| `TAURI_SIGNING_PRIVATE_KEY` | Secret | The contents of the private key file | No automatic updates |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Secret | Its password | No automatic updates |
+
+Make the key once, on your own computer, and keep a copy somewhere safe. If it's lost, installed launchers can
+never update themselves again:
+
+```bash
+cd launcher && npx tauri signer generate -w ~/.gooseify/update.key
+```
+
+The Microsoft app needs the platform "Mobile and desktop applications" with the redirect `http://localhost`, and
+Microsoft's approval to use the Minecraft services.
+
+## Not signed for Apple or Microsoft
+
+Without a paid Apple developer account and a Windows certificate, macOS and Windows warn the first time the launcher
+is opened. On a Mac: System Settings, Privacy & Security, Open Anyway. On Windows: More info, Run anyway.
+
+## Changing what gets installed
+
+`channel/client.json` pins Minecraft's loader, Java and every speed mod by hash. `tools/channel.mjs` lists the
+mods and writes the file. It stops when a mod's licence has changed since it was reviewed.

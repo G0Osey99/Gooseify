@@ -1,0 +1,445 @@
+{
+  "schema": 1,
+  "sequence": 1797963636,
+  "minecraft": {
+    "version": "1.8.9",
+    "url": "https://piston-meta.mojang.com/v1/packages/d546f1707a3f2b7d034eece5ea2e311eda875787/1.8.9.json",
+    "sha1": "d546f1707a3f2b7d034eece5ea2e311eda875787",
+    "size": 18244
+  },
+  "loader": {
+    "version": "0.20.1",
+    "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+    "jvmArgs": [
+      "-Dfabric.fixPackageAccess=true",
+      "-Dfabric.gameVersion=1.8.9"
+    ],
+    "libraries": [
+      {
+        "name": "org.ow2.asm:asm:9.10.1",
+        "path": "org/ow2/asm/asm/9.10.1/asm-9.10.1.jar",
+        "url": "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar",
+        "sha1": "ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236",
+        "size": 126151
+      },
+      {
+        "name": "org.ow2.asm:asm-analysis:9.10.1",
+        "path": "org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar",
+        "url": "https://maven.fabricmc.net/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar",
+        "sha1": "8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b",
+        "size": 35140
+      },
+      {
+        "name": "org.ow2.asm:asm-commons:9.10.1",
+        "path": "org/ow2/asm/asm-commons/9.10.1/asm-commons-9.10.1.jar",
+        "url": "https://maven.fabricmc.net/org/ow2/asm/asm-commons/9.10.1/asm-commons-9.10.1.jar",
+        "sha1": "4229e4c55fd8e01c23f9fe9884075cc628aacc50",
+        "size": 74840
+      },
+      {
+        "name": "org.ow2.asm:asm-tree:9.10.1",
+        "path": "org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar",
+        "url": "https://maven.fabricmc.net/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar",
+        "sha1": "e244332a17564c1d1572449399a842de35881be2",
+        "size": 51958
+      },
+      {
+        "name": "org.ow2.asm:asm-util:9.10.1",
+        "path": "org/ow2/asm/asm-util/9.10.1/asm-util-9.10.1.jar",
+        "url": "https://maven.fabricmc.net/org/ow2/asm/asm-util/9.10.1/asm-util-9.10.1.jar",
+        "sha1": "7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15",
+        "size": 95628
+      },
+      {
+        "name": "net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7",
+        "path": "net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar",
+        "url": "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar",
+        "sha1": "0cef8519a91129d0c21fa03bb9378f0e8ca810e5",
+        "size": 1551593
+      },
+      {
+        "name": "net.ornithemc:calamus-intermediary-gen2:1.8.9",
+        "path": "net/ornithemc/calamus-intermediary-gen2/1.8.9/calamus-intermediary-gen2-1.8.9.jar",
+        "url": "https://maven.ornithemc.net/releases/net/ornithemc/calamus-intermediary-gen2/1.8.9/calamus-intermediary-gen2-1.8.9.jar",
+        "sha1": "0ba81322efe0c8515a4ab246dae65a5c59c20742",
+        "size": 211934
+      },
+      {
+        "name": "net.fabricmc:fabric-loader:0.20.1",
+        "path": "net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar",
+        "url": "https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar",
+        "sha1": "7c7f9831e9f27b303d5d08decb5f4258a9f03296",
+        "size": 1988880
+      },
+      {
+        "name": "org.slf4j:slf4j-api:2.0.17",
+        "path": "org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+        "url": "https://libraries.minecraft.net/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+        "sha1": "d9e58ac9c7779ba3bf8142aff6c830617a7fe60f",
+        "size": 69908
+      },
+      {
+        "name": "org.apache.logging.log4j:log4j-slf4j2-impl:2.19.0",
+        "path": "org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar",
+        "url": "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar",
+        "sha1": "5c04bfdd63ce9dceb2e284b81e96b6a70010ee10",
+        "size": 27721
+      },
+      {
+        "name": "org.apache.logging.log4j:log4j-api:2.19.0",
+        "path": "org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar",
+        "url": "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar",
+        "sha1": "ea1b37f38c327596b216542bc636cfdc0b8036fa",
+        "size": 317566
+      },
+      {
+        "name": "org.apache.logging.log4j:log4j-core:2.19.0",
+        "path": "org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar",
+        "url": "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar",
+        "sha1": "3b6eeb4de4c49c0fe38a4ee27188ff5fee44d0bb",
+        "size": 1864386
+      },
+      {
+        "name": "it.unimi.dsi:fastutil:8.5.9",
+        "path": "it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar",
+        "url": "https://libraries.minecraft.net/it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar",
+        "sha1": "bb7ea75ecdb216654237830b3a96d87ad91f8cc5",
+        "size": 23376043
+      },
+      {
+        "name": "com.google.code.gson:gson:2.10",
+        "path": "com/google/code/gson/gson/2.10/gson-2.10.jar",
+        "url": "https://libraries.minecraft.net/com/google/code/gson/gson/2.10/gson-2.10.jar",
+        "sha1": "dd9b193aef96e973d5a11ab13cd17430c2e4306b",
+        "size": 286235
+      },
+      {
+        "name": "net.ornithemc:log4j-patch:1.0.0",
+        "path": "net/ornithemc/log4j-patch/1.0.0/log4j-patch-1.0.0.jar",
+        "url": "https://maven.ornithemc.net/releases/net/ornithemc/log4j-patch/1.0.0/log4j-patch-1.0.0.jar",
+        "sha1": "00bf01289838da1061d03a249cca149f3d98c0a0",
+        "size": 17153
+      },
+      {
+        "name": "net.sf.jopt-simple:jopt-simple:5.0.4",
+        "path": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+        "url": "https://libraries.minecraft.net/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+        "sha1": "4fdac2fbe92dfad86aa6e9301736f6b4342a3f5c",
+        "size": 78146
+      },
+      {
+        "name": "com.mojang:brigadier:1.3.11",
+        "path": "com/mojang/brigadier/1.3.11/brigadier-1.3.11.jar",
+        "url": "https://libraries.minecraft.net/com/mojang/brigadier/1.3.11/brigadier-1.3.11.jar",
+        "sha1": "3373d1e7bf00c8b99bed1ea4efb8c47344e4a887",
+        "size": 80151
+      }
+    ]
+  },
+  "excludedLibraries": [
+    "org.lwjgl.lwjgl:"
+  ],
+  "java": {
+    "major": 25,
+    "platforms": {
+      "macos-arm64": {
+        "release": "jdk-25.0.5.1+2",
+        "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_aarch64_mac_hotspot_25.0.5.1_2.tar.gz",
+        "sha256": "70adbb3ce5cf924c8b60dd84272fdd5fba6d021014aa0c1f5cf66a198bd270c5",
+        "size": 56303568
+      },
+      "macos-x64": {
+        "release": "jdk-25.0.5.1+2",
+        "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_mac_hotspot_25.0.5.1_2.tar.gz",
+        "sha256": "fac7e81bba96b45cfc3381dbc8bbca6ffd129e3e30aed70493245b61dde7d639",
+        "size": 42215950
+      },
+      "windows-x64": {
+        "release": "jdk-25.0.5.1+2",
+        "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip",
+        "sha256": "3260a1b9899f30ac80d737daafc053042c525249f52d066101fbf81d78d73f25",
+        "size": 58599439
+      }
+    }
+  },
+  "mods": [
+    {
+      "id": "gooseify",
+      "name": "Gooseify",
+      "version": "0.1.0",
+      "author": "G0Osey99",
+      "license": "MIT",
+      "description": "Menu, HUD editor, PvP mods and Hypixel stats",
+      "page": "https://github.com/G0Osey99/Gooseify",
+      "file": "gooseify-0.1.0.jar",
+      "url": null,
+      "sha512": null,
+      "size": 0,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "required": true,
+      "enabledByDefault": true,
+      "kind": "gooseify"
+    },
+    {
+      "id": "pylon",
+      "name": "Pylon (Raw Input)",
+      "version": "0.3.3",
+      "author": "notdevcody",
+      "license": "LGPL-3.0-only",
+      "description": "LWJGL3 for legacy Minecraft",
+      "page": "https://modrinth.com/mod/pylon",
+      "file": "pylon-0.3.3.jar",
+      "url": "https://cdn.modrinth.com/data/wx17t6U9/versions/lerMc8P6/pylon-0.3.3.jar",
+      "sha512": "5879d334b1078b522592b0086a1904eddaf7f5f0f476d09dcec0fc58c6c4a43cfbc0c1b97cdda8eeb16cc1c36adc7e4df756b553e2a63aadeb013e13e052824f",
+      "size": 15420046,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "required": true,
+      "enabledByDefault": true,
+      "kind": "library"
+    },
+    {
+      "id": "osl",
+      "name": "Ornithe Standard Libraries",
+      "version": "0.22.2",
+      "author": "The Ornithe Project",
+      "license": "Apache-2.0",
+      "description": "A set of libraries for modding with Ornithe.",
+      "page": "https://modrinth.com/mod/osl",
+      "file": "ornithe-standard-libraries-0.22.2.jar",
+      "url": "https://cdn.modrinth.com/data/EHGtwpJv/versions/hZiJswqZ/ornithe-standard-libraries-0.22.2.jar",
+      "sha512": "fb51948c30a15a4693fb8e511c4cd57007c5233b73652af3e884ff99ad0ba29658aa6d2814a3695d7093bfb4bb905351d20470bd311259640e9f1bdeea865725",
+      "size": 5386281,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "required": true,
+      "enabledByDefault": true,
+      "kind": "library"
+    },
+    {
+      "id": "argentum",
+      "name": "Argentum",
+      "version": "1.3.2",
+      "author": "QuicksilverMC",
+      "license": "All-Rights-Reserved",
+      "description": "Rendering performance improvements for Minecraft 1.8.9",
+      "page": "https://modrinth.com/mod/argentum",
+      "file": "argentum-1.3.2.jar",
+      "url": "https://cdn.modrinth.com/data/QRMV06RW/versions/Cwu0SPxm/argentum-1.3.2.jar",
+      "sha512": "cc787ac635c1c68d9c652b33a2948102eae852f768e5f2bbdfffd5fd6f5ec797cf90cd2dd37d882c15f5c0f5683286bfc0eac7dc5ef729f3bc97cf0b5165efd9",
+      "size": 2056387,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "required": false,
+      "enabledByDefault": true,
+      "kind": "performance"
+    },
+    {
+      "id": "argentum-extras",
+      "name": "Argentum Extras",
+      "version": "1.3.2",
+      "author": "QuicksilverMC",
+      "license": "All-Rights-Reserved",
+      "description": "Optional rendering and visual controls for Argentum",
+      "page": "https://modrinth.com/mod/argentum-extras",
+      "file": "argentum-extras-1.3.2.jar",
+      "url": "https://cdn.modrinth.com/data/Tc8Lbsu7/versions/KJeG66Gp/argentum-extras-1.3.2.jar",
+      "sha512": "6450f6cf89be1c77d61ea178888a167cc5cf8173943f22681f56143c754a681bf38848255bb045a7a63f7c7cfb93e0400473b08d343437ba1e2a380ca52ef285",
+      "size": 65034,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "required": false,
+      "enabledByDefault": true,
+      "kind": "performance"
+    },
+    {
+      "id": "cera",
+      "name": "Cera",
+      "version": "1.3.2",
+      "author": "QuicksilverMC",
+      "license": "All-Rights-Reserved",
+      "description": "MCPatcher/OptiFine resource pack extensions for 1.8.9",
+      "page": "https://modrinth.com/mod/cera",
+      "file": "cera-1.3.2.jar",
+      "url": "https://cdn.modrinth.com/data/z4ctq7MO/versions/z9XqHPX4/cera-1.3.2.jar",
+      "sha512": "162fbe0135ca60eece7a35c32cc543cc55036d088a890899bd3474d7349f3f8cc4f4092e9d25cf4d6e3bad17ef0bcf84c96b4af49da43f38c1b9d66f79e48e1f",
+      "size": 1074403,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "required": false,
+      "enabledByDefault": true,
+      "kind": "performance"
+    },
+    {
+      "id": "sarcio",
+      "name": "Sarcio",
+      "version": "1.2.1",
+      "author": "QuicksilverMC",
+      "license": "LGPL-3.0-or-later",
+      "description": "Targeted memory optimizations and bugfixes for Minecraft 1.8.9",
+      "page": "https://modrinth.com/mod/sarcio",
+      "file": "Sarcio-1.2.1.jar",
+      "url": "https://cdn.modrinth.com/data/VIiRf1ei/versions/hYWAFIpP/Sarcio-1.2.1.jar",
+      "sha512": "27fc39ca7d2187310298d6cfe93d6bb54821475c612a1102ed05c2380c79af6b7d0ae069add0b4f5543823b784371f1deb6abe5e510264e7e11438142ee77054",
+      "size": 4046476,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "required": false,
+      "enabledByDefault": true,
+      "kind": "performance"
+    },
+    {
+      "id": "asynclogger",
+      "name": "Async Logger",
+      "version": "2.2.3+1.8.9-ornithe",
+      "author": "decce6",
+      "license": "LGPL-3.0-only",
+      "description": "Asynchronous logging and efficient filtering - performance improvements and utility for keeping your logs clean",
+      "page": "https://modrinth.com/mod/asynclogger",
+      "file": "asynclogger-2.2.3+1.8.9-ornithe.jar",
+      "url": "https://cdn.modrinth.com/data/zvNzKfGF/versions/LQj9vOzN/asynclogger-2.2.3%2B1.8.9-ornithe.jar",
+      "sha512": "95a4cd70e945acced55aa2261640889594d5923720a888ca192fc4f2301f3626b1ab4f58c7a5014c6a0d83db653542209aea4086f7652049a70034b2678e4c6d",
+      "size": 595329,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "required": false,
+      "enabledByDefault": true,
+      "kind": "performance"
+    },
+    {
+      "id": "exploint",
+      "name": "Exploint",
+      "version": "1.1.0+mc1.8.9",
+      "author": "awruff",
+      "license": "LGPL-3.0-only",
+      "description": "Patches Minecraft exploits. Built for 1.8.9",
+      "page": "https://modrinth.com/mod/exploint",
+      "file": "exploint-1.1.0+mc1.8.9.jar",
+      "url": "https://cdn.modrinth.com/data/mL0gJygK/versions/tJQcfbYI/exploint-1.1.0%2Bmc1.8.9.jar",
+      "sha512": "0b373454ffd89c906e3f7882b331f310fcc14328910a4d0bad564fdfdcc427231750281133cf3ea70b0eff3d508b49555a20b7115fddeced418d17774066669f",
+      "size": 13087,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "required": false,
+      "enabledByDefault": true,
+      "kind": "performance"
+    },
+    {
+      "id": "dynamic_fps",
+      "name": "Legacy Dynamic FPS",
+      "version": "1.0.0",
+      "author": "Polyfrost",
+      "license": "MIT",
+      "description": "Port of Dynamic FPS for 1.8 Fabric (Ornithe). By Polyfrost, best with OneClient.",
+      "page": "https://modrinth.com/mod/legacydynamicfps",
+      "file": "dynamic-fps-1.0.0.jar",
+      "url": "https://cdn.modrinth.com/data/rCItxJku/versions/DpiAzkoT/dynamic-fps-1.0.0.jar",
+      "sha512": "cdb102401ef2700d6df415a03a18dec98ea2100f3ed53a931c718d208b7e301e8dea148a20697c576929484c3eee0a42af19be85d9424da73d62ab326a60eead",
+      "size": 196953,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "required": false,
+      "enabledByDefault": true,
+      "kind": "performance"
+    },
+    {
+      "id": "slipstream",
+      "name": "Slipstream",
+      "version": "0.3.1-1.8.9-ornithe",
+      "author": "rdh",
+      "license": "MIT",
+      "description": "Optimized frame presentation for macOS",
+      "page": "https://modrinth.com/mod/slipstream",
+      "file": "slipstream-1.8.9-fabric-0.3.1.jar",
+      "url": "https://cdn.modrinth.com/data/XDGYMuZ6/versions/LvjrLQ4H/slipstream-1.8.9-fabric-0.3.1.jar",
+      "sha512": "345f7bb0104278886baaff6e52405d2aee6fa705e65fd0bb418088b2c5a3d6af07c2396c75522eb33d4b4f6220ab56ea83f8e38b26bf35b1fc4a3ca9cdccd601",
+      "size": 210162,
+      "platforms": [
+        "macos-arm64",
+        "macos-x64"
+      ],
+      "required": false,
+      "enabledByDefault": true,
+      "kind": "performance"
+    },
+    {
+      "id": "gla",
+      "name": "GLA",
+      "version": "1.3.0",
+      "author": "rdh",
+      "license": "All-Rights-Reserved",
+      "description": "OpenGL Additions for macOS",
+      "page": "https://modrinth.com/mod/gla",
+      "file": "gla-1.3.0.jar",
+      "url": "https://cdn.modrinth.com/data/I8Eiesvj/versions/tCtad8jZ/gla-1.3.0.jar",
+      "sha512": "f8b60f2467619a2ae1bd71ec0e2b0fa5bf633302a24ee03d67a6438050872af240afb20ea494f881079954dff6b63802c5bb7bb9b9d2edf40a53d3dbd5630634",
+      "size": 4155539,
+      "platforms": [
+        "macos-arm64"
+      ],
+      "required": false,
+      "enabledByDefault": false,
+      "kind": "performance"
+    },
+    {
+      "id": "windows-priority-boost",
+      "name": "Windows Priority Boost",
+      "version": "1.0.0",
+      "author": "girlbossdev",
+      "license": "MIT",
+      "description": "Improves performance on Windows by registering Minecraft as a game",
+      "page": "https://modrinth.com/mod/windows-priority-boost",
+      "file": "WindowsPriorityBoost-1.0.0.jar",
+      "url": "https://cdn.modrinth.com/data/7ZoK90Xo/versions/ZKOItDNB/WindowsPriorityBoost-1.0.0.jar",
+      "sha512": "ff6d522295a0d80ead6dbce4d7d4823aa07c6e81110b4835e44f884849665d49f675e5a88f08e23b966e76bbd34cc56f5e54d2a66a2fd8fcdd512c880fa5d2d5",
+      "size": 3130093,
+      "platforms": [
+        "windows-x64"
+      ],
+      "required": false,
+      "enabledByDefault": true,
+      "kind": "performance"
+    }
+  ],
+  "seeds": [
+    {
+      "path": "options.txt",
+      "text": "maxFps:260\nenableVsync:false\n"
+    },
+    {
+      "path": "config/cera.json",
+      "text": "{\n  \"optifine_cosmetics\": false\n}\n"
+    }
+  ]
+}

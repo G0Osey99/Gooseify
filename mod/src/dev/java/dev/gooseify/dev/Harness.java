@@ -1,0 +1,406 @@
+package dev.gooseify.dev;
+
+import com.google.gson.JsonParser;
+import dev.gooseify.client.config.Config;
+import dev.gooseify.client.gfx.Canvas;
+import dev.gooseify.client.hud.Hud;
+import dev.gooseify.client.hud.HudModule;
+import dev.gooseify.client.hud.Place;
+import dev.gooseify.client.hypixel.ApiKeys;
+import dev.gooseify.client.module.Module;
+import dev.gooseify.client.module.Modules;
+import dev.gooseify.client.module.pvp.ChatLines;
+import dev.gooseify.client.module.pvp.PvpMods;
+import dev.gooseify.client.setting.Key;
+import dev.gooseify.client.ui.GooseScreen;
+import dev.gooseify.client.ui.HomeScreen;
+import dev.gooseify.client.ui.HudEditor;
+import dev.gooseify.client.ui.Menu;
+import dev.gooseify.client.ui.Notices;
+import dev.gooseify.client.util.Pointer;
+import dev.gooseify.dev.mixin.ScreenInvoker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screen.game.ChatScreen;
+import net.minecraft.client.gui.screen.menu.GameMenuScreen;
+import net.minecraft.client.gui.screen.menu.TitleScreen;
+import net.minecraft.client.gui.screen.menu.multiplayer.ConnectScreen;
+import net.minecraft.client.gui.screen.menu.multiplayer.DownloadingTerrainScreen;
+import net.minecraft.client.gui.screen.menu.multiplayer.MultiplayerScreen;
+import net.minecraft.client.gui.screen.menu.options.OptionsScreen;
+import net.minecraft.client.gui.screen.menu.options.SoundsScreen;
+import net.minecraft.client.gui.screen.menu.options.VideoOptionsScreen;
+import net.minecraft.client.gui.screen.menu.world.SelectWorldScreen;
+import net.minecraft.client.options.KeyBinding;
+import net.minecraft.client.options.ServerListEntry;
+import net.minecraft.text.LiteralText;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.gen.WorldGeneratorType;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.Display;
+import org.lwjgl.opengl.DisplayMode;
+import org.lwjgl.opengl.GL11;
+
+import javax.imageio.ImageIO;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.Deflater;
+
+/**
+ * Plays a script, one command a line, so a change can be checked in the real game with nobody at the keyboard.
+ * Start it with {@code -Dgooseify.script=file}. Commands are listed in {@link #run}.
+ */
+public final class Harness {
+    private static final Deque<String> SCRIPT = new ArrayDeque<>();
+    private static final File OUT = new File(System.getProperty("gooseify.shots", "shots"));
+    private static final long DEADLINE = System.nanoTime() + Long.getLong("gooseify.timeout", 120) * 1_000_000_000L;
+    private static final List<Thread> WRITERS = new ArrayList<>();
+    private static boolean loaded;
+    private static int wait;
+    private static String shot;
+    private static String fpsLabel;
+    private static long fpsUntil;
+    private static long last;
+    private static long[] frames = new long[200_000];
+    private static int frameCount;
+    /** Mouse movement to add the next time the game reads the mouse. */
+    public static int turnX, turnY;
+
+    private Harness() {
+    }
+
+    public static boolean running() {
+        return !SCRIPT.isEmpty();
+    }
+
+    public static void tick(Minecraft mc) {
+        mc.options.pauseOnUnfocus = false;  // nobody is at the window
+        if (!loaded) {
+            loaded = true;
+            String file = System.getProperty("gooseify.script");
+            if (file != null) {
+                try {
+                    for (String line : Files.readAllLines(Path.of(file))) {
+                        if (!line.isBlank() && !line.startsWith("#")) SCRIPT.add(line.trim());
+                    }
+                } catch (Exception e) {
+                    throw new IllegalStateException("Can't read the harness script " + file, e);
+                }
+            }
+        }
+        if (SCRIPT.isEmpty()) return;
+        if (System.nanoTime() > DEADLINE) {
+            say("TIMEOUT at: " + SCRIPT.peek());
+            SCRIPT.clear();
+            mc.stop();
+            return;
+        }
+        if (wait > 0) {
+            wait--;
+            return;
+        }
+        if (shot != null || fpsLabel != null) return;
+        String line = SCRIPT.peek();
+        if (run(mc, line.split(" "), line)) SCRIPT.poll();
+    }
+
+    /** Returns false to try the same command again next tick. */
+    private static boolean run(Minecraft mc, String[] a, String line) {
+        switch (a[0]) {
+            case "title" -> {
+                if (!(mc.screen instanceof TitleScreen || mc.screen instanceof HomeScreen)) return false;
+                wait = 20;
+            }
+            case "world" -> {
+                boolean flat = a.length < 2 || a[1].equals("flat");
+                long seed = a.length > 2 ? Long.parseLong(a[2]) : 99;
+                WorldSettings settings = new WorldSettings(seed, WorldSettings.GameMode.CREATIVE, false, false,
+                        flat ? WorldGeneratorType.FLAT : WorldGeneratorType.DEFAULT).enableCommands();
+                mc.startGame("harness-" + (flat ? "flat" : seed), "Harness", settings);
+            }
+            // connect <address> [the ping the server list measured]. Only for a test server on this machine.
+            case "connect" -> {
+                ServerListEntry server = new ServerListEntry("Test", a[1], false);
+                if (a.length > 2) server.ping = Long.parseLong(a[2]);
+                mc.openScreen(new ConnectScreen(new TitleScreen(), mc, server));
+            }
+            case "inworld" -> {
+                if (mc.world == null || mc.player == null) return false;
+                if (mc.screen != null) mc.openScreen(null);
+                wait = 40;
+            }
+            case "wait" -> wait = Integer.parseInt(a[1]);
+            case "shot" -> shot = a[1];
+            case "fps" -> {
+                fpsLabel = a[1];
+                frameCount = 0;
+                last = System.nanoTime();
+                fpsUntil = last + Long.parseLong(a[2]) * 1_000_000_000L;
+            }
+            case "hypixel" -> FakeHypixel.start(mc);
+            case "apikey" -> ApiKeys.set(ApiKeys.Service.HYPIXEL, a.length > 1 ? a[1] : "");
+            case "bedwars" -> FakeHypixel.game(mc);
+            case "receive" -> FakeHypixel.receive(mc, line.substring(8));
+            case "big-title" -> FakeHypixel.bigTitle(mc, line.substring(10));
+            case "say" -> mc.player.sendChat(line.substring(4));
+            case "chat" -> mc.gui.getChat().addMessage(new LiteralText(line.substring(5).replace('&', '\u00a7')));
+            case "look" -> {
+                mc.player.yaw = mc.player.lastYaw = Float.parseFloat(a[1]);
+                mc.player.pitch = mc.player.lastPitch = Float.parseFloat(a[2]);
+            }
+            case "key" -> {
+                int key = code(a[1]);
+                char typed = a[1].length() == 1 ? Character.toLowerCase(a[1].charAt(0)) : 0;
+                if (mc.screen != null) ((ScreenInvoker) mc.screen).dev$keyPressed(typed, key);
+                else KeyBinding.click(key);
+            }
+            // Held for the game's own keys and for ours, which are read straight from the keyboard.
+            case "hold" -> {
+                int key = code(a[1]);
+                KeyBinding.set(key, a[2].equals("on"));
+                Key.test(a[2].equals("on") ? key : Key.NONE);
+            }
+            // A mouse button in the world: 0 attacks, 1 uses. The game only listens while it has the mouse.
+            case "mouse" -> {
+                int button = Integer.parseInt(a[1]) - 100;
+                mc.focused = true;
+                KeyBinding.set(button, a[2].equals("on"));
+                if (a[2].equals("on")) KeyBinding.click(button);
+            }
+            case "turn" -> {
+                turnX = Integer.parseInt(a[1]);
+                turnY = Integer.parseInt(a[2]);
+                mc.focused = true;
+            }
+            // The chat line at a place in the window, in pixels from the bottom left.
+            case "chat-line" -> {
+                var chatLine = ((ChatLines) mc.gui.getChat()).gooseify$lineAt(Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+                say("CHAT LINE " + (chatLine == null ? null : PvpMods.CHAT.textOf(chatLine)));
+            }
+            case "open-chat" -> mc.openScreen(new ChatScreen());
+            // The screen between two worlds of one server.
+            case "loading" -> mc.openScreen(new DownloadingTerrainScreen(mc.player.networkHandler));
+            case "leave" -> {
+                mc.world.disconnect();
+                mc.setWorld(null);
+                mc.openScreen(new TitleScreen());
+            }
+            case "resize" -> mc.gui.getChat().reset();
+            // Without this the frame rate is the screen's, and two runs can't be told apart.
+            case "uncap" -> {
+                mc.options.fpsLimit = 100_000;
+                mc.options.vsync = false;
+                Display.setVSyncEnabled(false);
+            }
+            // What the server calls itself, which is one of the ways to tell it's Hypixel.
+            case "brand" -> mc.player.setServerBrand(line.substring(6));
+            case "perspective" -> {
+                mc.options.perspective = Integer.parseInt(a[1]);
+                wait = 2;
+            }
+            case "slot" -> mc.player.inventory.selectedSlot = Integer.parseInt(a[1]);
+            case "state" -> say(String.format("STATE sprint=%b sneak=%b yaw=%.1f pitch=%.1f x=%.2f z=%.2f perspective=%d focused=%b active=%b screen=%s slot=%d",
+                    mc.player.isSprinting(), mc.player.isSneaking(), mc.player.yaw, mc.player.pitch, mc.player.x, mc.player.z, mc.options.perspective,
+                    mc.focused, Display.isActive(), mc.screen, mc.player.inventory.selectedSlot));
+            case "click" -> {
+                int x = Integer.parseInt(a[1]), y = Integer.parseInt(a[2]);
+                ((ScreenInvoker) mc.screen).dev$mouseClicked(x, y, 0);
+                ((ScreenInvoker) mc.screen).dev$mouseReleased(x, y, 0);
+            }
+            case "menu" -> {
+                Menu.open();
+                if (a.length > 1) Menu.select(line.substring(5));
+                wait = 8;
+            }
+            // One module's settings.
+            case "settings" -> {
+                Menu.openAt(Modules.byId(a[1]), null);
+                wait = 8;
+            }
+            case "vanilla" -> mc.openScreen(switch (a[1]) {
+                case "options" -> new OptionsScreen(mc.screen, mc.options);
+                case "video" -> new VideoOptionsScreen(mc.screen, mc.options);
+                case "sounds" -> new SoundsScreen(mc.screen, mc.options);
+                case "servers" -> new MultiplayerScreen(mc.screen);
+                case "worlds" -> new SelectWorldScreen(mc.screen);
+                case "pause" -> new GameMenuScreen();
+                default -> throw new IllegalArgumentException(line);
+            });
+            case "edit-huds" -> {
+                mc.openScreen(new HudEditor(null));
+                wait = 4;
+            }
+            // Our own screens, in pixels from the top left, without touching the real mouse.
+            case "point" -> Pointer.test(Float.parseFloat(a[1]), Float.parseFloat(a[2]), false);
+            case "press" -> {
+                Pointer.test(Float.parseFloat(a[1]), Float.parseFloat(a[2]), true);
+                ((ScreenInvoker) mc.screen).dev$mouseClicked(0, 0, 0);
+                wait = 1;
+            }
+            case "drag" -> Pointer.test(Float.parseFloat(a[1]), Float.parseFloat(a[2]), true);
+            case "release" -> {
+                ((ScreenInvoker) mc.screen).dev$mouseReleased(0, 0, 0);
+                Pointer.test(Pointer.x(), Pointer.y(0), false);
+                wait = 6;
+            }
+            case "scroll" -> {
+                if (mc.screen instanceof GooseScreen screen) screen.testScroll(Integer.parseInt(a[1]));
+                wait = 8;
+            }
+            case "type" -> {
+                for (char ch : line.substring(5).toCharArray()) ((ScreenInvoker) mc.screen).dev$keyPressed(ch, 0);
+                wait = 2;
+            }
+            // Settings are kept between runs, so start with this for pictures that can be compared.
+            case "defaults" -> Modules.all().forEach(Module::resetAll);
+            case "all" -> Modules.all().forEach(module -> module.setOn(a[1].equals("on")));
+            case "on", "off" -> Modules.byId(a[1]).setOn(a[0].equals("on"));
+            case "set" -> {
+                for (var setting : (a[1].equals("general") ? Modules.GENERAL : Modules.byId(a[1])).settings()) {
+                    if (setting.id.equals(a[2])) setting.load(new JsonParser().parse(line.split(" ", 4)[3]));
+                }
+            }
+            // Where every HUD that shows something is, in units, and any that overlap.
+            case "huds" -> boxes();
+            case "gui-scale" -> {
+                mc.options.guiScale = Integer.parseInt(a[1]);
+                if (mc.screen != null) mc.openScreen(null);
+            }
+            // place <id> <scale> [column row x y]
+            case "place" -> {
+                Place place = ((HudModule) Modules.byId(a[1])).place;
+                place.scale = Float.parseFloat(a[2]);
+                if (a.length > 3) {
+                    place.column = Integer.parseInt(a[3]);
+                    place.row = Integer.parseInt(a[4]);
+                    place.x = Float.parseFloat(a[5]);
+                    place.y = Float.parseFloat(a[6]);
+                }
+            }
+            // Only smaller than the game started: a window made larger from here isn't drawn all the way.
+            case "size" -> {
+                Display.setDisplayMode(new DisplayMode(Integer.parseInt(a[1]), Integer.parseInt(a[2])));
+                wait = 10;
+            }
+            case "notice" -> Notices.show(Notices.Kind.valueOf(a[1]), line.split(" ", 3)[2], "Something to read under it");
+            case "close" -> mc.openScreen(null);
+            // import <json>: as if that profile had been shared as text. setting <module> <setting>: says what it's set to.
+            case "import" -> {
+                Deflater deflater = new Deflater(Deflater.DEFAULT_COMPRESSION, true);
+                deflater.setInput(line.substring(7).getBytes(StandardCharsets.UTF_8));
+                deflater.finish();
+                byte[] packed = new byte[4096];
+                int length = deflater.deflate(packed);
+                String code = "gooseify1:" + Base64.getUrlEncoder().withoutPadding().encodeToString(Arrays.copyOf(packed, length));
+                say("IMPORT " + Config.importShared(code, "Shared") + " profile=" + Config.profile());
+            }
+            case "setting" -> say("SETTING " + a[1] + " on=" + Modules.byId(a[1]).isOn() + " " + a[2] + "="
+                    + Modules.byId(a[1]).settings().stream().filter(s -> s.id.equals(a[2])).findFirst().orElseThrow().save());
+            case "quit" -> {
+                for (Thread writer : WRITERS) {
+                    try {
+                        writer.join();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                say("DONE");
+                mc.stop();
+            }
+            default -> throw new IllegalArgumentException("Unknown harness command: " + line);
+        }
+        return true;
+    }
+
+    /** A key by LWJGL's name, or MOUSE0 and MOUSE1 for the buttons. */
+    private static int code(String name) {
+        return name.startsWith("MOUSE") ? Integer.parseInt(name.substring(5)) - 100 : Keyboard.getKeyIndex(name);
+    }
+
+    private static void boxes() {
+        Canvas c = Canvas.get();
+        c.begin();
+        float scale = Hud.scale(), w = c.width() / scale, h = c.height() / scale;
+        c.push(0, 0, scale, 1);
+        Map<String, Rectangle2D.Float> boxes = new LinkedHashMap<>();
+        for (HudModule hud : Modules.huds()) {
+            if (!hud.active() || !hud.layout(c, false)) continue;
+            var box = new Rectangle2D.Float(hud.place.left(hud.width(), w), hud.place.top(hud.height(), h), hud.width() * hud.place.scale, hud.height() * hud.place.scale);
+            say(String.format("HUD %-14s x=%.0f..%.0f y=%.0f..%.0f (%.0f x %.0f)", hud.id, box.x, box.x + box.width, box.y, box.y + box.height, box.width, box.height));
+            boxes.forEach((id, other) -> {
+                if (other.intersects(box)) say("HUD OVERLAP " + id + " and " + hud.id);
+            });
+            boxes.put(hud.id, box);
+        }
+        c.pop();
+        c.end();
+    }
+
+    public static void frame(Minecraft mc) {
+        long now = System.nanoTime();
+        if (fpsLabel != null) {
+            if (frameCount < frames.length) frames[frameCount++] = now - last;
+            last = now;
+            if (now > fpsUntil) {
+                long[] sorted = Arrays.copyOf(frames, frameCount);
+                Arrays.sort(sorted);
+                double total = Arrays.stream(sorted).sum();
+                say(String.format("FPS %s avg=%.0f p50=%.2fms p99=%.2fms max=%.2fms frames=%d", fpsLabel, frameCount * 1e9 / total,
+                        sorted[frameCount / 2] / 1e6, sorted[(int) (frameCount * 0.99)] / 1e6, sorted[frameCount - 1] / 1e6, frameCount));
+                fpsLabel = null;
+            }
+        }
+        if (shot != null) {
+            save(mc.width, mc.height, shot);
+            shot = null;
+        }
+    }
+
+    private static void save(int w, int h, String name) {
+        ByteBuffer pixels = BufferUtils.createByteBuffer(w * h * 4);
+        // From the game's own target: Slipstream shows it without ever filling the window's buffer.
+        Minecraft.getInstance().getRenderTarget().bindWrite(false);
+        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
+        GL11.glReadPixels(0, 0, w, h, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
+        Minecraft.getInstance().getRenderTarget().unbindWrite();
+        // Writing takes long enough to miss a tick or two, which matters when pictures step through an animation.
+        Thread writer = new Thread(() -> write(pixels, w, h, name));
+        WRITERS.add(writer);
+        writer.start();
+    }
+
+    private static void write(ByteBuffer pixels, int w, int h, String name) {
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int i = ((h - 1 - y) * w + x) * 4;
+                image.setRGB(x, y, (pixels.get(i) & 255) << 16 | (pixels.get(i + 1) & 255) << 8 | pixels.get(i + 2) & 255);
+            }
+        }
+        try {
+            OUT.mkdirs();
+            File file = new File(OUT, name + ".png");
+            ImageIO.write(image, "png", file);
+            say("SHOT " + file.getAbsolutePath() + " " + w + "x" + h);
+        } catch (Exception e) {
+            say("SHOT FAILED " + e);
+        }
+    }
+
+    private static void say(String text) {
+        System.out.println("[harness] " + text);
+    }
+}

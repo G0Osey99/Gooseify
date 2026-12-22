@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "gooseify-dev",
+  "version": "0",
+  "name": "Gooseify development tools",
+  "description": "Drives the game from a script and takes screenshots. Never shipped.",
+  "environment": "client",
+  "mixins": ["gooseify-dev.mixins.json"],
+  "depends": { "gooseify": "*" }
+}
