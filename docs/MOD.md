@@ -37,6 +37,8 @@ Then add a constant to the right list (`HudMods`, `PvpMods`); its order there is
 - Ids are saved in profiles: never change one that has shipped.
 - A HUD sets `width` and `height` in `layout` and draws from 0, 0 in `draw`. With `sample` true it must show
   believable made-up content. Call `styled()` last in the constructor for the usual style settings and use `style()`.
+- Players delete HUDs in the HUD editor, which switches the mod off. If the mod also does something else, give it a
+  toggle for only the box and name it with `boxShownBy(toggle)`, so the rest stays on.
 - Defaults matter more than options. Add a setting only if players really differ on it.
 
 ## Rules

@@ -14,7 +14,7 @@ import dev.gooseify.client.util.Keys;
 /** Settings for the client itself. It has its own page and can't be switched off. */
 public final class General extends Module {
     public final Colour accent = add(new Colour("accent", "Accent colour", Theme.DEFAULT_ACCENT, false).group("Look"));
-    public final Slider menuSize = slider("menu-size", "Menu size", 100, 70, 150, 5).unit("%").group("Look");
+    public final Slider menuSize = slider("menu-size", "Menu size", 100, 70, 150, 5).unit("%").group("Look").about("Changes when you let go. Never larger than the window");
     public final Toggle reduceMotion = toggle("reduce-motion", "Reduce motion", false).group("Look").about("Panels and switches change without moving");
     public final Toggle homeScreen = toggle("home-screen", "Gooseify home screen", true).group("Look").about("Instead of Minecraft's title screen");
     public final Toggle cleanMenus = toggle("clean-menus", "Clean buttons", true).group("Look").about("In Minecraft's own menus. Turn it off to see your resource pack's buttons");

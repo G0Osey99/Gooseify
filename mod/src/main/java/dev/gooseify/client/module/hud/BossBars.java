@@ -14,7 +14,8 @@ public final class BossBars extends HudModule {
     private static final float PIXEL = 2;
     private static final int LONG = 182, THICK = 5, TEXT = 10;
 
-    private final Toggle bar = toggle("bar", "Bar", true).about("Off leaves only the text");
+    private final Toggle shown = toggle("show", "Show it on screen", true).about("Turned off, there is no boss bar at all");
+    private final Toggle bar = toggle("bar", "Bar", true).about("Off leaves only the text").when(shown::on);
 
     private String name = "";
     private float health;
@@ -22,11 +23,13 @@ public final class BossBars extends HudModule {
 
     public BossBars() {
         super("boss-bar", "Boss bar", "Move it, or hide the bar", Icons.CROWN, Category.HUD, true, Spots.bossBar());
-        keywords("bossbar wither dragon health");
+        keywords("bossbar wither dragon health hide");
+        boxShownBy(shown);
     }
 
     @Override
     public boolean layout(Canvas c, boolean sample) {
+        if (!sample && !shown.on()) return false;
         if (BossBar.name != null && BossBar.timer > 0) {
             name = BossBar.name;
             health = Math.clamp(BossBar.health, 0, 1);

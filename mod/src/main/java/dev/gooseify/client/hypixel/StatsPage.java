@@ -87,6 +87,7 @@ final class StatsPage implements Page {
             if (ui.button("key-save+" + service, "Save", (char) 0, right - 64, mid - 15, 64, 30, changed ? Ui.Style.ACCENT : Ui.Style.PLAIN, changed)) {
                 ApiKeys.set(service, now);
                 typed.remove(service);
+                if (!now.isBlank()) StatsEngine.tryKeys();
                 Notices.show(Notices.Kind.GOOD, now.isBlank() ? service.title + " key removed" : service.title + " key saved", "");
             }
             y += rowH;

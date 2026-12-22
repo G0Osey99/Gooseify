@@ -44,7 +44,6 @@ public final class ApiKeys {
 
     private static final Path FILE = Config.folder().resolve("keys.json");
     private static final Map<Service, String> KEYS = new EnumMap<>(Service.class);
-    private static int saved;
 
     private ApiKeys() {
     }
@@ -53,14 +52,8 @@ public final class ApiKeys {
         return KEYS.getOrDefault(service, "");
     }
 
-    /** Goes up with every save, so a refused key is tried again. */
-    static int saves() {
-        return saved;
-    }
-
     public static void set(Service service, String key) {
         KEYS.put(service, key.strip());
-        saved++;
         Config.changed();
         save();
     }

@@ -12,6 +12,7 @@ public abstract class GooseScreen extends Screen {
     private final long opened = System.nanoTime();
     /** Minecraft also hands a screen the key press that opened it, and its repeats while it's held. Those aren't for the screen. */
     private boolean drawn, pressed;
+    private float scale;
 
     protected abstract void draw(Ui ui, float width, float height);
 
@@ -43,12 +44,13 @@ public abstract class GooseScreen extends Screen {
         ui.begin(minecraft.height);
         var c = ui.c;
         c.begin();
-        float scale = scale();
+        // Not during a drag: a slider that sets the size would slide away from under the mouse, and back, and away.
+        if (!ui.dragging()) scale = scale();
         c.push(0, 0, scale, 1);
         try {
             draw(ui, c.width() / scale, c.height() / scale);
             c.pop();
-            ui.end();
+            ui.end(scale);
         } finally {
             c.end();
         }

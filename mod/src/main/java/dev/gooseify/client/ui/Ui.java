@@ -82,7 +82,7 @@ public final class Ui {
         if (dragging != null && !Pointer.leftDown() && !released[0] && !pressed[0]) dragging = null;
     }
 
-    void end() {
+    void end(float scale) {
         if (popup != null) {
             Popup p = popup;
             inPopup = true;
@@ -99,7 +99,7 @@ public final class Ui {
             focused = null;
         }
         focusClicked = false;
-        if (tip != null) drawTip();
+        if (tip != null) drawTip(scale);
         else hoverTipId = null;
         java.util.Arrays.fill(pressed, false);
         java.util.Arrays.fill(released, false);
@@ -205,8 +205,8 @@ public final class Ui {
         return mine;
     }
 
-    public boolean isDragging(String id) {
-        return id.equals(dragging);
+    boolean dragging() {
+        return dragging != null;
     }
 
     /** Moves a remembered value towards its target. Finishes in about the given time; at once under Reduce motion. */
@@ -546,12 +546,10 @@ public final class Ui {
         tipY = mouseY;
     }
 
-    private void drawTip() {
+    private void drawTip(float s) {
         if (System.currentTimeMillis() - hoverSince < 450) return;
-        float s = Modules.GENERAL.menuScale();
-        float w = c.width(tip, SMALL) + 20;  // measured at scale 1; close enough to place it
         c.push(0, 0, s, 1);
-        w = c.width(tip, SMALL) + 20;
+        float w = c.width(tip, SMALL) + 20;
         float x = Math.clamp(tipX / s - w / 2, 4f, Math.max(4f, c.width() / s - w - 4)), y = tipY / s + 20;
         if (y + 28 > c.height() / s) y = tipY / s - 34;
         c.rect(x - 1, y - 1, w + 2, 28, 7, Theme.HAIRLINE_STRONG);

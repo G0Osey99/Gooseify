@@ -40,6 +40,7 @@ public final class HeightLimit extends TextHud {
     HeightLimit() {
         super("height-limit", "Height limit", "Shows how high you can build", Icons.RULER, Category.HYPIXEL, true, Spots.heightLimit());
         keywords("bed wars bridge build max height y blocks darken overlay");
+        boxShownBy(number);
         styled();
     }
 

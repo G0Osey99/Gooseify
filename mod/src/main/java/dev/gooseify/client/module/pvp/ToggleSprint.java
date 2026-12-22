@@ -20,6 +20,7 @@ public final class ToggleSprint extends HudModule {
     public ToggleSprint() {
         super("toggle-sprint", "Toggle sprint", "Tap once to keep sprinting", Icons.TOGGLE_RIGHT, Category.PVP, true, new Place(0, 2, 8, 8));
         keywords("run auto togglesprint");
+        boxShownBy(shown);
         styled();
     }
 

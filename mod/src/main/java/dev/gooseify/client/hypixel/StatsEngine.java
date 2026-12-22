@@ -75,6 +75,12 @@ public final class StatsEngine {
         return core.snapshot();
     }
 
+    /** A key was saved. Looking up the player themselves asks every service once, so the page can say whether it works. */
+    static void tryKeys() {
+        settings = HypixelMods.settings(everFed);
+        core.hypixel().retry(MC.getSession().getUsername());
+    }
+
     /** On Hypixel, and switched on. */
     public static boolean running() {
         return core != null && fed;

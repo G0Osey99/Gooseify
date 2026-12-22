@@ -148,10 +148,8 @@ public final class Hypixel implements AutoCloseable {
     }
 
     private void checkSettings() {
-        Settings s = settings.get();
-        var change = keys.update(s.hypixelKey(), s.keysSaved());
-        if (change == KeyGuard.Change.NONE) return;
-        if (change == KeyGuard.Change.NEW_KEY) rate.reset();
+        if (!keys.update(settings.get().hypixelKey())) return;
+        rate.reset();
         retries.clear();
     }
 

@@ -6,10 +6,9 @@ import java.util.Set;
 /**
  * What the player chose. The game side supplies it; this module never writes it (API keys included) anywhere.
  * Build one with {@link #builder()} and hand out the same instance until something changes.
- * keysSaved: add one each time the player saves keys, so a refused key is tried again even if unchanged.
  */
 public record Settings(
-        String hypixelKey, String urchinKey, String xadiaKey, String watcherKey, String bordicKey, int keysSaved,
+        String hypixelKey, String urchinKey, String xadiaKey, String watcherKey, String bordicKey,
         boolean urchinMonthly, boolean xadiaVerifiedOnly, boolean bordicWinstreak,
         boolean autoGg, String ggText, boolean autoGl, String glText,
         boolean autoRequeue, boolean requeueOnElimination, double requeueDelaySeconds,
@@ -27,7 +26,6 @@ public record Settings(
 
     public static final class Builder {
         private String hypixelKey = "", urchinKey = "", xadiaKey = "", watcherKey = "", bordicKey = "";
-        private int keysSaved;
         private boolean urchinMonthly = true, xadiaVerifiedOnly, bordicWinstreak;
         private boolean autoGg, autoGl, autoRequeue, requeueOnElimination;
         private String ggText = "gg", glText = "glhf";
@@ -43,7 +41,6 @@ public record Settings(
         public Builder xadiaKey(String v) { xadiaKey = clean(v); return this; }
         public Builder watcherKey(String v) { watcherKey = clean(v); return this; }
         public Builder bordicKey(String v) { bordicKey = clean(v); return this; }
-        public Builder keysSaved(int v) { keysSaved = v; return this; }
         public Builder urchinMonthly(boolean v) { urchinMonthly = v; return this; }
         public Builder xadiaVerifiedOnly(boolean v) { xadiaVerifiedOnly = v; return this; }
         public Builder bordicWinstreak(boolean v) { bordicWinstreak = v; return this; }
@@ -70,7 +67,7 @@ public record Settings(
         public Builder wlrSteps(Steps v) { wlrSteps = v; return this; }
 
         public Settings build() {
-            return new Settings(hypixelKey, urchinKey, xadiaKey, watcherKey, bordicKey, keysSaved, urchinMonthly,
+            return new Settings(hypixelKey, urchinKey, xadiaKey, watcherKey, bordicKey, urchinMonthly,
                     xadiaVerifiedOnly, bordicWinstreak, autoGg, ggText, autoGl, glText, autoRequeue, requeueOnElimination,
                     requeueDelaySeconds, sessionStats, chatTags, chatTagsInHubs, bedwarsModeStats, inviteStats,
                     inviteMinFkdr, inviteMinStars, mentionStats, duelCard, notifications, Set.copyOf(notices),

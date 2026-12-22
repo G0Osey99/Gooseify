@@ -27,6 +27,7 @@ public final class Sidebar extends HudModule {
     private record Line(String text, String score, int scoreWidth) {
     }
 
+    private final Toggle shown = toggle("show", "Show it on screen", true).about("Turned off, there is no scoreboard at all");
     private final Toggle numbers = toggle("numbers", "Red numbers", false);
     private final Toggle shadow = toggle("shadow", "Text shadow", false);
     private final Toggle background = toggle("background", "Background", true).group("Background");
@@ -43,7 +44,8 @@ public final class Sidebar extends HudModule {
 
     public Sidebar() {
         super("scoreboard", "Scoreboard", "Move and restyle the sidebar", Icons.LAYOUT_LIST, Category.HUD, true, Spots.scoreboard());
-        keywords("sidebar numbers scores red");
+        keywords("sidebar numbers scores red hide");
+        boxShownBy(shown);
     }
 
     @Override
@@ -103,7 +105,7 @@ public final class Sidebar extends HudModule {
     public boolean layout(Canvas c, boolean sample) {
         // The editor shows the server's own if there is one, since its size is what matters there.
         if (sample && !real) sample();
-        else if (!real) return false;
+        else if (!real || !sample && !shown.on()) return false;
         width = (inner + SIDE * 2) * PIXEL;
         height = (TITLE + lines.size() * LINE + FOOT) * PIXEL;
         return true;

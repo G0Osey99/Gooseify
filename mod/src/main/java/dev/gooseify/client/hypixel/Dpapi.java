@@ -38,9 +38,10 @@ final class Dpapi {
     private static byte[] call(String function, byte[] data) throws Exception {
         try (Arena arena = Arena.ofConfined()) {
             Linker linker = Linker.nativeLinker();
-            MethodHandle crypt = linker.downcallHandle(SymbolLookup.libraryLookup("crypt32", arena).find(function).orElseThrow(),
+            // Looked up for good: a lookup that ends with the arena unloads the library, which other code may be using.
+            MethodHandle crypt = linker.downcallHandle(SymbolLookup.libraryLookup("crypt32", Arena.global()).find(function).orElseThrow(),
                     FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
-            MethodHandle free = linker.downcallHandle(SymbolLookup.libraryLookup("kernel32", arena).find("LocalFree").orElseThrow(),
+            MethodHandle free = linker.downcallHandle(SymbolLookup.libraryLookup("kernel32", Arena.global()).find("LocalFree").orElseThrow(),
                     FunctionDescriptor.of(ADDRESS, ADDRESS));
             MemorySegment in = arena.allocate(BLOB), out = arena.allocate(BLOB), none = MemorySegment.NULL;
             in.set(JAVA_INT, 0, data.length);

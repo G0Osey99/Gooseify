@@ -19,14 +19,15 @@ import java.util.List;
 
 /** Drag HUDs around the real game. They line up with the screen and with each other. */
 public final class HudEditor extends GooseScreen {
-    private static final float SNAP = 6, EDGE = 8, HANDLE = 9;
+    private static final float SNAP = 6, EDGE = 8, HANDLE = 9, REMOVE = 9;
 
-    private record Step(HudModule hud, Place before) {
+    /** What Undo puts back: where a HUD was, or that it was on the screen. */
+    private record Step(HudModule hud, Place before, boolean removed) {
     }
 
     private final Screen back;
     private final Deque<Step> undo = new ArrayDeque<>();
-    private HudModule selected, held;
+    private HudModule selected, held, under;
     private float grabX, grabY;
     private boolean resizing;
     private Place before;
@@ -46,22 +47,24 @@ public final class HudEditor extends GooseScreen {
         Canvas c = ui.c;
         c.rect(0, 0, width, height, 0x59000000);
         List<HudModule> huds = new ArrayList<>();
-        for (HudModule hud : Modules.huds()) if (hud.isOn() && hud.movable() && hud.layout(c, true)) huds.add(hud);
+        for (HudModule hud : Modules.huds()) if (hud.onScreen() && hud.movable() && hud.layout(c, true)) huds.add(hud);
 
         float mx = c.localX(ui.mouseX), my = c.localY(ui.mouseY);
         guidesX.clear();
         guidesY.clear();
         boolean overBar = toolbarHit(ui, width, height);
-        HudModule under = null;
-        if (held == null && !overBar) for (HudModule hud : huds) if (contains(hud, mx, my, width, height)) under = hud;
+        under = held != null || overBar ? null : find(huds, mx, my, width, height);
 
         if (held != null) move(mx, my, width, height, huds);
         if (held != null && ui.releasedNow()) {
             if (!same(before, held.place)) {
-                undo.push(new Step(held, before));
+                undo.push(new Step(held, before, false));
                 Config.changed();
             }
             held = null;
+        } else if (under != null && ui.pressedAnywhere() && onRemove(under, mx, my, width, height)) {
+            huds.remove(under);
+            remove(under);
         } else if (held == null && ui.pressedAnywhere() && !overBar) {
             boolean onHandle = selected != null && huds.contains(selected) && onHandle(selected, mx, my, width, height);
             HudModule take = onHandle ? selected : under;
@@ -75,7 +78,7 @@ public final class HudEditor extends GooseScreen {
             }
         }
         if (under != null && ui.wheel() != 0) {
-            undo.push(new Step(under, under.place.copy()));
+            undo.push(new Step(under, under.place.copy(), false));
             resize(under, under.place.scale + Math.signum(ui.wheel()) * 0.05f, width, height);
             Config.changed();
         }
@@ -93,6 +96,7 @@ public final class HudEditor extends GooseScreen {
                 return;
             }
         }
+        if (held == null) for (HudModule hud : huds) if (hud == selected || hud == under) removeButton(ui, hud, mx, my, width, height);
         int line = Theme.alpha(Theme.accent(), 0.8f);
         for (float gx : guidesX) c.rect(gx, 0, 1 / c.scale(), height, line);
         for (float gy : guidesY) c.rect(0, gy, width, 1 / c.scale(), line);
@@ -103,10 +107,37 @@ public final class HudEditor extends GooseScreen {
 
     private void label(Canvas c, String text, HudModule hud, float width, float height) {
         float x = hud.place.left(hud.width(), width), y = hud.place.top(hud.height(), height);
-        float w = c.width(text, 12, Weight.STRONG) + 14, at = y >= 24 ? y - 23 : y + hud.height() * hud.place.scale + 5;
+        float w = c.width(text, 12, Weight.STRONG) + 14, at = y >= 29 ? y - 28 : y + hud.height() * hud.place.scale + 5;
         x = Math.min(x, width - w - 2);
         c.rect(x, at, w, 19, 5, Theme.WINDOW);
         c.text(text, x + 7, at + 9.5f, 12, Weight.STRONG, Theme.TEXT);
+    }
+
+    private static float removeX(HudModule hud, float width) {
+        return Math.min(hud.place.left(hud.width(), width) + hud.width() * hud.place.scale, width - REMOVE - 1);
+    }
+
+    private static float removeY(HudModule hud, float height) {
+        return Math.max(hud.place.top(hud.height(), height), REMOVE + 1);
+    }
+
+    private static boolean onRemove(HudModule hud, float mx, float my, float width, float height) {
+        return Math.abs(mx - removeX(hud, width)) <= REMOVE && Math.abs(my - removeY(hud, height)) <= REMOVE;
+    }
+
+    private static void removeButton(Ui ui, HudModule hud, float mx, float my, float width, float height) {
+        float x = removeX(hud, width), y = removeY(hud, height);
+        boolean over = onRemove(hud, mx, my, width, height);
+        ui.c.circle(x, y, REMOVE, over ? Theme.BAD : 0xFF4A4A4F);
+        ui.c.circle(x, y, REMOVE - 1, over ? Theme.BAD : Theme.RAISED);
+        ui.c.icon(Icons.X, x, y, 11, over ? Theme.ON_ACCENT : Theme.TEXT);
+        if (over) ui.tip("remove+" + hud.id, hud.hasOwnSwitch() ? "Hide it. The mod stays on" : "Remove");
+    }
+
+    private void remove(HudModule hud) {
+        undo.push(new Step(hud, hud.place.copy(), true));
+        hud.setOnScreen(false);
+        selected = under = null;
     }
 
     // --- The bar ---
@@ -130,8 +161,10 @@ public final class HudEditor extends GooseScreen {
         float x = barX(width), y = barY(height);
         c.rect(x - 1, y - 1, BAR_W + 2, BAR_H + 2, 11, Theme.HAIRLINE_STRONG);
         c.rect(x, y, BAR_W, BAR_H, 10, Theme.WINDOW);
-        String hint = empty ? "No HUDs are on yet" : "Drag to move, scroll to resize";
-        c.text(hint, x + 14, y + BAR_H / 2, 12.5f, Theme.SOFT);
+        Step last = undo.peek();
+        String hint = last != null && last.removed ? last.hud.name + (last.hud.hasOwnSwitch() ? " hidden" : " removed")
+                : empty ? "No HUDs are on yet" : "Drag to move, scroll to resize";
+        c.text(c.fit(hint, 222, 12.5f, Weight.MEDIUM), x + 14, y + BAR_H / 2, 12.5f, Theme.SOFT);
         float right = x + BAR_W - 8, by = y + 8;
         if (ui.button("done", "Done", right - 68, by, 68, 32, Ui.Style.ACCENT)) close();
         if (ui.button("mods", "Mods", Icons.LAYOUT_GRID, right - 164, by, 90, 32, Ui.Style.PLAIN, true)) minecraft.openScreen(new Menu(null));
@@ -139,6 +172,15 @@ public final class HudEditor extends GooseScreen {
     }
 
     // --- Moving ---
+
+    /** The HUD under the mouse. An x that shows counts as part of its HUD, though it sticks out. */
+    private HudModule find(List<HudModule> huds, float mx, float my, float width, float height) {
+        if (huds.contains(selected) && onRemove(selected, mx, my, width, height)) return selected;
+        if (huds.contains(under) && onRemove(under, mx, my, width, height)) return under;
+        HudModule found = null;
+        for (HudModule hud : huds) if (contains(hud, mx, my, width, height)) found = hud;
+        return found;
+    }
 
     private static boolean contains(HudModule hud, float mx, float my, float width, float height) {
         float x = hud.place.left(hud.width(), width), y = hud.place.top(hud.height(), height);
@@ -211,7 +253,8 @@ public final class HudEditor extends GooseScreen {
     private void undo() {
         Step step = undo.poll();
         if (step == null) return;
-        step.hud.place.set(step.before);
+        if (step.removed) step.hud.setOnScreen(true);
+        else step.hud.place.set(step.before);
         selected = step.hud;
         Config.changed();
     }
@@ -222,7 +265,11 @@ public final class HudEditor extends GooseScreen {
             undo();
             return;
         }
-        if (selected != null && held == null) {
+        if (selected != null && selected.onScreen() && held == null) {
+            if (key == Keys.DELETE || key == Keys.BACK) {
+                remove(selected);
+                return;
+            }
             float by = isShiftDown() ? 10 : 1, dx = 0, dy = 0;
             switch (key) {
                 case Keys.LEFT -> dx = -by;
@@ -234,7 +281,7 @@ public final class HudEditor extends GooseScreen {
             }
             if (dx != 0 || dy != 0) {
                 float width = minecraft.width / scale(), height = minecraft.height / scale();
-                undo.push(new Step(selected, selected.place.copy()));
+                undo.push(new Step(selected, selected.place.copy(), false));
                 selected.place.moveTo(selected.place.left(selected.width(), width) + dx, selected.place.top(selected.height(), height) + dy,
                         selected.width(), selected.height(), width, height);
                 Config.changed();

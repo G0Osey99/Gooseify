@@ -187,7 +187,7 @@ public final class HypixelMods {
         return Settings.builder()
                 .hypixelKey(ApiKeys.get(ApiKeys.Service.HYPIXEL)).urchinKey(ApiKeys.get(ApiKeys.Service.URCHIN))
                 .xadiaKey(ApiKeys.get(ApiKeys.Service.XADIA)).watcherKey(ApiKeys.get(ApiKeys.Service.WATCHER))
-                .bordicKey(ApiKeys.get(ApiKeys.Service.BORDIC)).keysSaved(ApiKeys.saves())
+                .bordicKey(ApiKeys.get(ApiKeys.Service.BORDIC))
                 .urchinMonthly(stats.monthly.on()).xadiaVerifiedOnly(stats.verified.on()).bordicWinstreak(stats.bordic.on())
                 .bedwarsModeStats(stats.modeFigures.on())
                 .sessionStats(playing && STATS.isOn() && (SESSION.isOn() || QUESTS.isOn()))

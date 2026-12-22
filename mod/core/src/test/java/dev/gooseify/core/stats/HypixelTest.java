@@ -243,7 +243,7 @@ class HypixelTest {
     }
 
     @Test
-    void refusedTagKeyIsSaidForEveryoneAndRetriedOnSave() {
+    void refusedTagKeyIsSaidForEveryoneAndTheNextOneIsTried() {
         settings.set(b -> b.urchinKey("u"));
         http.answer = r -> r.url().contains("urchin") ? Http.Response.of(403, "") : TestKit.api(r);
         var h = make();
@@ -257,7 +257,7 @@ class HypixelTest {
         assertEquals(1, http.count("urchin.gg/v3/players"));
         assertEquals(Health.Level.REFUSED, h.serviceStatus().get(0).health().level());
         http.answer = this::tagged;
-        settings.set(b -> b.keysSaved(1));
+        settings.set(b -> b.urchinKey("another"));
         run(h, 100); // the game asks again every second
         h.setLobby(lobby("A", "B"));
         run(h, 5000);
@@ -266,6 +266,27 @@ class HypixelTest {
         settings.set(b -> b.urchinKey(""));
         run(h, 100);
         assertTrue(h.get("A").tags().isEmpty()); // turned off: its data goes
+    }
+
+    @Test
+    void aNewKeyLeavesWhatIsKnownOfTheOthers() {
+        settings.set(b -> b.urchinKey("u"));
+        http.answer = r -> r.url().contains("xadia") ? Http.Response.of(403, "") : tagged(r);
+        var h = make();
+        h.setLobby(lobby("A"));
+        run(h, 5000);
+        settings.set(b -> b.xadiaKey("x"));
+        run(h, 100); // the game asks again every second
+        h.setLobby(lobby("A"));
+        run(h, 5000);
+        assertEquals(Health.Level.WORKING, h.health().level());
+        assertEquals(Health.Level.WORKING, h.serviceStatus().get(0).health().level());
+        assertEquals(Health.Level.REFUSED, h.serviceStatus().get(1).health().level());
+        settings.set(b -> b.watcherKey("w"));
+        run(h, 100);
+        assertEquals(Health.Level.WORKING, h.health().level());
+        assertEquals(Health.Level.WORKING, h.serviceStatus().get(0).health().level());
+        assertEquals(Health.Level.REFUSED, h.serviceStatus().get(1).health().level());
     }
 
     @Test

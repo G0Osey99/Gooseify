@@ -45,7 +45,6 @@ public final class TagServices {
     private final BooleanSupplier lobbyBusy;
     private final BiConsumer<String, Integer> notAsked;
     private final List<Lane> lanes;
-    private int keysSaved;
 
     TagServices(Clock clock, Http http, Supplier<Settings> settings, Executor executor, StatsCache cache,
             Predicate<String> wanted, BooleanSupplier lobbyBusy, BiConsumer<String, Integer> notAsked) {
@@ -58,7 +57,6 @@ public final class TagServices {
         this.lobbyBusy = lobbyBusy;
         this.notAsked = notAsked;
         this.lanes = Provider.all(clock).stream().map(Lane::new).toList();
-        this.keysSaved = settings.get().keysSaved();
         lanes.forEach(l -> l.signature = l.provider.signature(settings.get()));
     }
 
@@ -243,18 +241,15 @@ public final class TagServices {
         }
     }
 
-    // Asks again the services whose key or options changed, or that refused one and keys were saved since.
+    // Asks again the services whose key or options changed.
     private synchronized void applySettings() {
         Settings s = settings.get();
-        boolean saved = s.keysSaved() != keysSaved;
-        keysSaved = s.keysSaved();
         int again = 0;
         for (Lane lane : lanes) {
             String signature = lane.provider.signature(s);
-            boolean changed = !signature.equals(lane.signature);
+            if (signature.equals(lane.signature)) continue;
             lane.signature = signature;
             synchronized (lane) {
-                if (!changed && !(saved && lane.refusedUntil > 0)) continue;
                 again |= lane.provider.bit();
                 lane.refusedUntil = 0;
                 lane.answeredAt = -1;

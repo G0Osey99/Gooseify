@@ -16,7 +16,7 @@ import dev.gooseify.client.setting.Toggle;
 public abstract class HudModule extends Module {
     public final Place place;
     private final Place initialPlace;
-    private Toggle ownStyle;
+    private Toggle ownStyle, box;
     private HudStyle style;
     protected float width, height;
 
@@ -44,6 +44,26 @@ public abstract class HudModule extends Module {
 
     public final HudStyle style() {
         return ownStyle != null && ownStyle.on() ? style : Modules.GENERAL.hudStyle;
+    }
+
+    /** For a mod that does more than draw its box: the setting that hides only the box. */
+    protected final void boxShownBy(Toggle toggle) {
+        box = toggle;
+    }
+
+    /** Whether removing it from the screen leaves the mod on. */
+    public final boolean hasOwnSwitch() {
+        return box != null;
+    }
+
+    /** Whether the player wants it on the screen. */
+    public final boolean onScreen() {
+        return isOn() && (box == null || box.on());
+    }
+
+    public final void setOnScreen(boolean shown) {
+        if (box == null) setOn(shown);
+        else box.set(shown);
     }
 
     /** False for HUDs that draw at their own fixed place, such as the crosshair. */

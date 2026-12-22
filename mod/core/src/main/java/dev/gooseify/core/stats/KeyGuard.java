@@ -6,12 +6,9 @@ import dev.gooseify.core.Clock;
 final class KeyGuard {
     enum State { OK, MISSING, REFUSED }
 
-    enum Change { NONE, SAVED_AGAIN, NEW_KEY }
-
     private static final long REFUSED_MS = 10 * 60_000;
     private final Clock clock;
     private String key = "";
-    private int saved;
     private long refusedUntil, answeredAt = -1;
     private String trouble = "";
 
@@ -19,16 +16,14 @@ final class KeyGuard {
         this.clock = clock;
     }
 
-    /** The same key saved again also clears a refusal. */
-    synchronized Change update(String next, int timesSaved) {
-        if (next.equals(key) && timesSaved == saved) return Change.NONE;
-        Change change = next.equals(key) ? Change.SAVED_AGAIN : Change.NEW_KEY;
+    /** True for a new key, of which nothing is known yet. */
+    synchronized boolean update(String next) {
+        if (next.equals(key)) return false;
         key = next;
-        saved = timesSaved;
         refusedUntil = 0;
         answeredAt = -1;
         trouble = "";
-        return change;
+        return true;
     }
 
     synchronized String key() { return key; }
