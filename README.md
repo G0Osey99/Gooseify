@@ -2,6 +2,8 @@
 
 A Minecraft 1.8.9 client for Hypixel and PvP, for macOS and Windows. Free and open source.
 
+See it, compare it and download it at **[g0osey99.github.io/Gooseify](https://g0osey99.github.io/Gooseify/)**.
+
 - **One launcher.** Sign in with Microsoft and press Play. It installs the game, Java and every mod, and keeps them up to date.
 - **Fast.** Runs on Java 25 with Argentum, Cera, Sarcio and other speed mods set up for you, natively on Apple silicon.
 - **One menu.** Press Right Shift for every mod, the HUD editor and your profiles.
