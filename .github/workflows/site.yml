@@ -23,8 +23,9 @@ permissions:
 
 jobs:
   publish:
-    # A finished build matters only when it was for a tag, which is what publishes a release.
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    # A finished build matters only when it was for a tag, which is what publishes a release. It can be marked failed
+    # and still have published one, because a release doesn't wait for the test on Apple silicon.
+    if: github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'v')
     runs-on: ubuntu-latest
     environment:
       name: github-pages
