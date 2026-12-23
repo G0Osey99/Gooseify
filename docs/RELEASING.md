@@ -41,6 +41,12 @@ comes from the bold start of each point in `docs/releases/`. It needs Settings, 
 To see it here: `node site/build.mjs`, then `python3 -m http.server --directory site/dist`. The speeds on it come from
 `tools/bench/`; after a new run, `node site/bench.mjs results.txt` averages what it printed into the site.
 
+## Discord
+
+`tools/discord.mjs` holds the channels, rules and filters of our Discord server and makes the real one match, through our
+bot. Its first lines say how. `tools/changelog.mjs` posts in #changelogs: the Changelog workflow runs it when `main` changes,
+and the Build workflow after a release. Each commit's title is a line there, so write it for players.
+
 ## Values the owner sets
 
 In the repository's Settings, under Secrets and variables, Actions.
@@ -51,6 +57,7 @@ In the repository's Settings, under Secrets and variables, Actions.
 | `GOOSEIFY_UPDATE_PUBLIC_KEY` | Variable | The contents of the `.pub` file below | No automatic updates |
 | `TAURI_SIGNING_PRIVATE_KEY` | Secret | The contents of the private key file | No automatic updates |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Secret | Its password | No automatic updates |
+| `DISCORD_CHANGELOG_WEBHOOK` | Secret | Where changes are posted on Discord | Nothing is posted |
 
 Make the key once, on your own computer, and keep a copy somewhere safe. If it's lost, installed launchers can
 never update themselves again:
@@ -71,6 +78,12 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --repo G0Osey99/Gooseify
 
 ```bash
 gh variable set GOOSEIFY_UPDATE_PUBLIC_KEY --repo G0Osey99/Gooseify < ~/.gooseify/update.key.pub
+```
+
+For the messages on Discord, with the bot's token in this Mac's keychain:
+
+```bash
+node tools/discord.mjs hook | gh secret set DISCORD_CHANGELOG_WEBHOOK --repo G0Osey99/Gooseify
 ```
 
 Discord status needs an application at [discord.com/developers](https://discord.com/developers/applications), named
