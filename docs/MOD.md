@@ -36,6 +36,9 @@ Then add a constant to the right list (`HudMods`, `PvpMods`); its order there is
 - `isOn()` is the player's choice, `active()` also respects `blockedOnHypixel(reason)`. Mixins ask `active()`.
 - Ids are saved in profiles: never change one that has shipped. If mods have to be merged, or a default has to change for
   people who never touched it, `config/Migration.java` brings older profiles along.
+- A share code holds only what the player changed, by its number in `assets/gooseify/share-codes.txt`. A new mod, setting
+  or choice needs a line there, always at the end; `ShareCodeTest` says which. What isn't in a code gets today's default,
+  so when a default changes, `Migration` also has to give older codes the one they were made with.
 - A HUD sets `width` and `height` in `layout` and draws from 0, 0 in `draw`. With `sample` true it must show
   believable made-up content. Call `styled()` last in the constructor for the usual style settings and use `style()`.
 - Players delete HUDs in the HUD editor, which switches the mod off. If the mod also does something else, give it a

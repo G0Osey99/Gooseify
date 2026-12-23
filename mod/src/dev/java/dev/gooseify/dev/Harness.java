@@ -12,7 +12,13 @@ import dev.gooseify.client.module.Module;
 import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.module.pvp.ChatLines;
 import dev.gooseify.client.module.pvp.PvpMods;
+import dev.gooseify.client.setting.Choice;
+import dev.gooseify.client.setting.Colour;
 import dev.gooseify.client.setting.Key;
+import dev.gooseify.client.setting.Picks;
+import dev.gooseify.client.setting.Setting;
+import dev.gooseify.client.setting.Slider;
+import dev.gooseify.client.setting.Toggle;
 import dev.gooseify.client.ui.GooseScreen;
 import dev.gooseify.client.ui.HomeScreen;
 import dev.gooseify.client.ui.HudEditor;
@@ -409,7 +415,8 @@ public final class Harness {
                 say(read.equals("goose \u00e9\u2714") ? "CLIPBOARD works" : "CHECK FAILED clipboard gives \"" + read + "\"");
                 Screen.setClipboard(before);
             }
-            // import <json>: as if that profile had been shared as text. setting <module> <setting>: says what it's set to.
+            case "share" -> share();
+            // import <json>: as if that profile had been shared as text by beta 8 or older. setting <module> <setting>: says what it's set to.
             case "import" -> {
                 Deflater deflater = new Deflater(Deflater.DEFAULT_COMPRESSION, true);
                 deflater.setInput(line.substring(7).getBytes(StandardCharsets.UTF_8));
@@ -435,6 +442,55 @@ public final class Harness {
             default -> throw new IllegalArgumentException("Unknown harness command: " + line);
         }
         return true;
+    }
+
+    /** Changes everything a share code can hold, shares it, imports it as a new profile and compares. Then goes back. */
+    private static void share() {
+        String before = Config.profile();
+        int asItWas = Config.share().length();
+        Config.saveAs("Sharing");
+        int turn = 0;
+        for (Module module : Modules.all()) {
+            for (Setting<?> setting : module.settings()) change(setting, ++turn);
+            module.setOn(!module.isOn());
+            if (module instanceof HudModule hud) hud.place.set(new Place(turn % 3, turn / 3 % 3, turn * 1.25f, turn * -0.5f));
+            if (module instanceof HudModule hud && turn % 2 == 0) hud.place.scale = 1.35f;
+        }
+        List<String> sent = shareable();
+        String code = Config.share(), problem = Config.importShared("Here's mine: " + code, "Received"), received = Config.profile();
+        List<String> got = shareable();
+        say("SHARE " + asItWas + " characters, " + code.length() + " with everything changed");
+        if (problem != null || received.equals("Sharing")) say("CHECK FAILED the shared profile wasn't imported: " + problem);
+        for (int i = 0; i < sent.size(); i++) if (!sent.get(i).equals(got.get(i))) say("CHECK FAILED shared " + sent.get(i) + " but got " + got.get(i));
+        Config.switchTo(before);
+        Config.delete("Sharing");
+        if (!received.equals(before)) Config.delete(received);
+    }
+
+    private static void change(Setting<?> setting, int turn) {
+        switch (setting) {
+            case Toggle toggle -> toggle.set(!toggle.get());
+            case Slider slider -> slider.set(slider.min + slider.step * (1 + turn % 4));
+            case Choice<?> choice -> choice.setIndex(choice.get().ordinal() + 1);
+            case Key key -> key.set(turn % 2 == 0 ? -98 : turn % 200);
+            case Picks picks -> picks.set(picks.options.stream().map(Picks.Option::id).toList().reversed());
+            case Colour colour -> {
+                colour.setChroma(turn % 2 == 0);
+                colour.set(turn * 0x01234567);
+            }
+            default -> {
+                // Text stays with its player.
+            }
+        }
+    }
+
+    private static List<String> shareable() {
+        List<String> all = new ArrayList<>();
+        for (Module module : Modules.all()) {
+            all.add(module.id + " on=" + module.isOn() + (module instanceof HudModule hud ? " place=" + hud.savePlace() : ""));
+            for (Setting<?> setting : module.settings()) if (!(setting instanceof dev.gooseify.client.setting.Text)) all.add(module.id + " " + setting.id + "=" + setting.save());
+        }
+        return all;
     }
 
     private static final class TooltipScreen extends Screen {

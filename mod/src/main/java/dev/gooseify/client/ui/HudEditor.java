@@ -57,7 +57,7 @@ public final class HudEditor extends GooseScreen {
 
         if (held != null) move(mx, my, width, height, huds);
         if (held != null && ui.releasedNow()) {
-            if (!same(before, held.place)) {
+            if (!before.same(held.place)) {
                 undo.push(new Step(held, before, false));
                 Config.changed();
             }
@@ -191,10 +191,6 @@ public final class HudEditor extends GooseScreen {
         float x = hud.place.left(hud.width(), width) + hud.width() * hud.place.scale;
         float y = hud.place.top(hud.height(), height) + hud.height() * hud.place.scale;
         return Math.abs(mx - x) <= HANDLE && Math.abs(my - y) <= HANDLE;
-    }
-
-    private static boolean same(Place a, Place b) {
-        return a.column == b.column && a.row == b.row && a.x == b.x && a.y == b.y && a.scale == b.scale;
     }
 
     private void move(float mx, float my, float width, float height, List<HudModule> huds) {

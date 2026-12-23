@@ -84,6 +84,10 @@ public abstract class HudModule extends Module {
         return height;
     }
 
+    public final boolean isMoved() {
+        return !place.same(initialPlace);
+    }
+
     public final void resetPlace() {
         place.set(initialPlace);
         Config.changed();

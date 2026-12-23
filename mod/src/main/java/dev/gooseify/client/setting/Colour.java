@@ -33,6 +33,11 @@ public final class Colour extends Setting<Integer> {
         chroma = on;
     }
 
+    @Override
+    public boolean isInitial() {
+        return super.isInitial() && !chroma;
+    }
+
     /** The colour to draw with now. */
     public int argb() {
         if (!chroma) return value;

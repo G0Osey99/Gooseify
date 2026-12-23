@@ -2,23 +2,11 @@ package dev.gooseify.client.config;
 
 import java.io.ByteArrayOutputStream;
 import java.util.zip.DataFormatException;
-import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
-/** Squeezes a shared profile into something short enough to paste. */
+/** Unpacks the profiles that versions up to beta 8 shared. */
 final class Packer {
     private Packer() {
-    }
-
-    static byte[] deflate(byte[] raw) {
-        try (Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION, true)) {
-            deflater.setInput(raw);
-            deflater.finish();
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] block = new byte[4096];
-            while (!deflater.finished()) out.write(block, 0, deflater.deflate(block));
-            return out.toByteArray();
-        }
     }
 
     /** Refuses anything that unpacks to more than the limit, since it comes from someone else. */

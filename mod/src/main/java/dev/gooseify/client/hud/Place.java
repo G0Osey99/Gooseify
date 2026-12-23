@@ -34,6 +34,10 @@ public final class Place {
         scale = other.scale;
     }
 
+    public boolean same(Place other) {
+        return column == other.column && row == other.row && x == other.x && y == other.y && scale == other.scale;
+    }
+
     /** The left edge, for a HUD this wide on a screen this wide, all in units. Always at least partly on screen. */
     public float left(float width, float screen) {
         return resolve(column, x, width * scale, screen);
