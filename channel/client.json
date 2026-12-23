@@ -79,25 +79,25 @@
         "size": 69908
       },
       {
-        "name": "org.apache.logging.log4j:log4j-slf4j2-impl:2.19.0",
-        "path": "org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar",
-        "url": "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar",
-        "sha1": "5c04bfdd63ce9dceb2e284b81e96b6a70010ee10",
-        "size": 27721
+        "name": "org.apache.logging.log4j:log4j-slf4j2-impl:2.25.6",
+        "path": "org/apache/logging/log4j/log4j-slf4j2-impl/2.25.6/log4j-slf4j2-impl-2.25.6.jar",
+        "url": "https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-slf4j2-impl/2.25.6/log4j-slf4j2-impl-2.25.6.jar",
+        "sha1": "ffbe40b9291e5284cb02509085970937727550d2",
+        "size": 30214
       },
       {
-        "name": "org.apache.logging.log4j:log4j-api:2.19.0",
-        "path": "org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar",
-        "url": "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar",
-        "sha1": "ea1b37f38c327596b216542bc636cfdc0b8036fa",
-        "size": 317566
+        "name": "org.apache.logging.log4j:log4j-api:2.25.6",
+        "path": "org/apache/logging/log4j/log4j-api/2.25.6/log4j-api-2.25.6.jar",
+        "url": "https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-api/2.25.6/log4j-api-2.25.6.jar",
+        "sha1": "89d781601debf0c6c8139ef18e57edcca60f86e5",
+        "size": 349916
       },
       {
-        "name": "org.apache.logging.log4j:log4j-core:2.19.0",
-        "path": "org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar",
-        "url": "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar",
-        "sha1": "3b6eeb4de4c49c0fe38a4ee27188ff5fee44d0bb",
-        "size": 1864386
+        "name": "org.apache.logging.log4j:log4j-core:2.25.6",
+        "path": "org/apache/logging/log4j/log4j-core/2.25.6/log4j-core-2.25.6.jar",
+        "url": "https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-core/2.25.6/log4j-core-2.25.6.jar",
+        "sha1": "a79239bdad7a07dc156cba61d4a85969fd98b14d",
+        "size": 2023944
       },
       {
         "name": "it.unimi.dsi:fastutil:8.5.9",

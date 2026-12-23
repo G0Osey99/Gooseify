@@ -20,6 +20,15 @@ const REPO = 'G0Osey99/Gooseify'
 const ALL = ['macos-arm64', 'macos-x64', 'windows-x64']
 const MAC = ['macos-arm64', 'macos-x64']
 
+// Libraries taken from Maven Central in place of the version Ornithe lists. Its log4j 2.19.0 has known flaws
+// (CVE-2025-68161, CVE-2026-34477, CVE-2026-34479, CVE-2026-34480 and CVE-2026-49844), all fixed by 2.25.5.
+const CENTRAL = 'https://repo1.maven.org/maven2/'
+const NEWER = [
+  'org.apache.logging.log4j:log4j-api:2.25.6',
+  'org.apache.logging.log4j:log4j-core:2.25.6',
+  'org.apache.logging.log4j:log4j-slf4j2-impl:2.25.6',
+]
+
 // The whole choice of mods. `licence` is what was reviewed: a change stops the run.
 const MODS = [
   { project: 'wx17t6U9', version: 'lerMc8P6', id: 'pylon', kind: 'library', required: true, licence: 'LGPL-3.0-only' },
@@ -78,6 +87,16 @@ async function library({ name, url, sha1 }) {
   return { name, path: mavenPath(name), url: address, sha1: actual, size: data.length }
 }
 
+const artifact = (name) => name.split(':').slice(0, 2).join(':')
+
+/** `listed`, or the newer version of it when there is one. Central publishes each file's hash beside it. */
+async function newest(listed) {
+  const name = NEWER.find((n) => artifact(n) === artifact(listed.name))
+  if (!name) return listed
+  const sha1 = (await (await get(`${CENTRAL}${mavenPath(name)}.sha1`)).text()).trim().slice(0, 40)
+  return { name, url: CENTRAL, sha1 }
+}
+
 async function loader() {
   const meta = 'https://meta.ornithemc.net/v3/versions/gen2'
   const [profile, upgrades] = await Promise.all([
@@ -89,7 +108,7 @@ async function loader() {
     version: LOADER,
     mainClass: profile.mainClass,
     jvmArgs: profile.arguments?.jvm ?? [],
-    libraries: await Promise.all([...profile.libraries, ...upgrades].map(library)),
+    libraries: await Promise.all([...profile.libraries, ...upgrades].map(async (l) => library(await newest(l)))),
   }
 }
 
