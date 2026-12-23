@@ -1,9 +1,13 @@
 # Releasing
 
-Push a tag and `.github/workflows/build.yml` builds, tests and publishes it:
-
 1. Write the notes in `docs/releases/v0.1.0-beta.1.md`.
-2. Tag it: `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`. A version with a `-` is a pre-release.
+2. Tag it: `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`. The Build workflow builds and tests it, and makes a
+   release called "(being tested)". Launchers and the website don't look at it yet.
+3. Download the installer from that release, install it over your own and play a game.
+4. On GitHub: Actions, Go live, Run workflow, with the version `0.1.0-beta.1`. Now everyone gets it, the website offers
+   it and Discord hears about it. A version without a `-` also becomes the latest stable release.
+
+Something wrong in step 3? Leave that release where it is, fix it and tag the next version.
 
 Check that the last build of `main` passed on Apple silicon first. GitHub is often short of those machines, so a release
 builds that installer on an Intel Mac and doesn't wait for the test on the real thing.
@@ -11,14 +15,30 @@ builds that installer on an Intel Mac and doesn't wait for the test on the real 
 The tag's version is written into the mod and the launcher during the build, so nothing has to be bumped by hand.
 To change it in the repository too: `node tools/version.mjs 0.1.0-beta.1`.
 
+## Going back
+
+If a version turns out bad, run Go live again with the number of the last good one. Players get that version's mods the
+next time they press Play, and nobody else gets the bad launcher. It works because the good version's list is signed
+again with today's date, and launchers take whichever list is newest. Running it with the bad version's number undoes it.
+
+- **Never delete a release, or a file in one.** Each version's list points at files in its own release, so deleting one
+  stops Play for everyone who hasn't finished downloading it. Leave "immutable releases" off in the repository's
+  settings too, or the list can't be replaced.
+- A launcher that has already updated itself stays as it is, because launchers never go back. If the launcher is what's
+  broken, go back first to stop it spreading, then release a new version with the fix.
+- Someone who has switched automatic updates off keeps the version they have.
+
+`node --test tools/test/golive.test.mjs` tries all of this on a stand-in for GitHub, with a throwaway key.
+
 ## What a release contains
 
 | File | For |
 |---|---|
 | `Gooseify-<version>-macos-arm64.dmg`, `-macos-x64.dmg`, `-windows-x64-setup.exe` | Players |
 | `gooseify-<version>.jar` | The launcher, which downloads our mod from here |
-| `client.json` | The launcher: every file it installs, pinned by hash |
-| `latest.json`, `client.json.sig`, `*.app.tar.gz`, `*.sig` | Automatic updates. Only with a signing key |
+| `built-client.json` | Every file the launcher installs, pinned by hash. Go live copies it |
+| `client.json`, `client.json.sig` | The launcher, from when the version goes live: the list everyone gets now |
+| `latest.json`, `*.app.tar.gz`, `*.sig` | Launchers updating themselves. Signed when the version goes live |
 
 `assets/icon/make_icons.py` draws the pictures in the installers. After the build, look for a warning that it was "Built
 again without Finder": that Mac installer works, but its window is plain. Running the job again usually brings it back.
@@ -27,7 +47,10 @@ again without Finder": that Mac installer works, but its window is plain. Runnin
 
 A launcher built with the update key looks for a newer one each time it opens, and again after each game. With Automatic
 updates on, it checks the signature, installs the update and opens again. It tries a version once, never while the game
-runs. Beta 6 and older were built without a key, so their players install the next one by hand.
+runs, and gives up when nothing has arrived for a minute. When new game files can't be downloaded, Play starts the
+version that's already there and says so. A speed mod that can't be downloaded is left out the same way.
+
+Beta 6 and older were built without a key, so their players install the next one by hand.
 
 `node tools/updatetest.mjs` watches that happen on the computer it runs on, with a throwaway key and a launcher under
 another name. It takes a few minutes. The Updates workflow runs it on Windows and a Mac when a pull request changes the launcher.
@@ -35,7 +58,7 @@ another name. It takes a few minutes. The Updates workflow runs it on Windows an
 ## The website
 
 `site/` is the website, plain files with nothing to install. `.github/workflows/site.yml` puts it on GitHub Pages when
-`main` changes and again after each release, so the downloads and "New in" list are always the newest ones. The list
+`main` changes and again when a version goes live, so the downloads and "New in" list are always the newest ones. The list
 comes from the bold start of each point in `docs/releases/`. It needs Settings, Pages, Source set to "GitHub Actions" once.
 
 To see it here: `node site/build.mjs`, then `python3 -m http.server --directory site/dist`. The speeds on it come from
@@ -45,22 +68,26 @@ To see it here: `node site/build.mjs`, then `python3 -m http.server --directory 
 
 `tools/discord.mjs` holds the channels, rules and filters of our Discord server and makes the real one match, through our
 bot. Its first lines say how. `tools/changelog.mjs` posts in #changelogs: the Changelog workflow runs it when `main` changes,
-and the Build workflow after a release. Each commit's title is a line there, so write it for players.
+and the Go live workflow after a release. Each commit's title is a line there, so write it for players.
 
 ## Values the owner sets
 
-In the repository's Settings, under Secrets and variables, Actions.
+In the repository's Settings, under Secrets and variables, Actions. The two signing secrets belong to the environment
+`release` instead (Settings, Environments), with `main` as its only deployment branch. That way no other workflow or
+branch can read them.
 
 | Name | Kind | What it is | Without it |
 |---|---|---|---|
-| `GOOSEIFY_MSA_CLIENT_ID` | Variable | The Microsoft app's client ID | Nobody can sign in |
-| `GOOSEIFY_UPDATE_PUBLIC_KEY` | Variable | The contents of the `.pub` file below | No automatic updates |
-| `TAURI_SIGNING_PRIVATE_KEY` | Secret | The contents of the private key file | No automatic updates |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Secret | Its password | No automatic updates |
+| `GOOSEIFY_MSA_CLIENT_ID` | Variable | The Microsoft app's client ID | A tag's build stops |
+| `GOOSEIFY_UPDATE_PUBLIC_KEY` | Variable | The contents of the `.pub` file below | A tag's build stops |
+| `TAURI_SIGNING_PRIVATE_KEY` | Secret of `release` | The contents of the private key file | Go live stops |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Secret of `release` | Its password | Go live stops |
 | `DISCORD_CHANGELOG_WEBHOOK` | Secret | Where changes are posted on Discord | Nothing is posted |
 
-Make the key once, on your own computer, and keep a copy somewhere safe. If it's lost, installed launchers can
-never update themselves again:
+Go live also stops when the key isn't the one that belongs to the public key, as launchers would refuse what it signs.
+
+Make the key once, on your own computer. Keep a copy of the file and its password somewhere that isn't this computer or
+GitHub, such as a USB stick in a drawer. If it's lost, installed launchers can never update themselves again:
 
 ```bash
 cd launcher && npx tauri signer generate -w ~/.gooseify/update.key
@@ -69,11 +96,11 @@ cd launcher && npx tauri signer generate -w ~/.gooseify/update.key
 With the [GitHub CLI](https://cli.github.com), the rest is:
 
 ```bash
-gh secret set TAURI_SIGNING_PRIVATE_KEY --repo G0Osey99/Gooseify < ~/.gooseify/update.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY --env release --repo G0Osey99/Gooseify < ~/.gooseify/update.key
 ```
 
 ```bash
-gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --repo G0Osey99/Gooseify
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env release --repo G0Osey99/Gooseify
 ```
 
 ```bash

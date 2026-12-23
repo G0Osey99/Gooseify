@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Tells our Discord server what changed. GitHub runs it after a push to main, and after publishing a release.
+// Tells our Discord server what changed. GitHub runs it after a push to main, and when a release goes live:
+//
+//   node tools/changelog.mjs <tag> <notes file>
 //
 // The address to post to is the secret DISCORD_CHANGELOG_WEBHOOK, made by tools/discord.mjs. Without it, this does
 // nothing. Anyone who has the address can post there, so it's never printed.
@@ -7,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 
-const { DISCORD_CHANGELOG_WEBHOOK: hook, GITHUB_EVENT_PATH, GITHUB_REF = '', GITHUB_REPOSITORY } = process.env
+const { DISCORD_CHANGELOG_WEBHOOK: hook, GITHUB_EVENT_PATH, GITHUB_REPOSITORY } = process.env
 const REPO = `https://github.com/${GITHUB_REPOSITORY}`
 const MOST = 15
 
@@ -24,12 +26,13 @@ function pushed() {
   return { title: titles.length === 1 ? '1 change' : `${titles.length} changes`, url: compare, description: lines.join('\n') }
 }
 
-function released(tag) {
-  const notes = readFileSync(new URL(`../docs/releases/${tag}.md`, import.meta.url), 'utf8').trim()
+function released(tag, file) {
+  const notes = readFileSync(file, 'utf8').trim()
   return { title: `Gooseify ${tag.slice(1)} is out`, url: `${REPO}/releases/tag/${tag}`, description: short(notes, 4000) }
 }
 
-const embed = GITHUB_REF.startsWith('refs/tags/v') ? released(GITHUB_REF.slice('refs/tags/'.length)) : pushed()
+const [tag, notes] = process.argv.slice(2)
+const embed = tag ? released(tag, notes) : pushed()
 if (!hook || !embed) {
   console.log(hook ? 'Nothing to tell' : 'DISCORD_CHANGELOG_WEBHOOK is not set, so nobody was told')
   process.exit()

@@ -1,0 +1,118 @@
+// Puts versions out and takes them back on a stand-in for GitHub, with a throwaway key.  node --test tools/test/golive.test.mjs
+
+import assert from 'node:assert/strict'
+import { execFile, execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { check, TAURI } from '../signing.mjs'
+import { fakeGithub } from './github.mjs'
+
+const TOOL = fileURLToPath(new URL('../golive.mjs', import.meta.url))
+const work = mkdtempSync(join(tmpdir(), 'golive-'))
+const github = await fakeGithub()
+after(() => {
+  github.close()
+  rmSync(work, { recursive: true, force: true })
+})
+
+function makeKey(name) {
+  const file = join(work, name)
+  execFileSync(process.execPath, [TAURI, 'signer', 'generate', '--ci', '-p', 'throwaway', '-w', file], { stdio: 'ignore' })
+  return { publicKey: readFileSync(`${file}.pub`, 'utf8'), secret: readFileSync(file, 'utf8') }
+}
+const key = makeKey('right.key'), other = makeKey('wrong.key')
+
+/** Each step gets only what the workflow gives it. */
+async function goLive(version, { secret = key.secret } = {}) {
+  const folder = mkdtempSync(join(work, 'run-'))
+  const step = (args, env) => promisify(execFile)(process.execPath, [TOOL, ...args], { env: { PATH: process.env.PATH, GITHUB_API_URL: github.base, ...env } })
+  await step(['prepare', version, folder], { GH_TOKEN: 't' })
+  await step(['sign', folder], { TAURI_SIGNING_PRIVATE_KEY: secret, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'throwaway', GOOSEIFY_UPDATE_PUBLIC_KEY: key.publicKey })
+  await step(['publish', folder], { GH_TOKEN: 't' })
+}
+
+/** What the Build workflow leaves on a release. */
+function build(version, { legacy = false } = {}) {
+  const jar = `the jar of ${version}`
+  const list = JSON.stringify({ sequence: 5, mods: [{ id: 'gooseify', version, url: `${github.base}/download/v${version}/gooseify-${version}.jar`, sha512: createHash('sha512').update(jar).digest('hex') }] })
+  const updates = ['macos-arm64.app.tar.gz', 'macos-x64.app.tar.gz', 'windows-x64-setup.exe'].map((end) => [`Gooseify-${version}-${end}`, `${end} ${version}`])
+  return github.add(`v${version}`, {
+    [`gooseify-${version}.jar`]: jar,
+    [legacy ? 'client.json' : 'built-client.json']: list,
+    ...(legacy ? {} : Object.fromEntries(updates)),
+  })
+}
+
+/** What a launcher finds on a release, checked the way it checks. */
+function served(release) {
+  const file = (name) => release.assets.find((a) => a.name === name)?.data
+  const list = file('client.json')
+  check('client.json', list, String(file('client.json.sig')), key.publicKey)
+  const latest = file('latest.json') && JSON.parse(file('latest.json'))
+  for (const { url, signature } of Object.values(latest?.platforms ?? {})) {
+    const [, tag, name] = url.match(/\/download\/([^/]+)\/(.+)$/)
+    const { data } = github.releases.find((r) => r.tag_name === tag).assets.find((a) => a.name === name)
+    check(name, data, signature, key.publicKey, latest.version)
+  }
+  const { sequence, mods } = JSON.parse(list)
+  return { sequence, list: mods[0].version, launcher: latest?.version }
+}
+const newest = () => served(github.releases.find((r) => r.assets.some((a) => a.name === 'client.json')))
+const names = (release) => release.assets.map((a) => a.name).sort()
+
+test('a release reaches players only when it goes live, and can be taken back', async () => {
+  const old = build('1.0.0-beta.1', { legacy: true })
+  const two = build('1.0.0-beta.2')
+  assert.ok(!names(two).includes('client.json'))
+
+  // Without the right key nothing changes.
+  const before = names(two)
+  await assert.rejects(goLive('1.0.0-beta.2', { secret: '' }), /TAURI_SIGNING_PRIVATE_KEY/)
+  await assert.rejects(goLive('1.0.0-beta.2', { secret: other.secret }), /another key/)
+  await assert.rejects(goLive('1.0.0-beta.9'), /no release v1\.0\.0-beta\.9/)
+  assert.deepEqual(names(two), before)
+
+  await goLive('1.0.0-beta.2')
+  const first = newest()
+  assert.deepEqual([first.list, first.launcher], ['1.0.0-beta.2', '1.0.0-beta.2'])
+  assert.ok(first.sequence > 1e9)
+  assert.deepEqual([two.name, two.prerelease], ['Gooseify v1.0.0-beta.2', true])
+
+  const three = build('1.0.0-beta.3')
+  assert.equal(newest().list, '1.0.0-beta.2')
+  await new Promise((done) => setTimeout(done, 1000)) // the date in a list has whole seconds
+  await goLive('1.0.0-beta.3')
+  assert.equal(newest().list, '1.0.0-beta.3')
+
+  // Back to 2, on the newest release, with a newer date than the list everyone has.
+  const bad = served(three).sequence
+  await new Promise((done) => setTimeout(done, 1000))
+  await goLive('1.0.0-beta.2')
+  assert.deepEqual([served(three).list, served(three).launcher], ['1.0.0-beta.2', '1.0.0-beta.2'])
+  assert.ok(served(three).sequence > bad)
+  assert.equal(served(two).list, '1.0.0-beta.2')
+
+  // The oldest kind has one list and no updates. Its own list and the others' are kept.
+  await goLive('1.0.0-beta.1')
+  for (const release of [three, two, old]) assert.equal(served(release).list, '1.0.0-beta.1')
+  assert.ok(names(old).includes('built-client.json'))
+
+  // And forward again.
+  await goLive('1.0.0-beta.3')
+  assert.deepEqual([newest().list, newest().launcher], ['1.0.0-beta.3', '1.0.0-beta.3'])
+  for (const release of github.releases) assert.ok(names(release).every((name) => !name.startsWith('new-')))
+})
+
+test('a stable version becomes the latest release and leaves a newer beta alone', async () => {
+  const stable = build('1.0.0')
+  const beta = build('1.1.0-beta.1')
+  await goLive('1.1.0-beta.1')
+  await goLive('1.0.0')
+  assert.deepEqual([stable.prerelease, stable.make_latest, served(stable).list], [false, 'true', '1.0.0'])
+  assert.deepEqual([beta.prerelease, served(beta).list], [true, '1.1.0-beta.1'])
+})
