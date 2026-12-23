@@ -1,5 +1,5 @@
 import { each, esc, goose, icon } from './html.mjs'
-import { REPO } from './layout.mjs'
+import { DISCORD, REPO } from './layout.mjs'
 import { CATEGORIES } from './modules.mjs'
 import * as panel from './panels.mjs'
 
@@ -243,7 +243,7 @@ const compare = (d) => (link) => `
 </section>`
 
 const faq = (d) => (link) => `
-<div class="wrap page-head"><h1>Questions and answers</h1><p class="lead">Something missing? <a href="${REPO}/issues">Ask on GitHub</a>.</p></div>
+<div class="wrap page-head"><h1>Questions and answers</h1><p class="lead">Something missing? Ask on <a href="${DISCORD}">Discord</a> or <a href="${REPO}/issues">GitHub</a>.</p></div>
 ${each(d.faq, (g) => `
 <section class="wrap faq-group"><h2>${g.group}</h2><div class="answers">${each(g.items, faqItem(link))}</div></section>`)}`
 

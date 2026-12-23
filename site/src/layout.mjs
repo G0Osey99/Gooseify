@@ -1,6 +1,7 @@
 import { each, goose, icon } from './html.mjs'
 
 export const REPO = 'https://github.com/G0Osey99/Gooseify'
+export const DISCORD = 'https://discord.gg/GMqtfcDnms'
 const NAV = [['features/', 'Features'], ['compare/', 'Compare'], ['faq/', 'FAQ']]
 
 /** The page around every page. `path` is where it lives, like "faq/", and links stay relative so any address works. */
@@ -39,7 +40,7 @@ ${path === '404.html' ? '<meta name="robots" content="noindex">' : `<link rel="c
 <a class="skip" href="#main">Skip to the page</a>
 <header class="top wrap">
   <a class="brand" href="${link('')}">${goose(28)}<span>Gooseify</span></a>
-  <nav aria-label="Pages">${each(NAV, ([to, name]) => `<a href="${link(to)}"${path === to ? ' aria-current="page"' : ''}>${name}</a>`)}<a href="${REPO}">GitHub</a></nav>
+  <nav aria-label="Pages">${each(NAV, ([to, name]) => `<a href="${link(to)}"${path === to ? ' aria-current="page"' : ''}>${name}</a>`)}<a href="${DISCORD}">Discord</a><a href="${REPO}">GitHub</a></nav>
   <a class="btn" href="${link('download/')}"${path === 'download/' ? ' aria-current="page"' : ''}>Download</a>
 </header>
 <main id="main">${body(link)}</main>
@@ -52,6 +53,7 @@ ${path === '404.html' ? '<meta name="robots" content="noindex">' : `<link rel="c
       <a href="${REPO}">Source code</a>
       <a href="${REPO}/releases">All versions</a>
       <a href="${REPO}/issues">Report a bug</a>
+      <a href="${DISCORD}">Discord</a>
     </nav>
     <p class="legal">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. Not affiliated with or endorsed by Hypixel. You need to own Minecraft: Java Edition. The players in the pictures are made up.</p>
   </div>
