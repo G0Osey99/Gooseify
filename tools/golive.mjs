@@ -6,9 +6,9 @@
 //   node tools/golive.mjs publish <folder>              puts it on GitHub
 //
 // The "Go live" workflow runs these three. Launchers read `client.json` (which files to install) and `latest.json`
-// (which launcher is newest) from the newest release that has them, and a list counts only when it's newer than the
-// one they have. So a release starts out with its list under another name, for testing, and going back means putting
-// the older version's list, dated now, on every release that came after it. The launcher itself is never moved back:
+// (which launcher is newest) from the first release GitHub lists that has them, and a list counts only when it's newer
+// than the one they have. So a release starts out with its list under another name, for testing, and going back means
+// putting the older version's list, dated now, on every release above it. The launcher itself is never moved back:
 // that takes a new version. Nothing is ever deleted, because each list points at files in its own release.
 
 import { createHash } from 'node:crypto'
@@ -39,10 +39,18 @@ async function github(url, options = {}) {
 const asset = (release, name) => release.assets.find((a) => a.name === name)
 const isLive = (release) => Boolean(asset(release, 'client.json'))
 
-/** The releases that get this version's list. `releases` has the newest first, as GitHub gives them. */
+const { compare } = new Intl.Collator('en', { numeric: true })
+/** Whether version `a` comes before `b`: beta.9 before beta.10, and 1.0.0-beta.10 before 1.0.0. */
+const before = (a, b) => compare(...[a, b].map((v) => (v.includes('-') ? v : `${v}-z`))) < 0
+
+/**
+ * The releases that get this version's list. `releases` is in GitHub's order, which isn't always newest first: from the
+ * same day, beta.10 comes below beta.9. So a new version's list also goes on the older ones above it, and one that was
+ * live before goes on everything above it, to go back.
+ */
 export function targets(releases, release) {
-  if (!isLive(release)) return [release]
-  return releases.slice(0, releases.indexOf(release) + 1).filter(isLive)
+  const above = releases.slice(0, releases.indexOf(release)).filter(isLive)
+  return [...(isLive(release) ? above : above.filter((r) => before(r.tag_name, release.tag_name))), release]
 }
 
 async function prepare(version, folder) {

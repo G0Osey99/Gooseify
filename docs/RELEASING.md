@@ -6,6 +6,8 @@
 3. Download the installer from that release, install it over your own and play a game.
 4. On GitHub: Actions, Go live, Run workflow, with the version `0.1.0-beta.1`. Now everyone gets it, the website offers
    it and Discord hears about it. A version without a `-` also becomes the latest stable release.
+   GitHub can list a new version below older ones from the same day. Its list then goes on those too, as launchers read
+   the first one.
 
 Something wrong in step 3? Leave that release where it is, fix it and tag the next version.
 

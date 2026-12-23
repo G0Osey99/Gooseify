@@ -4,7 +4,7 @@
 import { createServer } from 'node:http'
 
 export async function fakeGithub(repository = 'G0Osey99/Gooseify') {
-  /** Newest first, as the real one gives them. Each asset keeps its bytes in `data`. */
+  /** Newest first, as the real one mostly gives them. Each asset keeps its bytes in `data`. */
   const releases = []
   let ids = 0
   let base = ''
