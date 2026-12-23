@@ -1,0 +1,8 @@
+title
+defaults
+world void
+inworld
+uncap
+fps warm 20 36
+fps void 15 36
+quit
