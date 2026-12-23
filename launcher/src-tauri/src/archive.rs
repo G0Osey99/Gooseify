@@ -114,8 +114,9 @@ pub fn unzip(from: impl Read + Seek, dest: &Path, strip: usize, skip: &str) -> R
     std::fs::create_dir_all(dest)?;
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index)?;
-        let name = entry.name().to_owned();
-        if name.contains('\\') || entry.is_symlink() {
+        let name = entry.name()?.into_owned();
+        // On Windows a colon names an alternate data stream of a file.
+        if name.contains(['\\', ':']) || entry.is_symlink() {
             return Err(unsafe_entry(&name));
         }
         let Some(path) = entry_path(Path::new(&name), strip)? else {
@@ -206,16 +207,24 @@ mod tests {
         }
     }
 
-    #[test]
-    fn zip_entries_cannot_leave_the_folder() {
+    fn zip_of(name: &str) -> Cursor<Vec<u8>> {
         let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
         writer
-            .start_file("../evil", zip::write::SimpleFileOptions::default())
+            .start_file(name, zip::write::SimpleFileOptions::default())
             .unwrap();
         writer.write_all(b"x").unwrap();
-        let data = writer.finish().unwrap().into_inner();
+        Cursor::new(writer.finish().unwrap().into_inner())
+    }
+
+    #[test]
+    fn zip_entries_cannot_leave_the_folder() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(unzip(Cursor::new(data), &dir.path().join("out"), 0, "").is_err());
+        let out = dir.path().join("out");
+        for bad in ["../evil", "a\\..\\evil", "kept.txt:hidden"] {
+            assert!(unzip(zip_of(bad), &out, 0, "").is_err(), "{bad}");
+        }
         assert!(!dir.path().join("evil").exists());
+        unzip(zip_of("bin/kept.txt"), &out, 0, "").unwrap();
+        assert_eq!(std::fs::read(out.join("bin/kept.txt")).unwrap(), b"x");
     }
 }
