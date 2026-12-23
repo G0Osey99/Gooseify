@@ -1,0 +1,9 @@
+# cargo deny check advisories
+#
+# Only what ships is checked. Cargo.lock also lists crates for Linux, which the launcher isn't built for.
+[graph]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc"]
+
+[advisories]
+unmaintained = "all"
+yanked = "deny"

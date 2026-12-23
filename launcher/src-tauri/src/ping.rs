@@ -2,7 +2,8 @@
 
 use std::time::{Duration, Instant};
 
-use hickory_resolver::TokioAsyncResolver;
+use hickory_resolver::proto::rr::RData;
+use hickory_resolver::TokioResolver;
 use serde::Serialize;
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
@@ -104,15 +105,22 @@ async fn exchange(host: &str, port: u16, target: (&str, u16)) -> std::io::Result
 }
 
 async fn srv(host: &str) -> Option<(String, u16)> {
-    let resolver = TokioAsyncResolver::tokio_from_system_conf().ok()?;
-    let records = resolver
+    let resolver = TokioResolver::builder_tokio().ok()?.build().ok()?;
+    let found = resolver
         .srv_lookup(format!("_minecraft._tcp.{host}."))
         .await
         .ok()?;
-    let record = records.iter().min_by_key(|r| r.priority())?;
+    let record = found
+        .answers()
+        .iter()
+        .filter_map(|answer| match &answer.data {
+            RData::SRV(record) => Some(record),
+            _ => None,
+        })
+        .min_by_key(|record| record.priority)?;
     Some((
-        record.target().to_utf8().trim_end_matches('.').to_owned(),
-        record.port(),
+        record.target.to_utf8().trim_end_matches('.').to_owned(),
+        record.port,
     ))
 }
 
