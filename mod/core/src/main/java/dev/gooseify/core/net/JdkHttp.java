@@ -14,9 +14,14 @@ import java.util.zip.GZIPInputStream;
 
 /** {@link Http} on java.net.http. {@link #close} cuts short what's in progress; nothing starts after it. */
 public final class JdkHttp implements Http, AutoCloseable {
+    /** Far above any reply the stats services send, and far below what would fill the game's memory. */
+    private static final int LIMIT = 16 << 20;
+
     private final HttpClient client;
     private final String userAgent;
     private final Duration timeout;
+    /** The most bytes a reply may be, as sent and again once unpacked. */
+    private final int limit;
     private volatile boolean closed;
 
     public JdkHttp(String version) {
@@ -24,8 +29,13 @@ public final class JdkHttp implements Http, AutoCloseable {
     }
 
     JdkHttp(String version, Duration timeout) {
+        this(version, timeout, LIMIT);
+    }
+
+    JdkHttp(String version, Duration timeout, int limit) {
         this.userAgent = "Gooseify/" + version;
         this.timeout = timeout;
+        this.limit = limit;
         this.client = HttpClient.newBuilder()
                 .connectTimeout(timeout)
                 .followRedirects(HttpClient.Redirect.NORMAL)
@@ -36,7 +46,9 @@ public final class JdkHttp implements Http, AutoCloseable {
     public Response send(Request request) {
         if (closed) return Response.failed("closed");
         try {
-            var reply = client.sendAsync(build(request), HttpResponse.BodyHandlers.ofByteArray());
+            // A reply past the limit fails instead of being held in memory.
+            var body = HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), limit);
+            var reply = client.sendAsync(build(request), body);
             // The request timeout covers the headers; this also ends a reply that stalls halfway.
             var response = reply.orTimeout(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS).join();
             Map<String, String> headers = new HashMap<>();
@@ -59,12 +71,14 @@ public final class JdkHttp implements Http, AutoCloseable {
         return b.build();
     }
 
-    private static String text(HttpResponse<byte[]> response) throws IOException {
+    private String text(HttpResponse<byte[]> response) throws IOException {
         byte[] body = response.body();
         if (response.headers().firstValue("Content-Encoding").orElse("").equalsIgnoreCase("gzip")) {
             try (var in = new GZIPInputStream(new ByteArrayInputStream(body))) {
-                body = in.readAllBytes();
+                // A few kilobytes of gzip can unpack to gigabytes, so the limit is checked again here.
+                body = in.readNBytes(limit + 1);
             }
+            if (body.length > limit) throw new IOException("too large");
         }
         return new String(body, StandardCharsets.UTF_8);
     }
