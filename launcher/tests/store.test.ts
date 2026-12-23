@@ -83,6 +83,27 @@ describe('store', () => {
     })
   })
 
+  it('stops an update when asked and says when the game goes on without something', async () => {
+    let stopped = () => {}
+    const { store, call, backend } = fakeBackend({
+      update_install: () => new Promise<void>((done) => (stopped = done)), game_stop: () => stopped(),
+      accounts_list: () => [], settings_get: () => settings, game_state: () => ({ phase: 'idle' }), update_check: () => null,
+    })
+    await store.start()
+    const handler = (event: string) => backend.on.mock.calls.find(([name]) => name === event)![1]
+    const installing = store.installUpdate()
+    handler('update-progress')({ done: 1, total: 2 })
+    expect(store.updateProgress).toEqual({ done: 1, total: 2 })
+    await store.cancelUpdate()
+    await installing
+    expect(call).toHaveBeenCalledWith('game_stop')
+    handler('update-progress')({ done: 2, total: 2 })
+    expect(store).toMatchObject({ updateProgress: null, notice: null })
+
+    handler('game-warning')({ title: 'T', detail: 'D' })
+    expect(store.notice).toEqual({ tone: 'caution', title: 'T', detail: 'D' })
+  })
+
   it('updates itself after a game, unless something is being added', async () => {
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
     let update: unknown = null

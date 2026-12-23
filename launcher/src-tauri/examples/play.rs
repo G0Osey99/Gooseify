@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use gooseify_launcher::game::{GameState, Host, Phase};
+use gooseify_launcher::game::{GameState, Host, Phase, Warning};
 use gooseify_launcher::gamelog::LogLine;
 use gooseify_launcher::paths::Paths;
 
@@ -37,6 +37,10 @@ impl Host for Console {
             );
             *last = now;
         }
+    }
+
+    fn warning(&self, warning: &Warning) {
+        println!("warning: {}. {}", warning.title, warning.detail);
     }
 
     fn log(&self, lines: &[LogLine]) {

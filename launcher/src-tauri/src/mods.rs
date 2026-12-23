@@ -67,6 +67,8 @@ pub struct JarInfo {
     pub author: String,
     pub license: String,
     pub url: Option<String>,
+    /// The ids of the mods it can't run without.
+    pub needs: Vec<String>,
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -121,6 +123,10 @@ pub fn inspect(path: &Path) -> Result<JarInfo> {
         description: text(&value, "description"),
         author: first(&value["authors"]),
         license: first(&value["license"]),
+        needs: value["depends"]
+            .as_object()
+            .map(|needs| needs.keys().cloned().collect())
+            .unwrap_or_default(),
         id,
         url,
     })

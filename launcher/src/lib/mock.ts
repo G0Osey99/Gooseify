@@ -112,8 +112,9 @@ type Handlers = { [K in keyof Events]: ((payload: Events[K]) => void)[] }
 export function createMock(params: URLSearchParams): Backend {
   const scene = SCENES.find((s) => s === params.get('scene')) ?? 'ready'
   const world = worldFor(scene)
-  const handlers: Handlers = { 'game-state': [], 'game-log': [], 'add-progress': [], 'update-progress': [] }
+  const handlers: Handlers = { 'game-state': [], 'game-log': [], 'game-warning': [], 'add-progress': [], 'update-progress': [] }
   let timer: ReturnType<typeof setInterval> | undefined
+  let updating = false
   let cancelLogin: (() => void) | undefined
 
   function emit(patch: Partial<GameState>) {
@@ -172,6 +173,7 @@ export function createMock(params: URLSearchParams): Backend {
     game_state: () => world.game,
     game_play: () => void play(),
     game_stop: () => {
+      updating = false
       clearInterval(timer)
       emit({ phase: 'idle' })
     },
@@ -221,7 +223,8 @@ export function createMock(params: URLSearchParams): Backend {
     crash_report: () => 'Gooseify 0.9.0, Minecraft 1.8.9\njava.lang.OutOfMemoryError',
     update_check: () => online(scene === 'update' ? { version: '0.2.0', notes: '- Faster first install\n- Fixes sign-in on Windows' } : null),
     update_install: async () => {
-      for (let done = 0; done <= 18 * MB; done += 3 * MB) {
+      updating = true
+      for (let done = 0; done <= 18 * MB && updating; done += 3 * MB) {
         for (const handler of handlers['update-progress']) handler({ done, total: 18 * MB })
         await wait(300)
       }

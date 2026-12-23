@@ -38,6 +38,7 @@ pub fn runtime(paths: &Paths, build: &JavaBuild, platform: Platform) -> Runtime 
             path: paths.cache().join(format!("java.{name}")),
             checksum: Checksum::Sha256(build.sha256.clone()),
             size: build.size,
+            optional: false,
         },
         home,
         executable,

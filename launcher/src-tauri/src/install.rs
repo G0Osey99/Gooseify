@@ -1,5 +1,6 @@
 //! Turns a manifest into files on disk and everything needed to start the game.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,6 +17,7 @@ use crate::platform::Platform;
 use crate::{archive, fsx};
 
 const RESOURCES: &str = "https://resources.download.minecraft.net";
+const BACKOFF: Duration = Duration::from_millis(if cfg!(test) { 1 } else { 500 });
 const LOG_CONFIG: &str = include_str!("log4j.xml");
 
 /// What to tell the player while files are being fetched.
@@ -39,6 +41,8 @@ pub struct Installed {
     pub minecraft_version: String,
     pub mod_version: Option<String>,
     pub warnings: Vec<String>,
+    /// Names of the mods that couldn't be had, which the game starts without.
+    pub left_out: Vec<String>,
 }
 
 pub struct Installer<'a> {
@@ -50,13 +54,56 @@ pub struct Installer<'a> {
     pub progress: &'a dyn Progress,
     /// A local jar of our mod, for development builds.
     pub local_mod: Option<PathBuf>,
+    /// Go on without the mods the game can run without, when they can't be downloaded.
+    pub leave_out: bool,
 }
 
+struct Wanted {
+    id: String,
+    name: String,
+    file: String,
+    source: PathBuf,
+}
+
+#[derive(Default)]
 struct Mods {
-    wanted: Vec<(String, PathBuf)>,
+    wanted: Vec<Wanted>,
     items: Vec<Item>,
     version: Option<String>,
     warnings: Vec<String>,
+}
+
+impl Mods {
+    /// Takes out the mods whose files are `gone`, and those that need one of them. Gives their names.
+    fn leave_out(&mut self, gone: &[PathBuf]) -> Vec<String> {
+        let mut ids: BTreeSet<String> = self
+            .wanted
+            .iter()
+            .filter(|m| gone.contains(&m.source))
+            .map(|m| m.id.clone())
+            .collect();
+        loop {
+            let before = ids.len();
+            for wanted in &self.wanted {
+                let needs = || mods::inspect(&wanted.source).map_or(vec![], |jar| jar.needs);
+                if !ids.contains(&wanted.id) && needs().iter().any(|id| ids.contains(id)) {
+                    ids.insert(wanted.id.clone());
+                }
+            }
+            if ids.len() == before {
+                break;
+            }
+        }
+        let mut names = Vec::new();
+        self.wanted.retain(|m| {
+            let out = ids.contains(&m.id);
+            if out {
+                names.push(m.name.clone());
+            }
+            !out
+        });
+        names
+    }
 }
 
 impl Installer<'_> {
@@ -113,11 +160,15 @@ impl Installer<'_> {
         ));
         classpath.push(client);
         items.extend(self.assets(&index));
-        let mods = self.mods()?;
-        items.extend(mods.items);
+        let mut mods = self.mods()?;
+        items.append(&mut mods.items);
 
         let java = self.java().await?;
-        self.fetch("Downloading Minecraft", items).await?;
+        let gone = self.fetch("Downloading Minecraft", items).await?;
+        let left_out = match gone.is_empty() {
+            true => Vec::new(),
+            false => mods.leave_out(&gone),
+        };
 
         self.progress.checking("Installing");
         let natives_dir = self.extract_natives(natives).await?;
@@ -137,6 +188,7 @@ impl Installer<'_> {
             minecraft_version: self.manifest.minecraft.version.clone(),
             mod_version: mods.version,
             warnings: mods.warnings,
+            left_out,
         })
     }
 
@@ -152,17 +204,18 @@ impl Installer<'_> {
         Ok(pinned(&artifact.url, path, &artifact.sha1, artifact.size))
     }
 
-    async fn fetch(&self, step: &str, items: Vec<Item>) -> Result<()> {
+    /// Gives the paths of the optional items that couldn't be had.
+    async fn fetch(&self, step: &str, items: Vec<Item>) -> Result<Vec<PathBuf>> {
         let wanted = missing(items, self.cache.clone()).await?;
         if wanted.is_empty() {
-            return Ok(());
+            return Ok(Vec::new());
         }
         let total = wanted.iter().map(|i| i.size).sum();
         self.progress.downloading(step, 0, total);
         let downloader = Downloader {
             http: self.http,
             cache: &self.cache,
-            backoff: Duration::from_millis(500),
+            backoff: BACKOFF,
         };
         let report = |done| self.progress.downloading(step, done, total);
         let outcome = downloader.fetch_all(&wanted, &report).await;
@@ -225,12 +278,7 @@ impl Installer<'_> {
 
     fn mods(&self) -> Result<Mods> {
         let state = ModState::load(self.paths);
-        let mut mods = Mods {
-            wanted: Vec::new(),
-            items: Vec::new(),
-            version: None,
-            warnings: Vec::new(),
-        };
+        let mut mods = Mods::default();
         for entry in self.manifest.mods_for(self.platform) {
             if state.enabled(entry) {
                 self.plan_mod(entry, &mut mods)?;
@@ -248,8 +296,12 @@ impl Installer<'_> {
                     "Fix GOOSEIFY_MOD_JAR or unset it",
                 ));
             }
-            mods.wanted
-                .push(("gooseify-local.jar".into(), local.clone()));
+            mods.wanted.push(Wanted {
+                id: entry.id.clone(),
+                name: entry.name.clone(),
+                file: "gooseify-local.jar".into(),
+                source: local.clone(),
+            });
             mods.version = Some(entry.version.clone());
             return Ok(());
         }
@@ -275,8 +327,14 @@ impl Installer<'_> {
             path: stored.clone(),
             checksum: Checksum::Sha512(sha512.clone()),
             size: entry.size,
+            optional: self.leave_out && !entry.required,
         });
-        mods.wanted.push((entry.file.clone(), stored));
+        mods.wanted.push(Wanted {
+            id: entry.id.clone(),
+            name: entry.name.clone(),
+            file: entry.file.clone(),
+            source: stored,
+        });
         if ours {
             mods.version = Some(entry.version.clone());
         }
@@ -298,8 +356,9 @@ impl Installer<'_> {
         Ok(dir)
     }
 
-    async fn place(&self, wanted: Vec<(String, PathBuf)>) -> Result<()> {
+    async fn place(&self, wanted: Vec<Wanted>) -> Result<()> {
         let paths = self.paths.clone();
+        let wanted: Vec<_> = wanted.into_iter().map(|m| (m.file, m.source)).collect();
         let seeds = self.manifest.seeds.clone();
         blocking(move || {
             mods::materialize(&paths, &wanted)?;
@@ -321,5 +380,43 @@ fn pinned(url: &str, path: impl AsRef<Path>, sha1: &str, size: u64) -> Item {
         path: path.as_ref().to_path_buf(),
         checksum: Checksum::Sha1(sha1.to_owned()),
         size,
+        optional: false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mods::tests::jar;
+
+    #[test]
+    fn a_mod_that_needs_a_missing_one_is_left_out_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let wanted = |id: &str, needs: &str| {
+            let source = dir.path().join(format!("{id}.jar"));
+            if id != "engine" {
+                let about = format!(r#"{{"id":"{id}","depends":{{{needs}}}}}"#);
+                jar(&source, "fabric.mod.json", &about);
+            }
+            Wanted {
+                id: id.into(),
+                name: id.to_uppercase(),
+                file: format!("{id}.jar"),
+                source,
+            }
+        };
+        let mut mods = Mods {
+            wanted: vec![
+                wanted("sky", r#""extras":"*""#),
+                wanted("engine", ""),
+                wanted("extras", r#""engine":"*""#),
+                wanted("alone", r#""minecraft":"1.8.9""#),
+            ],
+            ..Mods::default()
+        };
+        let gone = [dir.path().join("engine.jar")];
+        assert_eq!(mods.leave_out(&gone), ["SKY", "ENGINE", "EXTRAS"]);
+        assert_eq!(mods.wanted.len(), 1);
+        assert_eq!(mods.wanted[0].id, "alone");
     }
 }

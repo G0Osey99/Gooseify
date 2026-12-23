@@ -46,6 +46,11 @@ impl AppError {
         )
     }
 
+    /// A file couldn't be fetched, which says nothing about what is already here.
+    pub fn is_network(&self) -> bool {
+        matches!(self.code, "download" | "offline")
+    }
+
     pub fn cancelled() -> Self {
         Self::unknown("Cancelled", "Nothing else to do")
     }

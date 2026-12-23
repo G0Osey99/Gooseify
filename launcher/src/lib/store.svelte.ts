@@ -16,7 +16,7 @@ export type View = 'installed' | 'browse'
 export type SettingsSection = 'game' | 'updates' | 'import' | 'advanced' | 'about'
 export type Loadable<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed'; error: AppError }
 export type SignIn = { status: 'closed' } | { status: 'waiting' } | { status: 'failed'; error: AppError }
-export type Notice = { tone: 'info' | 'bad'; title: string; detail: string }
+export type Notice = { tone: 'info' | 'caution' | 'bad'; title: string; detail: string }
 export type UpdateCheck = 'unknown' | 'checking' | 'done' | 'failed'
 
 export class Store {
@@ -69,7 +69,10 @@ export class Store {
     await this.backend.on('add-progress', ({ id, done, total }) => {
       if (id in this.adding && total > 0) this.adding[id] = done / total
     })
-    await this.backend.on('update-progress', (progress) => (this.updateProgress = progress))
+    await this.backend.on('update-progress', (progress) => {
+      if (this.updateProgress) this.updateProgress = progress
+    })
+    await this.backend.on('game-warning', (warning) => (this.notice = { tone: 'caution', ...warning }))
   }
 
   private async loadCore(): Promise<void> {
@@ -161,6 +164,11 @@ export class Store {
     const ok = await this.run(() => this.backend.call('update_install'))
     this.updateProgress = null
     if (ok) await this.checkUpdate()
+  }
+
+  /** Stops the download. The button in Settings is still there. */
+  async cancelUpdate(): Promise<void> {
+    await this.run(() => this.backend.call('game_stop'))
   }
 
   async loadCrash(): Promise<void> {

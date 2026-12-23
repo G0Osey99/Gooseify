@@ -53,10 +53,18 @@ pub struct GameState {
     pub latest_version: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct Warning {
+    pub title: String,
+    pub detail: String,
+}
+
 /// What the game reports to: the window, or a test.
 pub trait Host: Send + Sync + 'static {
     fn state(&self, state: &GameState);
     fn log(&self, lines: &[LogLine]);
+    /// Something the player should know, though the game goes on.
+    fn warning(&self, _warning: &Warning) {}
     fn game_opened(&self, _after: AfterLaunch) {}
     fn game_closed(&self, _after: AfterLaunch, _failed: bool) {}
 }
@@ -113,11 +121,15 @@ pub struct Game {
     reported: Mutex<Instant>,
 }
 
-pub struct Hold<'a>(&'a Game);
+pub struct Hold<'a> {
+    game: &'a Game,
+    /// Turns true when the player asks to stop.
+    pub stop: watch::Receiver<bool>,
+}
 
 impl Drop for Hold<'_> {
     fn drop(&mut self) {
-        *lock(&self.0.stop) = None;
+        *lock(&self.game.stop) = None;
     }
 }
 
@@ -219,8 +231,8 @@ impl Game {
 
     /// Nothing can start while this is held, such as during a launcher update.
     pub fn hold(&self) -> Result<Hold<'_>> {
-        self.begin()?;
-        Ok(Hold(self))
+        let stop = self.begin()?;
+        Ok(Hold { game: self, stop })
     }
 
     /// Ends the current job: idle, or failed with its error.
@@ -240,18 +252,57 @@ impl Game {
 
     async fn install(&self, settings: &Settings) -> Result<Installed> {
         let manifest = self.wanted_manifest(settings).await?;
+        self.install_or_stay(&manifest).await
+    }
+
+    async fn install_or_stay(&self, manifest: &Manifest) -> Result<Installed> {
+        // A release whose files can't all be had must not keep someone from the one that works.
+        let before = self
+            .installed_manifest()
+            .filter(|m| m.sequence != manifest.sequence);
+        let Some(before) = before else {
+            return self.install_from(manifest, true).await;
+        };
+        let error = match self.install_from(manifest, false).await {
+            Err(error) if error.is_network() => error,
+            outcome => return outcome,
+        };
+        eprintln!("update: {error}");
+        let Ok(mut installed) = self.install_from(&before, true).await else {
+            return Err(error);
+        };
+        let version = installed.mod_version.clone().unwrap_or_default();
+        self.warn(
+            &mut installed,
+            "The update didn't download",
+            format!("You're playing {version} for now. It tries again the next time you play"),
+        );
+        Ok(installed)
+    }
+
+    /// Tells the player now, and the game's log later.
+    fn warn(&self, installed: &mut Installed, title: &str, detail: String) {
+        installed.warnings.push(format!("{title}. {detail}"));
+        self.host.warning(&Warning {
+            title: title.into(),
+            detail,
+        });
+    }
+
+    async fn install_from(&self, manifest: &Manifest, leave_out: bool) -> Result<Installed> {
         #[cfg(debug_assertions)]
         let local_mod = std::env::var_os("GOOSEIFY_MOD_JAR").map(Into::into);
         #[cfg(not(debug_assertions))]
         let local_mod = None;
-        let installed = Installer {
+        let mut installed = Installer {
             paths: &self.paths,
             http: &self.http,
             cache: self.cache.clone(),
-            manifest: &manifest,
+            manifest,
             platform: self.platform,
             progress: self,
             local_mod,
+            leave_out,
         }
         .run()
         .await?;
@@ -259,8 +310,16 @@ impl Game {
             mod_version: installed.mod_version.clone(),
         };
         fsx::write_json(&self.paths.root().join("installed.json"), &record)?;
-        fsx::write_json(&self.paths.root().join(INSTALLED_MANIFEST), &manifest)?;
+        fsx::write_json(&self.paths.root().join(INSTALLED_MANIFEST), manifest)?;
         self.update(|s| s.installed_version = record.mod_version);
+        if !installed.left_out.is_empty() {
+            let names = installed.left_out.join(", ");
+            self.warn(
+                &mut installed,
+                "Some mods didn't download",
+                format!("The game starts without {names}. It tries again the next time you play"),
+            );
+        }
         Ok(installed)
     }
 

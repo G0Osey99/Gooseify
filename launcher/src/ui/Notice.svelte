@@ -14,7 +14,7 @@
 
 <div role="status">
   {#if store.notice}
-    <div class="notice stripe" data-tone={store.notice.tone === 'bad' ? 'bad' : 'good'}>
+    <div class="notice stripe" data-tone={store.notice.tone === 'info' ? 'good' : store.notice.tone}>
       <div>
         <p class="title">{store.notice.title}</p>
         {#if store.notice.detail}<p class="desc">{store.notice.detail}</p>{/if}
