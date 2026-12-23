@@ -53,14 +53,14 @@ function served(release) {
   const file = (name) => release.assets.find((a) => a.name === name)?.data
   const list = file('client.json')
   check('client.json', list, String(file('client.json.sig')), key.publicKey)
-  const latest = file('latest.json') && JSON.parse(file('latest.json'))
-  for (const { url, signature } of Object.values(latest?.platforms ?? {})) {
+  const latest = JSON.parse(file('latest.json'))
+  for (const { url, signature } of Object.values(latest.platforms)) {
     const [, tag, name] = url.match(/\/download\/([^/]+)\/(.+)$/)
     const { data } = github.releases.find((r) => r.tag_name === tag).assets.find((a) => a.name === name)
     check(name, data, signature, key.publicKey, latest.version)
   }
   const { sequence, mods } = JSON.parse(list)
-  return { sequence, list: mods[0].version, launcher: latest?.version }
+  return { sequence, list: mods[0].version, launcher: latest.version, offers: Object.keys(latest.platforms).length }
 }
 const newest = () => served(github.releases.find((r) => r.assets.some((a) => a.name === 'client.json')))
 const names = (release) => release.assets.map((a) => a.name).sort()
@@ -79,7 +79,7 @@ test('a release reaches players only when it goes live, and can be taken back', 
 
   await goLive('1.0.0-beta.2')
   const first = newest()
-  assert.deepEqual([first.list, first.launcher], ['1.0.0-beta.2', '1.0.0-beta.2'])
+  assert.deepEqual([first.list, first.launcher, first.offers], ['1.0.0-beta.2', '1.0.0-beta.2', 3])
   assert.ok(first.sequence > 1e9)
   assert.deepEqual([two.name, two.prerelease], ['Gooseify v1.0.0-beta.2', true])
 
@@ -97,9 +97,12 @@ test('a release reaches players only when it goes live, and can be taken back', 
   assert.ok(served(three).sequence > bad)
   assert.equal(served(two).list, '1.0.0-beta.2')
 
-  // The oldest kind has one list and no updates. Its own list and the others' are kept.
+  // The oldest kind has one list and no updates. Its own list and the others' are kept, and nobody is offered the
+  // launchers that came after it.
   await goLive('1.0.0-beta.1')
-  for (const release of [three, two, old]) assert.equal(served(release).list, '1.0.0-beta.1')
+  for (const release of [three, two, old]) {
+    assert.deepEqual([served(release).list, served(release).launcher, served(release).offers], ['1.0.0-beta.1', '1.0.0-beta.1', 0])
+  }
   assert.ok(names(old).includes('built-client.json'))
 
   // And forward again.
