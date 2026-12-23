@@ -1,0 +1,16 @@
+world natural 2151901553968352745
+inworld
+server gamerule doDaylightCycle false
+server gamerule doMobSpawning false
+server gamerule doFireTick false
+server difficulty peaceful
+server time set 6000
+server weather clear 1000000
+server gamemode 1 @p
+server spawnpoint @p
+wait 700
+server kill @e[type=!Player]
+wait 20
+leave
+wait 20
+quit
