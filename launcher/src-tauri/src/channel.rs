@@ -99,6 +99,12 @@ fn newest(a: Manifest, b: Option<Manifest>) -> Manifest {
     }
 }
 
+/// Whether a download takes the place of what's here. An older file is still correctly signed, so saving it
+/// would let whoever serves it move a player back to files that have since been replaced.
+fn replaces(local: &Manifest, fetched: &Manifest) -> bool {
+    fetched.sequence > local.sequence
+}
+
 /// Each channel keeps its own, so going back to stable leaves the beta behind.
 fn saved(paths: &Paths, channel: ReleaseChannel) -> [PathBuf; 2] {
     let name = match channel {
@@ -140,9 +146,11 @@ pub async fn current(
         let data = get(http, &file).await?;
         let signature = String::from_utf8_lossy(&get(http, &sig).await?).into_owned();
         let manifest = verified(&source.public_key, &data, &signature)?;
-        let [file, sig] = saved(paths, channel);
-        fsx::atomic_write(&file, &data)?;
-        fsx::atomic_write(&sig, signature.as_bytes())?;
+        if replaces(&local, &manifest) {
+            let [file, sig] = saved(paths, channel);
+            fsx::atomic_write(&file, &data)?;
+            fsx::atomic_write(&sig, signature.as_bytes())?;
+        }
         Ok::<_, AppError>(manifest)
     };
     match fetched.await {
@@ -172,6 +180,18 @@ wLMDjy9FLAuxZ3q4NlEvkgtyhrr0gtTu6KC4KBJdITbbOeAi1zBIYo0v4iTgt8jJpIidRJnp94ABQkJA
         assert!(key.verify(b"test", &signature, false).is_ok());
         assert!(verified(KEY, SHIPPED.as_bytes(), SIGNATURE).is_err());
         assert!(verified(KEY, b"test", "junk").is_err());
+    }
+
+    #[test]
+    fn an_older_download_never_takes_the_place_of_a_newer_one() {
+        let at = |sequence| {
+            let mut manifest = Manifest::parse(SHIPPED.as_bytes()).unwrap();
+            manifest.sequence = sequence;
+            manifest
+        };
+        assert!(replaces(&at(5), &at(6)));
+        assert!(!replaces(&at(5), &at(5)));
+        assert!(!replaces(&at(5), &at(4)));
     }
 
     #[test]
