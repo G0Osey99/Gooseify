@@ -13,7 +13,11 @@ const release = data('release')
 // The launcher's picture shows the release's own news: the bold start of each point in its notes.
 const notes = here(`../docs/releases/v${release.version}.md`)
 const news = existsSync(notes) ? [...readFileSync(notes, 'utf8').matchAll(/^- \*\*(.+?)\.?\*\*/gm)].slice(0, 4).map((m) => m[1]) : []
-const all = { release, news, betaTitle: beta(release.version), mods: modules(), hosts: data('hosts'), clients: data('clients'), faq: data('faq'), bench: data('bench') }
+const mods = modules()
+// An address that belongs to one mod is listed once that mod is in the client.
+const hosts = data('hosts').filter((h) => !h.mod || mods.some((m) => m.id === h.mod))
+const faq = data('faq').map((g) => ({ ...g, items: g.items.map((i) => (release.updates && i.selfUpdating ? { ...i, a: i.selfUpdating } : i)) }))
+const all = { release, news, betaTitle: beta(release.version), mods, hosts, clients: data('clients'), faq, bench: data('bench') }
 
 rmSync(here('dist/'), { recursive: true, force: true })
 cpSync(here('static/'), here('dist/'), { recursive: true })

@@ -122,6 +122,14 @@ def padded(size: int) -> Image.Image:
     return canvas
 
 
+def discord() -> Image.Image:
+    """For the Discord application. A full square, since Discord rounds the corners itself, or cuts a circle."""
+    image = Image.new("RGB", (1024, 1024), GRAPHITE)
+    art = goose(1024, BLUE, 0.7, 1.9)
+    image.paste(art, (0, 0), art)
+    return image
+
+
 def write(image: Image.Image, at: Point, text: str, size: int, colour: str, bold: bool = False, anchor: str = "ls") -> None:
     font = ImageFont.truetype(FONTS / f"Inter-{'SemiBold' if bold else 'Medium'}.ttf", size)
     ImageDraw.Draw(image).text(at, text, font=font, fill=colour, anchor=anchor)
@@ -178,6 +186,7 @@ if __name__ == "__main__":
     padded(1024).save(LAUNCHER / "icon.icns", append_images=[padded(s) for s in (16, 32, 64, 128, 256, 512)])
     tile(256).save(TEXTURES / "mark.png", optimize=True)
     goose(1024, WHITE, 1, 1.6).save(TEXTURES / "goose.png", optimize=True)
+    discord().save(HERE / "discord.png", optimize=True)
     INSTALLER.mkdir(exist_ok=True)
     dmg_background().save(INSTALLER / "dmg-background.png", dpi=(144, 144), optimize=True)
     nsis_sidebar().save(INSTALLER / "nsis-sidebar.bmp")

@@ -23,6 +23,15 @@ To change it in the repository too: `node tools/version.mjs 0.1.0-beta.1`.
 `assets/icon/make_icons.py` draws the pictures in the installers. After the build, look for a warning that it was "Built
 again without Finder": that Mac installer works, but its window is plain. Running the job again usually brings it back.
 
+## Updates
+
+A launcher built with the update key looks for a newer one each time it opens, and again after each game. With Automatic
+updates on, it checks the signature, installs the update and opens again. It tries a version once, never while the game
+runs. Beta 6 and older were built without a key, so their players install the next one by hand.
+
+`node tools/updatetest.mjs` watches that happen on the computer it runs on, with a throwaway key and a launcher under
+another name. It takes a few minutes. The Updates workflow runs it on Windows and a Mac when a pull request changes the launcher.
+
 ## The website
 
 `site/` is the website, plain files with nothing to install. `.github/workflows/site.yml` puts it on GitHub Pages when
@@ -49,6 +58,24 @@ never update themselves again:
 ```bash
 cd launcher && npx tauri signer generate -w ~/.gooseify/update.key
 ```
+
+With the [GitHub CLI](https://cli.github.com), the rest is:
+
+```bash
+gh secret set TAURI_SIGNING_PRIVATE_KEY --repo G0Osey99/Gooseify < ~/.gooseify/update.key
+```
+
+```bash
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --repo G0Osey99/Gooseify
+```
+
+```bash
+gh variable set GOOSEIFY_UPDATE_PUBLIC_KEY --repo G0Osey99/Gooseify < ~/.gooseify/update.key.pub
+```
+
+Discord status needs an application at [discord.com/developers](https://discord.com/developers/applications), named
+Gooseify and with our icon. Its Application ID isn't a secret and goes in `mod/gradle.properties` as `discord_app_id`.
+While that's empty, the mod isn't in the menu or on the website.
 
 The Microsoft app needs the platform "Mobile and desktop applications" with the redirect `http://localhost`, and
 Microsoft's approval to use the Minecraft services.

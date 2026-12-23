@@ -18,5 +18,7 @@ export function modules() {
       found.push({ id, title, about, icon: icon.toLowerCase().replaceAll('_', '-'), category: CATEGORIES.find((c) => c.toUpperCase() === category), on: on === 'true' })
     }
   }
-  return CATEGORIES.flatMap((c) => found.filter((m) => m.category === c))
+  // The client leaves this one out until its Discord application exists.
+  const discord = /^discord_app_id=\d/m.test(readFileSync(new URL('../../mod/gradle.properties', import.meta.url), 'utf8'))
+  return CATEGORIES.flatMap((c) => found.filter((m) => m.category === c && (discord || m.id !== 'discord-status')))
 }
