@@ -114,13 +114,6 @@
         "size": 286235
       },
       {
-        "name": "net.ornithemc:log4j-patch:1.0.0",
-        "path": "net/ornithemc/log4j-patch/1.0.0/log4j-patch-1.0.0.jar",
-        "url": "https://maven.ornithemc.net/releases/net/ornithemc/log4j-patch/1.0.0/log4j-patch-1.0.0.jar",
-        "sha1": "00bf01289838da1061d03a249cca149f3d98c0a0",
-        "size": 17153
-      },
-      {
         "name": "net.sf.jopt-simple:jopt-simple:5.0.4",
         "path": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
         "url": "https://libraries.minecraft.net/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",

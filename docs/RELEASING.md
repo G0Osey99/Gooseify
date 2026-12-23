@@ -36,6 +36,7 @@ again with today's date, and launchers take whichever list is newest. Running it
 |---|---|
 | `Gooseify-<version>-macos-arm64.dmg`, `-macos-x64.dmg`, `-windows-x64-setup.exe` | Players |
 | `gooseify-<version>.jar` | The launcher, which downloads our mod from here |
+| `calamus-intermediary-gen2-1.8.9.jar` | The launcher. Our copy of a file every install needs, so Ornithe's site may be down. CC0, so we may carry it |
 | `built-client.json` | Every file the launcher installs, pinned by hash. Go live copies it |
 | `client.json`, `client.json.sig` | The launcher, from when the version goes live: the list everyone gets now |
 | `latest.json`, `*.app.tar.gz`, `*.sig` | Launchers updating themselves. Signed when the version goes live |

@@ -60,8 +60,12 @@ async function prepare(version, folder) {
   const list = JSON.parse(await download(release, asset(release, BUILT) ? BUILT : 'client.json'))
   const ours = list.mods.find((m) => m.id === 'gooseify')
   if (ours.version !== version) throw new Error(`The list in ${tag} is for ${ours.version}`)
-  const jar = Buffer.from(await (await fetch(ours.url)).arrayBuffer())
-  if (createHash('sha512').update(jar).digest('hex') !== ours.sha512) throw new Error(`${ours.url} isn't the file in the list`)
+  // The files that players get from the release itself: our mod, and what we carry a copy of.
+  const carried = (list.loader?.libraries ?? []).filter((l) => l.mirror)
+  for (const [url, kind, hash] of [[ours.url, 'sha512', ours.sha512], ...carried.map((l) => [l.url, 'sha1', l.sha1])]) {
+    const data = Buffer.from(await (await fetch(url)).arrayBuffer())
+    if (createHash(kind).update(data).digest('hex') !== hash) throw new Error(`${url} isn't the file in the list`)
+  }
   writeFileSync(join(folder, 'client.json'), `${JSON.stringify({ ...list, sequence: Math.floor(Date.now() / 1000) }, null, 2)}\n`)
   writeFileSync(join(folder, 'notes.md'), release.body ?? '')
 

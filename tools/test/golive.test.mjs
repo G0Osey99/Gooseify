@@ -39,10 +39,13 @@ async function goLive(version, { secret = key.secret } = {}) {
 /** What the Build workflow leaves on a release. */
 function build(version, { legacy = false } = {}) {
   const jar = `the jar of ${version}`
-  const list = JSON.stringify({ sequence: 5, mods: [{ id: 'gooseify', version, url: `${github.base}/download/v${version}/gooseify-${version}.jar`, sha512: createHash('sha512').update(jar).digest('hex') }] })
+  const carried = `a library in ${version}`
+  const libraries = [{ url: `${github.base}/download/v${version}/library.jar`, mirror: 'https://a.site/library.jar', sha1: createHash('sha1').update(carried).digest('hex') }]
+  const list = JSON.stringify({ sequence: 5, loader: legacy ? {} : { libraries }, mods: [{ id: 'gooseify', version, url: `${github.base}/download/v${version}/gooseify-${version}.jar`, sha512: createHash('sha512').update(jar).digest('hex') }] })
   const updates = ['macos-arm64.app.tar.gz', 'macos-x64.app.tar.gz', 'windows-x64-setup.exe'].map((end) => [`Gooseify-${version}-${end}`, `${end} ${version}`])
   return github.add(`v${version}`, {
     [`gooseify-${version}.jar`]: jar,
+    ...(legacy ? {} : { 'library.jar': carried }),
     [legacy ? 'client.json' : 'built-client.json']: list,
     ...(legacy ? {} : Object.fromEntries(updates)),
   })
@@ -75,6 +78,12 @@ test('a release reaches players only when it goes live, and can be taken back', 
   await assert.rejects(goLive('1.0.0-beta.2', { secret: '' }), /TAURI_SIGNING_PRIVATE_KEY/)
   await assert.rejects(goLive('1.0.0-beta.2', { secret: other.secret }), /another key/)
   await assert.rejects(goLive('1.0.0-beta.9'), /no release v1\.0\.0-beta\.9/)
+  // Nor without the files its list points at.
+  const library = two.assets.find((a) => a.name === 'library.jar')
+  const { data } = library
+  library.data = Buffer.from('something else')
+  await assert.rejects(goLive('1.0.0-beta.2'), /library\.jar isn't the file in the list/)
+  library.data = data
   assert.deepEqual(names(two), before)
 
   await goLive('1.0.0-beta.2')

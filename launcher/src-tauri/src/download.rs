@@ -17,6 +17,8 @@ const ATTEMPTS: u32 = 4;
 #[derive(Debug, Clone)]
 pub struct Item {
     pub url: String,
+    /// Has the same file, and is tried in turn with `url`.
+    pub mirror: Option<String>,
     pub path: PathBuf,
     pub checksum: Checksum,
     pub size: u64,
@@ -87,7 +89,12 @@ impl Downloader<'_> {
         let mut attempt = 0;
         loop {
             let mut received = 0;
-            let outcome = self.attempt(item, done, &mut received, progress).await;
+            let url = match &item.mirror {
+                Some(mirror) if attempt % 2 == 1 => mirror,
+                _ => &item.url,
+            };
+            let outcome = self.attempt(item, url, done, &mut received, progress);
+            let outcome = outcome.await;
             let Err(error) = outcome else { return Ok(()) };
             done.fetch_sub(received, Ordering::Relaxed);
             let _ = tokio::fs::remove_file(temp_path(&item.path)).await;
@@ -102,11 +109,12 @@ impl Downloader<'_> {
     async fn attempt(
         &self,
         item: &Item,
+        url: &str,
         done: &AtomicU64,
         received: &mut u64,
         progress: &(dyn Fn(u64) + Sync),
     ) -> Result<()> {
-        if !allowed(&item.url) {
+        if !allowed(url) {
             return Err(AppError::download(
                 "A file has an unsafe address. Report this to us",
             ));
@@ -114,7 +122,7 @@ impl Downloader<'_> {
         if let Some(parent) = item.path.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
-        let response = self.http.get(&item.url).send().await?.error_for_status()?;
+        let response = self.http.get(url).send().await?.error_for_status()?;
         let temp = temp_path(&item.path);
         let mut file = tokio::fs::File::create(&temp).await?;
         let mut hasher = item.checksum.hasher();
@@ -159,6 +167,7 @@ mod tests {
     fn item(server: &MockServer, dir: &std::path::Path, hash: &str) -> Item {
         Item {
             url: format!("{}/f", server.uri()),
+            mirror: None,
             path: dir.join("sub/f"),
             checksum: Checksum::Sha1(hash.into()),
             size: 5,
@@ -208,6 +217,26 @@ mod tests {
         let items = [item(&server, dir.path(), HELLO)];
         assert_eq!(run(&items, dir.path()).await.unwrap_err().code, "download");
         assert!(!items[0].path.exists() && !temp_path(&items[0].path).exists());
+    }
+
+    #[tokio::test]
+    async fn the_second_address_is_used_when_the_first_is_down_and_checked_the_same() {
+        let server = MockServer::start().await;
+        for (name, body) in [("/f", "hello"), ("/other", "HELLO")] {
+            Mock::given(path(name))
+                .respond_with(ResponseTemplate::new(200).set_body_string(body))
+                .mount(&server)
+                .await;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let mut item = item(&server, dir.path(), HELLO);
+        item.url = "http://127.0.0.1:1/f".into();
+        item.mirror = Some(format!("{}/other", server.uri()));
+        assert!(run(&[item.clone()], dir.path()).await.is_err());
+        assert!(!item.path.exists() && !temp_path(&item.path).exists());
+        item.mirror = Some(format!("{}/f", server.uri()));
+        run(&[item.clone()], dir.path()).await.unwrap();
+        assert_eq!(std::fs::read_to_string(&item.path).unwrap(), "hello");
     }
 
     #[tokio::test]

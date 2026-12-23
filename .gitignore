@@ -13,5 +13,6 @@ target/
 *.key
 *.p12
 *.pfx
+channel/files/
 .claude-flow/
 .swarm/

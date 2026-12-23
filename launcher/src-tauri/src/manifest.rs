@@ -47,6 +47,9 @@ pub struct PinnedLibrary {
     pub name: String,
     pub path: String,
     pub url: String,
+    /// Where else to get the same file. Beta 8 and older don't look at it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror: Option<String>,
     pub sha1: String,
     pub size: u64,
 }

@@ -127,7 +127,13 @@ async fn small_manifest(server: &MockServer, sequence: u64, mods: [&str; 2]) -> 
     list["sequence"] = json!(sequence);
     list["minecraft"] = serve(server, "1.8.9.json", version.to_string().as_bytes()).await;
     list["minecraft"]["version"] = json!("1.8.9");
-    list["loader"]["libraries"] = json!([]);
+    // Its first address is always down.
+    let mut library = serve(server, "library.jar", b"a library").await;
+    library["mirror"] = library["url"].take();
+    library["url"] = json!("http://127.0.0.1:1/library.jar");
+    library["name"] = json!("a:library:1");
+    library["path"] = json!("a/library.jar");
+    list["loader"]["libraries"] = json!([library]);
     list["mods"].as_array_mut().unwrap().truncate(2);
     for (i, name) in mods.iter().enumerate() {
         let file = match name.starts_with("gone") {
@@ -167,8 +173,9 @@ async fn what_works_stays_when_an_update_cannot_be_downloaded() {
     let error = game.install_or_stay(&bad).await.err().unwrap();
     assert_eq!((error.code, warnings().len()), ("download", 0));
     let part = small_manifest(&server, 1, ["one", "gone-speed"]).await;
-    let left_out = game.install_or_stay(&part).await.unwrap().left_out;
-    assert_eq!(left_out, [part.mods[1].name.clone()]);
+    let start = game.install_or_stay(&part).await.unwrap();
+    assert_eq!(start.left_out, [part.mods[1].name.clone()]);
+    assert_eq!(std::fs::read(&start.classpath[0]).unwrap(), b"a library");
     assert_eq!(warnings()[0].title, "Some mods didn't download");
 
     game.install_or_stay(&good).await.unwrap();

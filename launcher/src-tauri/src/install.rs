@@ -128,12 +128,10 @@ impl Installer<'_> {
                 .paths
                 .libraries()
                 .join(fsx::safe_relative(&library.path)?);
-            items.push(pinned(
-                &library.url,
-                path.clone(),
-                &library.sha1,
-                library.size,
-            ));
+            items.push(Item {
+                mirror: library.mirror.clone(),
+                ..pinned(&library.url, path.clone(), &library.sha1, library.size)
+            });
             classpath.push(path);
         }
         for artifact in &libraries.classpath {
@@ -324,6 +322,7 @@ impl Installer<'_> {
             .join(fsx::safe_relative(&entry.file)?);
         mods.items.push(Item {
             url: url.clone(),
+            mirror: None,
             path: stored.clone(),
             checksum: Checksum::Sha512(sha512.clone()),
             size: entry.size,
@@ -377,6 +376,7 @@ impl Installer<'_> {
 fn pinned(url: &str, path: impl AsRef<Path>, sha1: &str, size: u64) -> Item {
     Item {
         url: url.to_owned(),
+        mirror: None,
         path: path.as_ref().to_path_buf(),
         checksum: Checksum::Sha1(sha1.to_owned()),
         size,
