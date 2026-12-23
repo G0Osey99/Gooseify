@@ -1,0 +1,61 @@
+name: Go live
+
+# Makes a version the one everyone gets. Started by hand: Actions, Go live, Run workflow. For a new release, once it has
+# been installed and played. To go back, with the number of the last good version. See docs/RELEASING.md.
+#
+# The signing key is used here and nowhere else.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version everyone should get, like 0.1.0-beta.8
+        required: true
+
+concurrency:
+  group: go-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  go-live:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24"
+      - name: Get the signing tool
+        working-directory: launcher
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - id: prepare
+        name: Prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: node tools/golive.mjs prepare "${VERSION#v}" live
+      - name: Sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GOOSEIFY_UPDATE_PUBLIC_KEY: ${{ vars.GOOSEIFY_UPDATE_PUBLIC_KEY }}
+        run: node tools/golive.mjs sign live
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/golive.mjs publish live
+      - name: Tell Discord
+        if: steps.prepare.outputs.first == 'true'
+        continue-on-error: true  # the release is out either way
+        env:
+          DISCORD_CHANGELOG_WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+          VERSION: ${{ inputs.version }}
+        run: node tools/changelog.mjs "v${VERSION#v}" live/notes.md

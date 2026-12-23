@@ -15,6 +15,7 @@ import { arch } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { sign, TAURI } from './signing.mjs'
 
 const LAUNCHER = fileURLToPath(new URL('../launcher', import.meta.url))
 const BUNDLES = join(LAUNCHER, 'src-tauri/target/release/bundle')
@@ -23,7 +24,6 @@ const NAME = 'Gooseify Update Test'
 const OLD = '9.0.0', NEW = '9.0.1'
 const PORT = 41789
 const MAC = process.platform === 'darwin'
-const TAURI = join(LAUNCHER, 'node_modules/@tauri-apps/cli/tauri.js')
 
 rmSync(WORK, { recursive: true, force: true })
 mkdirSync(WORK, { recursive: true })
@@ -34,12 +34,14 @@ const key = join(WORK, 'throwaway.key')
 execFileSync(process.execPath, [TAURI, 'signer', 'generate', '--ci', '-p', 'throwaway', '-w', key], { stdio: 'ignore' })
 const pubkey = readFileSync(`${key}.pub`, 'utf8').trim()
 
+const isArchive = (n) => (MAC ? n.endsWith('.app.tar.gz') : n.endsWith('-setup.exe'))
+Object.assign(process.env, { TAURI_SIGNING_PRIVATE_KEY: readFileSync(key, 'utf8'), TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'throwaway' })
+
 function build(version) {
   const config = {
     productName: NAME,
     identifier: 'dev.gooseify.updatetest',
     version,
-    bundle: { createUpdaterArtifacts: true },
     plugins: { updater: { pubkey, dangerousInsecureTransportProtocol: true } },
   }
   const file = join(WORK, `${version}.json`)
@@ -48,8 +50,6 @@ function build(version) {
     ...process.env,
     GOOSEIFY_UPDATE_PUBLIC_KEY: pubkey,
     GOOSEIFY_UPDATE_SOURCE: `http://127.0.0.1:${PORT}`,
-    TAURI_SIGNING_PRIVATE_KEY: readFileSync(key, 'utf8'),
-    TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'throwaway',
   }
   const run = spawnSync(process.execPath, [TAURI, 'build', '--bundles', MAC ? 'app' : 'nsis', '--config', file], { cwd: LAUNCHER, env, encoding: 'utf8' })
   if (run.status !== 0) throw new Error(`building ${version} failed\n${run.stdout}${run.stderr}`)
@@ -61,6 +61,9 @@ function build(version) {
   }
   // Nothing else should find a launcher with a throwaway key.
   for (const name of readdirSync(folder).filter((n) => n.startsWith(NAME))) rmSync(join(folder, name), { recursive: true, force: true })
+  // Packed and signed the way the Build and Go live workflows do it.
+  if (MAC) execFileSync('tar', ['-czf', join(out, `${NAME}.app.tar.gz`), '-C', out, `${NAME}.app`], { env: { ...process.env, COPYFILE_DISABLE: '1' } })
+  sign(join(out, readdirSync(out).find(isArchive)), version)
   console.log(`built ${version}`)
   return out
 }
@@ -140,7 +143,6 @@ function forget() {
 }
 
 const old = build(OLD), next = build(NEW)
-const isArchive = (n) => (MAC ? n.endsWith('.app.tar.gz') : n.endsWith('-setup.exe'))
 const good = readFileSync(join(next, readdirSync(next).find(isArchive)))
 signature = readFileSync(join(next, readdirSync(next).find((n) => n.endsWith('.sig'))), 'utf8').trim()
 

@@ -1,6 +1,6 @@
 name: Website
 
-# Builds site/ and puts it on GitHub Pages. Runs again when a release comes out, so its downloads are the newest.
+# Builds site/ and puts it on GitHub Pages. Runs again when a version goes live, so its downloads are the right ones.
 # Needs Settings, Pages, Source set to "GitHub Actions" once.
 
 on:
@@ -8,7 +8,7 @@ on:
     branches: [main]
     paths: [site/**, mod/src/main/java/**, mod/gradle.properties, assets/icon/**, .github/workflows/site.yml]
   workflow_run:
-    workflows: [Build]
+    workflows: [Go live]
     types: [completed]
   workflow_dispatch:
 
@@ -23,30 +23,28 @@ permissions:
 
 jobs:
   publish:
-    # A finished build matters only when it was for a tag, which is what publishes a release. It can be marked failed
-    # and still have published one, because a release doesn't wait for the test on Apple silicon.
-    if: github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'v')
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: main
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 24
       - id: pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
       - run: node site/release.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - run: node site/build.mjs
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: site/dist
       - id: deploy
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

@@ -1,7 +1,9 @@
 name: Build
 
-# Every push is built and tested. Pushing a tag like v0.1.0-beta.1 also publishes it, with its notes from
-# docs/releases. See docs/RELEASING.md for the values the owner sets.
+# Every push is built and tested. Pushing a tag like v0.1.0-beta.1 also makes a release to test, with its notes from
+# docs/releases. Players get it once the "Go live" workflow is started by hand. See docs/RELEASING.md.
+#
+# Nothing here ever sees the signing key: this runs other people's build tools.
 
 on:
   push:
@@ -22,12 +24,23 @@ jobs:
         os: [ubuntu-latest, windows-latest]  # Windows for the test of its own encryption
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: What a release needs
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GOOSEIFY_MSA_CLIENT_ID: ${{ vars.GOOSEIFY_MSA_CLIENT_ID }}
+          GOOSEIFY_UPDATE_PUBLIC_KEY: ${{ vars.GOOSEIFY_UPDATE_PUBLIC_KEY }}
+        run: |
+          stop() { echo "::error title=Release::$1"; exit 1; }
+          [ -n "$GOOSEIFY_MSA_CLIENT_ID" ] || stop "GOOSEIFY_MSA_CLIENT_ID isn't set, so nobody could sign in"
+          [ -n "$GOOSEIFY_UPDATE_PUBLIC_KEY" ] || stop "GOOSEIFY_UPDATE_PUBLIC_KEY isn't set, so players would never get another update"
+          [ -f "docs/releases/$GITHUB_REF_NAME.md" ] || stop "docs/releases/$GITHUB_REF_NAME.md is missing"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
         with:
           distribution: temurin
           java-version: "25"
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6.5.0
       - name: Version
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -42,7 +55,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           node tools/channel.mjs --only-gooseify --gooseify "mod/build/libs/gooseify-$version.jar" --gooseify-version "$version"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: matrix.os == 'ubuntu-latest'
         with:
           name: mod
@@ -67,17 +80,17 @@ jobs:
       GOOSEIFY_MSA_CLIENT_ID: ${{ vars.GOOSEIFY_MSA_CLIENT_ID }}
       GOOSEIFY_UPDATE_PUBLIC_KEY: ${{ vars.GOOSEIFY_UPDATE_PUBLIC_KEY }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: launcher/package-lock.json
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
         with:
           workspaces: launcher/src-tauri
           key: ${{ matrix.name }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: mod
       - name: Version
@@ -93,6 +106,7 @@ jobs:
           npm run check
           npm test
           npm run build
+          node --test ../tools/test/golive.test.mjs
       - name: Check the launcher
         if: ${{ !matrix.target }}
         working-directory: launcher/src-tauri
@@ -105,17 +119,12 @@ jobs:
       - name: Installer
         working-directory: launcher
         shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          signed=false
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$GOOSEIFY_UPDATE_PUBLIC_KEY" ]; then signed=true; fi
           target="${{ matrix.target }}"
           if [ -n "$target" ]; then rustup target add "$target"; fi
           build() {
             npx tauri build ${target:+--target "$target"} --bundles ${{ matrix.bundles }} \
-              --config "{\"bundle\":{\"createUpdaterArtifacts\":$signed},\"plugins\":{\"updater\":{\"pubkey\":\"$GOOSEIFY_UPDATE_PUBLIC_KEY\"}}}"
+              --config "{\"plugins\":{\"updater\":{\"pubkey\":\"$GOOSEIFY_UPDATE_PUBLIC_KEY\"}}}"
           }
           # With CI set, Tauri leaves out the Mac installer's picture and layout, as those take Finder. If Finder
           # doesn't answer, a plain window is better than no release.
@@ -130,15 +139,12 @@ jobs:
           cd "src-tauri/target/${target:+$target/}release/bundle"
           if [ -d dmg ]; then
             cp dmg/*.dmg "$out/$base.dmg"
-            if $signed; then
-              cp macos/*.app.tar.gz "$out/$base.app.tar.gz"
-              cp macos/*.app.tar.gz.sig "$out/$base.app.tar.gz.sig"
-            fi
+            # What launchers update from. The setting keeps a Mac's own notes about each file out of it.
+            COPYFILE_DISABLE=1 tar -czf "$out/$base.app.tar.gz" -C macos Gooseify.app
           else
             cp nsis/*-setup.exe "$out/$base-setup.exe"
-            if $signed; then cp nsis/*-setup.exe.sig "$out/$base-setup.exe.sig"; fi
           fi
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: launcher-${{ matrix.name }}
           path: release/
@@ -165,7 +171,7 @@ jobs:
         env:
           PLAYTEST_INSTALLED: "1"
         run: node tools/playtest.mjs mod/src/dev/scripts/smoke.txt playtest 240
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: playtest-${{ matrix.name }}
@@ -177,16 +183,16 @@ jobs:
     needs: mod
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: launcher/package-lock.json
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
         with:
           workspaces: launcher/src-tauri
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: mod
       - name: Check the launcher
@@ -197,7 +203,7 @@ jobs:
           cd src-tauri && cargo test
       - name: Play
         run: node tools/playtest.mjs mod/src/dev/scripts/smoke.txt playtest 240
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: playtest-macos-arm64
@@ -211,39 +217,23 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           pattern: launcher-*
           path: release
           merge-multiple: true
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: mod
           path: mod-files
-      - name: Publish
+      # The list is under a name that launchers don't look for, so nobody gets this release until it goes live. It can't
+      # be a draft: the launcher being tested downloads our mod from here, and a draft's files can't be downloaded.
+      - name: Make the release to test
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          GOOSEIFY_UPDATE_PUBLIC_KEY: ${{ vars.GOOSEIFY_UPDATE_PUBLIC_KEY }}
         run: |
-          version="${TAG#v}"
-          notes="docs/releases/$TAG.md"
-          cp "mod-files/mod/build/libs/gooseify-$version.jar" mod-files/channel/client.json release/
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$GOOSEIFY_UPDATE_PUBLIC_KEY" ]; then
-            (cd launcher && npm ci --no-audit --no-fund && npx tauri signer sign ../release/client.json)
-            node tools/latest.mjs release "$version" "$notes"
-          fi
-          beta=""
-          case "$TAG" in *-*) beta="--prerelease" ;; esac
-          gh release create "$TAG" release/* --verify-tag --title "Gooseify $TAG" --notes-file "$notes" $beta
-      - name: Tell Discord
-        continue-on-error: true  # the release is out either way
-        env:
-          DISCORD_CHANGELOG_WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
-        run: node tools/changelog.mjs
+          cp "mod-files/mod/build/libs/gooseify-${TAG#v}.jar" release/
+          cp mod-files/channel/client.json release/built-client.json
+          gh release create "$TAG" release/* --verify-tag --prerelease --title "Gooseify $TAG (being tested)" --notes-file "docs/releases/$TAG.md"
