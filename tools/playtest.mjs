@@ -31,10 +31,7 @@ function cargo(args, more) {
   if (run.error) throw run.error
   return run
 }
-function launcher(args, more) {
-  const run = cargo(['run', '-q', '--example', 'play', '--', ...args], more)
-  return run.stdout + run.stderr
-}
+const launcher = (args, more) => cargo(['run', '-q', '--example', 'play', '--', ...args], more)
 
 mkdirSync(shots, { recursive: true })
 mkdirSync(join(DATA, 'game/mods'), { recursive: true })
@@ -51,11 +48,14 @@ if (process.env.PLAYTEST_INSTALLED !== '1') {
   const none = join(DATA, 'no-certificates.pem')
   writeFileSync(none, '')
   const installed = launcher(['--install'], { SSL_CERT_FILE: none })
-  console.log(installed.trim().split('\n').slice(-1)[0])
+  // Playing would install what's missing with the computer's certificates, and hide it.
+  if (installed.status !== 0) throw new Error(`the install failed\n${installed.stdout}${installed.stderr}`)
+  console.log(installed.stdout.trim().split('\n').at(-1))
 }
 if (process.argv.includes('--install')) process.exit(0)
 
-const output = launcher(['--keep', String(seconds)])
+const played = launcher(['--keep', String(seconds)])
+const output = played.stdout + played.stderr
 writeFileSync(join(shots, 'game.log'), output)
 const lines = output.split('\n')
 for (const line of lines.filter((l) => l.includes('[harness]'))) console.log(line)
