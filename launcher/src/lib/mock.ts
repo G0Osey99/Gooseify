@@ -206,7 +206,7 @@ export function createMock(params: URLSearchParams): Backend {
       }
       if (kind === 'mod') world.mods = [...world.mods, mod(id, name, 'user', '1.0', author, '', description)]
       else world.packs = [pack(`${name}.zip`, description, true), ...world.packs]
-      return { files: kind === 'mod' ? 2 : 1, on: true }
+      return { files: kind === 'mod' ? 2 : 1, on: true, woken: [] }
     },
     open_folder: () => undefined,
     open_url: ({ url }: { url: string }) => void window.open(url, '_blank', 'noopener'),

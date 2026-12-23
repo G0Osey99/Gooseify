@@ -16,8 +16,8 @@ use crate::error::{AppError, Result};
 use crate::fsx;
 use crate::game::Game;
 use crate::hash::{Checksum, VerifiedCache};
-use crate::manifest::Manifest;
-use crate::mods::Mods;
+use crate::manifest::{Manifest, ModEntry};
+use crate::mods::{ModState, Mods};
 use crate::packs::Packs;
 use crate::paths::Paths;
 
@@ -154,14 +154,16 @@ impl Origins {
         fsx::read_json_or_default(&paths.origins())
     }
 
-    /// Projects whose files are still there. A mod that is off keeps its name, plus `.disabled`.
-    fn projects(&self, paths: &Paths, kind: Kind) -> BTreeSet<String> {
+    /// Projects whose files are still there, with or without the mods that are off. Those keep their name, plus
+    /// `.disabled`.
+    fn projects(&self, paths: &Paths, kind: Kind, with_off: bool) -> BTreeSet<String> {
         let (files, folder) = match kind {
             Kind::Mod => (&self.mods, paths.mods()),
             Kind::Resourcepack => (&self.packs, paths.packs()),
         };
         let there = |name: &str| {
-            folder.join(name).exists() || folder.join(format!("{name}.disabled")).exists()
+            let off = || folder.join(format!("{name}.disabled")).exists();
+            folder.join(name).exists() || (with_off && off())
         };
         files
             .iter()
@@ -186,14 +188,13 @@ impl Origins {
     }
 }
 
-/// The Modrinth projects of the mods Gooseify comes with, from their download addresses.
-fn included(manifest: &Manifest) -> BTreeSet<String> {
+/// The Modrinth projects of mods Gooseify comes with, from their download addresses.
+fn included<'a>(mods: impl Iterator<Item = &'a ModEntry>) -> BTreeSet<String> {
     let project = |url: &str| {
         let rest = url.strip_prefix("https://cdn.modrinth.com/data/")?;
         rest.split('/').next().map(str::to_owned)
     };
-    let urls = manifest.mods.iter().filter_map(|m| m.url.as_deref());
-    urls.filter_map(project).collect()
+    mods.filter_map(|m| project(m.url.as_deref()?)).collect()
 }
 
 /// A downloaded file, not in the game yet.
@@ -259,8 +260,8 @@ impl Modrinth<'_> {
             ("limit", PAGE.to_string()),
         ];
         let hits: Hits = self.get("search", &query).await?;
-        let here = Origins::load(self.paths).projects(self.paths, search.kind);
-        let ours = included(self.manifest);
+        let here = Origins::load(self.paths).projects(self.paths, search.kind, true);
+        let ours = included(self.manifest.mods.iter());
         let page = match search.kind {
             Kind::Mod => "mod",
             Kind::Resourcepack => "resourcepack",
@@ -335,7 +336,8 @@ impl Modrinth<'_> {
         ))
     }
 
-    /// Downloads a project and everything it needs that isn't here yet, the main file first.
+    /// Downloads a project and everything it needs that isn't here yet, the main file first. What is here but off
+    /// comes too, so that the files say which mods have to be switched on.
     pub async fn fetch(
         &self,
         kind: Kind,
@@ -343,14 +345,15 @@ impl Modrinth<'_> {
         downloader: &Downloader<'_>,
         progress: &(dyn Fn(u64, u64) + Sync),
     ) -> Result<Vec<Fetched>> {
-        let mut seen = included(self.manifest);
-        if seen.contains(id) {
+        if included(self.manifest.mods.iter()).contains(id) {
             return Err(AppError::unknown(
                 "Gooseify comes with that one",
                 "It's on the list of installed mods",
             ));
         }
-        seen.extend(Origins::load(self.paths).projects(self.paths, kind));
+        let state = ModState::load(self.paths);
+        let mut seen = included(self.manifest.mods.iter().filter(|m| state.enabled(m)));
+        seen.extend(Origins::load(self.paths).projects(self.paths, kind, false));
         seen.remove(id);
         let mut queue = VecDeque::from([(id.to_owned(), None::<String>, true)]);
         let mut wanted: Vec<(Item, Fetched)> = Vec::new();
@@ -445,6 +448,8 @@ pub struct Added {
     pub files: usize,
     /// It's in use the next time the game starts.
     pub on: bool,
+    /// Mods it needs that were here but off, and are on now.
+    pub woken: Vec<String>,
 }
 
 /// Downloads one thing from Modrinth into the game. One at a time, so two never want the same file.
@@ -490,11 +495,12 @@ fn put_in(game: &Game, kind: Kind, files: Vec<Fetched>) -> Result<Added> {
             manifest: &manifest,
             platform: game.platform,
         };
-        let added = mods.add_fetched(files)?;
+        let (added, woken) = mods.add_fetched(files)?;
         Origins::record(&game.paths, kind, &added)?;
         return Ok(Added {
             files: added.len(),
             on: true,
+            woken,
         });
     }
     let packs = Packs {
@@ -513,6 +519,7 @@ fn put_in(game: &Game, kind: Kind, files: Vec<Fetched>) -> Result<Added> {
     Ok(Added {
         files: added.len(),
         on,
+        woken: Vec::new(),
     })
 }
 
@@ -743,6 +750,54 @@ mod tests {
         assert!(ours.title.contains("comes with"));
         assert!(world.fetch(Kind::Mod, "lpiIRiAZ").await.is_err(), "clashes");
         assert!(world.fetch(Kind::Mod, "../user").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_needed_mod_that_is_off_is_switched_on() {
+        let world = World::new().await;
+        let named = |id: &str| {
+            jar(&[(
+                "fabric.mod.json",
+                &format!("{{\"id\":\"{id}\",\"name\":\"{id}\"}}"),
+            )])
+        };
+        let lens = file(&world.server, "lens.jar", named("lens")).await;
+        let argentum = file(&world.server, "argentum.jar", named("argentum")).await;
+        let main = file(&world.server, "main.jar", named("main")).await;
+        // QRMV06RW is Argentum, which Gooseify comes with and the player can switch off.
+        let needs = [("LENS", "required"), ("QRMV06RW", "required")];
+        for (project, file, needs) in [
+            ("LENS", &lens, &[][..]),
+            ("QRMV06RW", &argentum, &[]),
+            ("MAIN", &main, &needs),
+        ] {
+            let body = json!([version(project, "release", file, needs)]);
+            world.versions(project, body).await;
+        }
+        let mods = Mods {
+            paths: &world.paths,
+            manifest: &world.manifest,
+            platform: crate::platform::Platform::WindowsX64,
+        };
+        let add = async |id: &str| {
+            let files = world.fetch(Kind::Mod, id).await.unwrap();
+            let (added, woken) = mods.add_fetched(files).unwrap();
+            Origins::record(&world.paths, Kind::Mod, &added).unwrap();
+            (added.len(), woken)
+        };
+        assert_eq!(add("LENS").await, (1, vec![]));
+        mods.set_enabled("user:lens", false).unwrap();
+        mods.set_enabled("argentum", false).unwrap();
+
+        let (added, woken) = add("MAIN").await;
+        assert_eq!((added, woken.len()), (1, 2));
+        let on = |id: &str| mods.list().unwrap().iter().any(|m| m.id == id && m.enabled);
+        assert!(on("user:main") && on("user:lens") && on("argentum"));
+        assert!(!world.paths.mods().join("argentum.jar").exists());
+
+        // What is on already isn't downloaded again.
+        mods.set_enabled("user:main", false).unwrap();
+        assert_eq!(world.fetch(Kind::Mod, "MAIN").await.unwrap().len(), 1);
     }
 
     #[tokio::test]

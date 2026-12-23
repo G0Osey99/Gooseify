@@ -102,7 +102,8 @@ export class Store {
       this.packs = await this.backend.call('packs_list')
     })
     // The launcher is often left open for days, so each game is a chance to look again.
-    void this.checkUpdate()
+    await this.checkUpdate()
+    await this.updateItself()
   }
 
   /** Runs a command; a failure becomes a notice and the result is false. */
@@ -142,12 +143,13 @@ export class Store {
   }
 
   /**
-   * Installs a new launcher right after opening. Each version is tried once: if it fails, or installs without
-   * taking effect, the button in Settings is still there and the launcher doesn't restart forever.
+   * Installs a new launcher right after opening or after a game. Each version is tried once: if it fails, or
+   * installs without taking effect, the button in Settings is still there and the launcher doesn't restart forever.
    */
   private async updateItself(): Promise<void> {
     const version = this.update?.version
-    if (!version || !this.settings?.autoUpdate || isBusy(this.game) || this.signIn.status !== 'closed') return
+    const busy = isBusy(this.game) || this.signIn.status !== 'closed' || Object.keys(this.adding).length > 0
+    if (!version || !this.settings?.autoUpdate || busy) return
     if (localStorage.getItem(TRIED_KEY) === version) return
     localStorage.setItem(TRIED_KEY, version)
     await this.installUpdate()
@@ -307,12 +309,14 @@ export class Store {
     if (project.id in this.adding) return false
     this.adding[project.id] = null
     const ok = await this.run(async () => {
-      const { files, on } = await this.backend.call('browse_add', { kind, id: project.id })
+      const { files, on, woken } = await this.backend.call('browse_add', { kind, id: project.id })
       if (kind === 'mod') this.mods = await this.backend.call('mods_list')
       else this.packs = await this.backend.call('packs_list')
       const others = files === 2 ? ', with 1 mod it needs' : files > 2 ? `, with ${files - 1} mods it needs` : ''
+      const names = new Intl.ListFormat('en').format(woken)
+      const again = woken.length > 0 ? `It needs ${names}, so ${woken.length === 1 ? "that's" : "they're"} switched on again. ` : ''
       const next = on ? 'It loads the next time you play' : 'Switch it on in the game under Options, Resource Packs'
-      this.say(`Added ${project.name}${others}`, next)
+      this.say(`Added ${project.name}${others}`, again + next)
     })
     delete this.adding[project.id]
     return ok
