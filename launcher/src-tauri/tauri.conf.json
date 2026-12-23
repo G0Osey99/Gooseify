@@ -45,6 +45,7 @@
       "dmg",
       "nsis"
     ],
+    "publisher": "Gooseify",
     "category": "Game",
     "shortDescription": "Minecraft 1.8.9 client for Hypixel",
     "license": "MIT",
@@ -57,11 +58,30 @@
     ],
     "macOS": {
       "signingIdentity": "-",
-      "minimumSystemVersion": "11.0"
+      "minimumSystemVersion": "11.0",
+      "dmg": {
+        "background": "installer/dmg-background.png",
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        },
+        "appPosition": {
+          "x": 180,
+          "y": 170
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 170
+        }
+      }
     },
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "installer/nsis-header.bmp",
+        "sidebarImage": "installer/nsis-sidebar.bmp"
       }
     },
     "copyright": "MIT licence. Not affiliated with Mojang, Microsoft or Hypixel."

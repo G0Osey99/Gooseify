@@ -113,8 +113,16 @@ jobs:
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$GOOSEIFY_UPDATE_PUBLIC_KEY" ]; then signed=true; fi
           target="${{ matrix.target }}"
           if [ -n "$target" ]; then rustup target add "$target"; fi
-          npx tauri build ${target:+--target "$target"} --bundles ${{ matrix.bundles }} \
-            --config "{\"bundle\":{\"createUpdaterArtifacts\":$signed},\"plugins\":{\"updater\":{\"pubkey\":\"$GOOSEIFY_UPDATE_PUBLIC_KEY\"}}}"
+          build() {
+            npx tauri build ${target:+--target "$target"} --bundles ${{ matrix.bundles }} \
+              --config "{\"bundle\":{\"createUpdaterArtifacts\":$signed},\"plugins\":{\"updater\":{\"pubkey\":\"$GOOSEIFY_UPDATE_PUBLIC_KEY\"}}}"
+          }
+          # With CI set, Tauri leaves out the Mac installer's picture and layout, as those take Finder. If Finder
+          # doesn't answer, a plain window is better than no release.
+          CI=false build || {
+            echo "::warning title=Installer::Built again without Finder. A Mac installer from this run has a plain window"
+            build
+          }
           version=$(node -p "require('./package.json').version")
           base="Gooseify-$version-${{ matrix.name }}"
           mkdir ../release

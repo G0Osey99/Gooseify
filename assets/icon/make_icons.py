@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws every icon from goose.svg: the launcher's set, and the two pictures the mod uses. Needs Pillow.
+"""Draws every icon from goose.svg: the launcher's set, its installers' pictures, and the two the mod uses. Needs Pillow.
 
     python3 assets/icon/make_icons.py
 
@@ -9,13 +9,16 @@ import math
 import re
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 LAUNCHER = ROOT / "launcher/src-tauri/icons"
+INSTALLER = ROOT / "launcher/src-tauri/installer"
+FONTS = ROOT / "assets/fonts"
 TEXTURES = ROOT / "mod/src/main/resources/assets/gooseify/textures"
 BLUE, GRAPHITE, WHITE = "#6cb4ff", "#19191b", "#ffffff"
+WINDOW, RAISED, PLATE, TEXT, SOFT = "#141415", "#232325", "#7c7c82", "#ededed", "#a1a1a6"
 
 Point = tuple[float, float]
 
@@ -119,6 +122,53 @@ def padded(size: int) -> Image.Image:
     return canvas
 
 
+def write(image: Image.Image, at: Point, text: str, size: int, colour: str, bold: bool = False, anchor: str = "ls") -> None:
+    font = ImageFont.truetype(FONTS / f"Inter-{'SemiBold' if bold else 'Medium'}.ttf", size)
+    ImageDraw.Draw(image).text(at, text, font=font, fill=colour, anchor=anchor)
+
+
+def dmg_background() -> Image.Image:
+    """Behind the app and the Applications folder, which Finder puts at (180, 170) and (480, 170) of 660 x 400."""
+    k = 2  # saved at 144 dpi, so it's sharp on a Retina screen
+    image = Image.new("RGB", (660 * k, 400 * k), WINDOW)
+    art = goose(560 * k, GRAPHITE, 1, 1.6)
+    image.paste(art, (250 * k, -20 * k), art)
+    pen = ImageDraw.Draw(image)
+    # Finder writes the names in black or in white, as the Mac is set. Both can be read on this.
+    for x, half in ((180, 46), (480, 58)):
+        pen.rounded_rectangle([(x - half) * k, 236 * k, (x + half) * k, 268 * k], radius=8 * k, fill=PLATE)
+    x, y = 330 * k, 170 * k
+    pen.line([(x - 26 * k, y), (x + 26 * k, y)], fill=BLUE, width=4 * k)
+    pen.line([(x + 12 * k, y - 14 * k), (x + 26 * k, y), (x + 12 * k, y + 14 * k)], fill=BLUE, width=4 * k, joint="curve")
+    for px, py in ((x - 26 * k, y), (x + 26 * k, y), (x + 12 * k, y - 14 * k), (x + 12 * k, y + 14 * k)):
+        pen.ellipse([px - 2 * k, py - 2 * k, px + 2 * k, py + 2 * k], fill=BLUE)
+    write(image, (330 * k, 52 * k), "Drag Gooseify to Applications", 20 * k, TEXT, True, "ms")
+    write(image, (330 * k, 346 * k), "Then open it from there", 13 * k, SOFT, False, "ms")
+    return image
+
+
+def nsis_sidebar() -> Image.Image:
+    """Beside the first and last page of the Windows installer."""
+    image = Image.new("RGB", (164, 314), WINDOW)
+    art = goose(230, RAISED, 1, 1.6)
+    image.paste(art, (-10, 128), art)
+    icon = goose(40, BLUE, 1, 1.9)
+    image.paste(icon, (20, 28), icon)
+    write(image, (20, 98), "Gooseify", 22, TEXT, True)
+    write(image, (20, 118), "Minecraft 1.8.9", 12, SOFT)
+    write(image, (20, 134), "for Hypixel", 12, SOFT)
+    return image
+
+
+def nsis_header() -> Image.Image:
+    """At the top of the other pages, where the installer's own background is white."""
+    image = Image.new("RGB", (150, 57), WHITE)
+    icon = tile(36)
+    image.paste(icon, (12, 10), icon)
+    write(image, (56, 34), "Gooseify", 18, GRAPHITE, True)
+    return image
+
+
 if __name__ == "__main__":
     for name, size in {"32x32.png": 32, "128x128.png": 128, "128x128@2x.png": 256, "icon.png": 512}.items():
         tile(size).save(LAUNCHER / name)
@@ -128,3 +178,7 @@ if __name__ == "__main__":
     padded(1024).save(LAUNCHER / "icon.icns", append_images=[padded(s) for s in (16, 32, 64, 128, 256, 512)])
     tile(256).save(TEXTURES / "mark.png", optimize=True)
     goose(1024, WHITE, 1, 1.6).save(TEXTURES / "goose.png", optimize=True)
+    INSTALLER.mkdir(exist_ok=True)
+    dmg_background().save(INSTALLER / "dmg-background.png", dpi=(144, 144), optimize=True)
+    nsis_sidebar().save(INSTALLER / "nsis-sidebar.bmp")
+    nsis_header().save(INSTALLER / "nsis-header.bmp")
