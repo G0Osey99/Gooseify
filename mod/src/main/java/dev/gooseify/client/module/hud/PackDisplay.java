@@ -3,16 +3,14 @@ package dev.gooseify.client.module.hud;
 import dev.gooseify.client.Gooseify;
 import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Icons;
+import dev.gooseify.client.gfx.Thumbnail;
 import dev.gooseify.client.hud.HudModule;
 import dev.gooseify.client.hud.HudStyle;
 import dev.gooseify.client.hud.TextHud;
 import dev.gooseify.client.mixin.hud.UnopenedPackAccessor;
 import dev.gooseify.client.module.Category;
-import net.minecraft.client.render.texture.TextureUtil;
-import net.minecraft.client.render.texture.DynamicTexture;
 import net.minecraft.client.resource.pack.ResourcePacks;
 
-import java.awt.Image;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.List;
@@ -23,8 +21,7 @@ public final class PackDisplay extends HudModule {
 
     private Object pack;
     private String name = "", fitted = "";
-    private BufferedImage picture;
-    private int texture = -1, texturePixels;
+    private Thumbnail picture;
     private float fittedFor;
 
     public PackDisplay() {
@@ -41,17 +38,18 @@ public final class PackDisplay extends HudModule {
         if (top == pack) return;
         pack = top;
         fittedFor = 0;
-        texturePixels = 0;
+        if (picture != null) picture.close();
+        picture = null;
         if (top instanceof ResourcePacks.UnopenedPack chosen) {
             name = chosen.getName().replaceFirst("(?i)\\.zip$", "").strip();
-            picture = ((UnopenedPackAccessor) chosen).gooseify$icon();
+            BufferedImage icon = ((UnopenedPackAccessor) chosen).gooseify$icon();
+            if (icon != null) picture = new Thumbnail(icon);
         } else {
             name = "Default";
             try {
-                picture = packs.defaultPack.getIcon();
+                picture = new Thumbnail(packs.defaultPack.getIcon());
             } catch (IOException | RuntimeException e) {
                 Gooseify.LOG.warn("The default resource pack has no picture", e);
-                picture = null;
             }
         }
     }
@@ -75,20 +73,7 @@ public final class PackDisplay extends HudModule {
         style.panel(c, 0, 0, width, height);
         float y = (height - ICON) / 2;
         if (picture == null) c.icon(Icons.IMAGE, PAD + ICON / 2, height / 2, 16, style.label.argb());
-        else c.picture(texture(Math.max(1, Math.round(ICON * c.scale()))), PAD, y, ICON, ICON, 0, 0, 1, 1, 3, 0xFFFFFFFF);
+        else picture.draw(c, PAD, y, ICON, 3);
         style.write(c, fitted, PAD + ICON + GAP, height / 2, TextHud.SIZE, style.text.argb());
-    }
-
-    /** The picture at exactly the size it's drawn: packs come with anything from 32 to 1024 pixels. */
-    private int texture(int pixels) {
-        if (pixels == texturePixels) return texture;
-        texturePixels = pixels;
-        BufferedImage small = new BufferedImage(pixels, pixels, BufferedImage.TYPE_INT_ARGB);
-        var g = small.createGraphics();
-        g.drawImage(picture.getScaledInstance(pixels, pixels, Image.SCALE_AREA_AVERAGING), 0, 0, null);
-        g.dispose();
-        if (texture != -1) TextureUtil.deleteTextures(texture);
-        texture = new DynamicTexture(small).getGlId();
-        return texture;
     }
 }

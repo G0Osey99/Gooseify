@@ -6,6 +6,9 @@
     "ButtonWidgetMixin",
     "ChatGuiAccessor",
     "ClientPlayNetworkHandlerMixin",
+    "ConfirmScreenAccessor",
+    "ConnectScreenAccessor",
+    "DisconnectedScreenAccessor",
     "GameGuiMixin",
     "GameMenuScreenMixin",
     "GameRendererMixin",
@@ -13,9 +16,13 @@
     "LocalClientPlayerEntityMixin",
     "MinecraftMixin",
     "PlayerTabOverlayMixin",
+    "ProgressRendererMixin",
+    "ProgressScreenAccessor",
+    "ScreenMixin",
     "SliderMixin",
     "ToastGuiAccessor",
-    "ToastGuiMixin"
+    "ToastGuiMixin",
+    "WaitingScreensMixin"
   ],
   "injectors": {
     "defaultRequire": 1

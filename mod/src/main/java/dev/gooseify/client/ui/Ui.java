@@ -65,6 +65,7 @@ public final class Ui {
     private int caret, anchor;
     private Popup popup;
     private boolean inPopup;
+    private boolean enabled = true, covered, entered;
     private String tip;
     private float tipX, tipY;
     private String hoverTipId;
@@ -99,6 +100,7 @@ public final class Ui {
             focused = null;
         }
         focusClicked = false;
+        entered = false;
         if (tip != null) drawTip(scale);
         else hoverTipId = null;
         java.util.Arrays.fill(pressed, false);
@@ -126,7 +128,8 @@ public final class Ui {
     /** True if the interface used the key, so the screen shouldn't act on it. */
     boolean keyEvent(char character, int key) {
         if (capturing != null) {
-            finishCapture(key == Keys.ESCAPE ? Key.NONE : key);
+            // Keys LWJGL doesn't know have no number, only a character. Minecraft counts those from 256.
+            finishCapture(key == Keys.ESCAPE ? Key.NONE : key == 0 && character > 0 ? character + 256 : key);
             return true;
         }
         if (popup != null && key == Keys.ESCAPE) {
@@ -146,6 +149,16 @@ public final class Ui {
         capturing = null;
         captured = null;
         then.accept(code);
+    }
+
+    /** Whether a key box is waiting, so the next key isn't for anything else. */
+    boolean capturing() {
+        return capturing != null;
+    }
+
+    /** True in the frame Enter was pressed in a field. */
+    public boolean entered() {
+        return entered;
     }
 
     public boolean typing() {
@@ -169,9 +182,28 @@ public final class Ui {
 
     /** Whether the mouse is over this rectangle and nothing is in the way. */
     public boolean hit(float x, float y, float w, float h) {
-        if (popup != null && !inPopup) return false;
+        if (popup != null && !inPopup || !enabled || covered) return false;
         float px = c.localX(mouseX), py = c.localY(mouseY);
         return px >= x && px < x + w && py >= y && py < y + h && c.inClip(mouseX, mouseY);
+    }
+
+    /** Dims what's drawn between {@code false} and {@code true}, and keeps the mouse off it. */
+    public void enable(boolean on) {
+        if (on == enabled) return;
+        enabled = on;
+        if (on) c.pop();
+        else c.push(0, 0, 1, 0.45f);
+    }
+
+    /** Keeps the mouse and the keys off everything drawn while it's on, because something is over it. */
+    void cover(boolean on) {
+        covered = on;
+    }
+
+    /** Takes the caret out of any field. */
+    void unfocus() {
+        focused = capturing = null;
+        popup = null;
     }
 
     public boolean clicked(float x, float y, float w, float h) {
@@ -183,7 +215,7 @@ public final class Ui {
     }
 
     public boolean pressedAnywhere() {
-        return pressed[0] && popup == null;
+        return pressed[0] && popup == null && !covered;
     }
 
     public boolean releasedNow() {
@@ -191,7 +223,7 @@ public final class Ui {
     }
 
     public int wheel() {
-        return popup != null && !inPopup ? 0 : wheel;
+        return popup != null && !inPopup || covered ? 0 : wheel;
     }
 
     /** True from the press on this rectangle until the button is let go. */
@@ -270,6 +302,19 @@ public final class Ui {
         c.text(label, at, y + h / 2, BODY, style == Style.ACCENT ? Weight.STRONG : Weight.MEDIUM, ink);
         c.pop();
         return enabled && clicked(x, y, w, h);
+    }
+
+    /** A wide button with its label at the left. */
+    boolean wideButton(String id, String label, char icon, float x, float y, float w, float h, boolean main) {
+        float t = ease(id, hit(x, y, w, h));
+        int fill = main ? Theme.mix(Theme.accent(), 0xFFFFFFFF, t * 0.18f) : Theme.mix(Theme.RAISED, Theme.RAISED_HOVER, t);
+        int ink = main ? Theme.ON_ACCENT : Theme.TEXT;
+        float size = main ? 15.5f : 14;
+        Weight weight = main ? Weight.STRONG : Weight.MEDIUM;
+        c.rect(x, y, w, h, 8, fill);
+        c.icon(icon, x + 25, y + h / 2, 17, main ? ink : Theme.SOFT);
+        c.text(c.fit(label, w - 58, size, weight), x + 46, y + h / 2, size, weight, ink);
+        return clicked(x, y, w, h);
     }
 
     /** A square button with only an icon. Say what it does in the tip. */
@@ -447,6 +492,7 @@ public final class Ui {
                     }
                     case Keys.RETURN, Keys.NUMPADENTER -> {
                         focused = null;
+                        entered = true;
                         return text;
                     }
                     default -> {
@@ -472,26 +518,31 @@ public final class Ui {
 
     /** Characters typed this frame while nothing had the focus, so a page can start searching. */
     public boolean startsTyping() {
-        if (focused != null || popup != null || Screen.isControlDown()) return false;
+        if (focused != null || popup != null || covered || Screen.isControlDown()) return false;
         for (Typed t : typed) if (t.character > ' ' && t.character != 127) return true;
         return false;
     }
 
     public boolean keyTyped(int key) {
-        if (focused != null) return false;
+        if (focused != null || covered) return false;
         for (Typed t : typed) if (t.key == key) return true;
         return false;
     }
 
     /** A box that waits for the next key or mouse button when clicked. Escape clears it. */
     public void keyBox(String id, int code, float x, float y, float w, Consumer<Integer> set) {
+        keyBox(id, code, false, x, y, w, set);
+    }
+
+    /** In red when it clashes with another. */
+    public void keyBox(String id, int code, boolean clash, float x, float y, float w, Consumer<Integer> set) {
         boolean waiting = id.equals(capturing);
         float t = ease(id, waiting || hit(x, y, w, CONTROL));
         c.rect(x, y, w, CONTROL, 8, Theme.mix(Theme.RAISED, Theme.RAISED_HOVER, t));
         if (waiting) c.border(x, y, w, CONTROL, 8, 1, Theme.accent());
         String label = waiting ? "Press a key" : Key.label(code);
         c.centred(c.fit(label, w - 12, BODY, Weight.MEDIUM), x + w / 2, y + CONTROL / 2, BODY, Weight.MEDIUM,
-                waiting ? Theme.accent() : code == Key.NONE ? Theme.MUTED : Theme.TEXT);
+                waiting ? Theme.accent() : clash ? Theme.BAD : code == Key.NONE ? Theme.MUTED : Theme.TEXT);
         if (!waiting && clicked(x, y, w, CONTROL)) {
             capturing = id;
             captured = set;
@@ -527,6 +578,12 @@ public final class Ui {
         c.rect(barX, barY, 3, barH, 1.5f, held ? Theme.SOFT : 0x40EDEDED);
     }
 
+    /** Moves as little as it takes to show what's at this height in the scrolled content. */
+    void scrollTo(String id, float y, float h) {
+        Scroll s = scrolls.get(id);
+        if (s != null) s.target = Math.clamp(s.target, y + h - s.view, Math.max(y + h - s.view, y));
+    }
+
     public void scrollToTop(String id) {
         scrolls.remove(id);
     }
@@ -546,15 +603,68 @@ public final class Ui {
         tipY = mouseY;
     }
 
+    private static final float TIP_W = 340, TIP_LINE = 17;
+
     private void drawTip(float s) {
         if (System.currentTimeMillis() - hoverSince < 450) return;
         c.push(0, 0, s, 1);
-        float w = c.width(tip, SMALL) + 20;
+        List<String> lines = wrap(tip);
+        float w = 0, h = lines.size() * TIP_LINE + 9;
+        for (String line : lines) w = Math.max(w, c.width(line, SMALL) + 20);
         float x = Math.clamp(tipX / s - w / 2, 4f, Math.max(4f, c.width() / s - w - 4)), y = tipY / s + 20;
-        if (y + 28 > c.height() / s) y = tipY / s - 34;
-        c.rect(x - 1, y - 1, w + 2, 28, 7, Theme.HAIRLINE_STRONG);
-        c.rect(x, y, w, 26, 6, Theme.RAISED);
-        c.text(tip, x + 10, y + 13, SMALL, Theme.TEXT);
+        if (y + h + 2 > c.height() / s) y = tipY / s - h - 8;
+        c.rect(x - 1, y - 1, w + 2, h + 2, 7, Theme.HAIRLINE_STRONG);
+        c.rect(x, y, w, h, 6, Theme.RAISED);
+        for (int i = 0; i < lines.size(); i++) c.text(lines.get(i), x + 10, y + 13 + i * TIP_LINE, SMALL, Theme.TEXT);
         c.pop();
+    }
+
+    private List<String> wrap(String text) {
+        return wrap(text, SMALL, TIP_W);
+    }
+
+    /** Lines no wider than this. Minecraft's colours go on in the next line, and a word that's too long is broken. */
+    List<String> wrap(String text, float size, float width) {
+        List<String> lines = new ArrayList<>();
+        for (String part : text.split("\n")) {
+            String line = "";
+            for (String word : part.split(" ")) {
+                String longer = line.isEmpty() ? word : line + " " + word;
+                if (c.width(longer, size) <= width) {
+                    line = longer;
+                    continue;
+                }
+                if (!line.isEmpty()) {
+                    lines.add(line);
+                    word = codes(line) + word;
+                }
+                while (c.width(word, size) > width) {
+                    int end = word.length() - 1;
+                    while (end > 1 && c.width(word.substring(0, end), size) > width) end--;
+                    lines.add(word.substring(0, end));
+                    word = codes(word.substring(0, end)) + word.substring(end);
+                }
+                line = word;
+            }
+            lines.add(line);
+        }
+        return lines;
+    }
+
+    static String unformatted(String text) {
+        return text.replaceAll("\u00a7.", "");
+    }
+
+    /** The colour codes still in force at the end of this. */
+    static String codes(String text) {
+        StringBuilder codes = new StringBuilder();
+        for (int i = 0; i + 1 < text.length(); i++) {
+            if (text.charAt(i) != '\u00a7') continue;
+            char code = Character.toLowerCase(text.charAt(++i));
+            // A colour ends bold and the like, and r ends everything.
+            if (code < 'k' || code > 'o') codes.setLength(0);
+            if (code != 'r') codes.append('\u00a7').append(code);
+        }
+        return codes.toString();
     }
 }

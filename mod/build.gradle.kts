@@ -46,10 +46,11 @@ dependencies {
     ploceus.dependOsl(prop("osl_version"))
 
     modImplementation("maven.modrinth:pylon:${prop("pylon_version")}")
-    modRuntimeOnly("maven.modrinth:argentum:${prop("argentum_version")}")
+    // Video settings are Argentum's, on a screen of ours (ui/VideoSettings). The game also starts without it.
+    modImplementation("maven.modrinth:argentum:${prop("argentum_version")}")
     // Loom doesn't unpack the libraries inside Argentum's jar, so they're named here. Sarcio carries a whole
     // Netty the same way; it's tested in a real install by the launcher instead.
-    runtimeOnly("org.embeddedt.celeritas:celeritas-common:${prop("celeritas_version")}")
+    implementation("org.embeddedt.celeritas:celeritas-common:${prop("celeritas_version")}")
     runtimeOnly("org.joml:joml:1.10.8")
 
     // The stats engine: packed into the released jar as it is.
@@ -98,7 +99,11 @@ val core = project(":core").extensions.getByType<SourceSetContainer>()["main"].o
 tasks.jar { from(core) }
 
 tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    // VideoSettingsTest compares the versions in them.
+    inputs.files("gradle.properties", "../channel/client.json")
+}
 tasks.processResources {
     val v = project.version
     val discord = prop("discord_app_id")

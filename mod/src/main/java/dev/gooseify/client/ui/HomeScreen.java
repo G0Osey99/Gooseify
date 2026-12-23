@@ -5,8 +5,6 @@ import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
-import dev.gooseify.client.hud.Hud;
-import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.module.pvp.PvpMods;
 import net.minecraft.client.gui.screen.menu.multiplayer.ConnectScreen;
 import net.minecraft.client.gui.screen.menu.multiplayer.MultiplayerScreen;
@@ -16,11 +14,11 @@ import net.minecraft.client.options.ServerListEntry;
 
 /** What opens instead of Minecraft's title screen: Hypixel is one click away. */
 public final class HomeScreen extends GooseScreen {
-    private static final float LEFT = 96, W = 300;
+    private static final float LEFT = FullScreen.LEFT, W = 300;
 
     @Override
     protected float scale() {
-        return Math.min(Hud.baseScale() * Modules.GENERAL.menuSize.asFloat() / 100, minecraft.height / 520f);
+        return FullScreen.homeScale();
     }
 
     /** Also behind the menu when it is opened without a world. */
@@ -40,13 +38,13 @@ public final class HomeScreen extends GooseScreen {
         c.text("Gooseify", x + 64, y + 17, 28, Weight.STRONG, Theme.TEXT);
         c.text("Minecraft 1.8.9", x + 65, y + 41, 13, Theme.SOFT);
         y += 84;
-        if (row(ui, "hypixel", "Play Hypixel", Icons.PLAY, x, y, 48, true)) {
+        if (ui.wideButton("hypixel", "Play Hypixel", Icons.PLAY, x, y, W, 48, true)) {
             minecraft.openScreen(new ConnectScreen(this, minecraft, new ServerListEntry("Hypixel", "mc.hypixel.net", false)));
         }
         y += 60;
-        if (row(ui, "servers", "Multiplayer", Icons.GLOBE, x, y, 42, false)) minecraft.openScreen(new MultiplayerScreen(this));
+        if (ui.wideButton("servers", "Multiplayer", Icons.GLOBE, x, y, W, 42, false)) minecraft.openScreen(new MultiplayerScreen(this));
         y += 50;
-        if (row(ui, "worlds", "Singleplayer", Icons.USER, x, y, 42, false)) minecraft.openScreen(new SelectWorldScreen(this));
+        if (ui.wideButton("worlds", "Singleplayer", Icons.USER, x, y, W, 42, false)) minecraft.openScreen(new SelectWorldScreen(this));
         y += 58;
         float each = (W - 16) / 3;
         if (ui.button("mods", "Mods", x, y, each, 38, Ui.Style.PLAIN)) Menu.openMods(this);
@@ -57,18 +55,6 @@ public final class HomeScreen extends GooseScreen {
         PvpMods.NICK_HIDER.refresh();
         String name = minecraft.getSession().getUsername();
         c.right("Signed in as " + name, width - 28, height - 28, 12, Weight.MEDIUM, Theme.MUTED);
-    }
-
-    /** A wide button with its label at the left. */
-    private static boolean row(Ui ui, String id, String label, char icon, float x, float y, float h, boolean main) {
-        Canvas c = ui.c;
-        float t = ui.ease(id, ui.hit(x, y, W, h));
-        int fill = main ? Theme.mix(Theme.accent(), 0xFFFFFFFF, t * 0.18f) : Theme.mix(Theme.RAISED, Theme.RAISED_HOVER, t);
-        int ink = main ? Theme.ON_ACCENT : Theme.TEXT;
-        c.rect(x, y, W, h, 8, fill);
-        c.icon(icon, x + 25, y + h / 2, 17, main ? ink : Theme.SOFT);
-        c.text(label, x + 46, y + h / 2, main ? 15.5f : 14, main ? Weight.STRONG : Weight.MEDIUM, ink);
-        return ui.clicked(x, y, W, h);
     }
 
     @Override

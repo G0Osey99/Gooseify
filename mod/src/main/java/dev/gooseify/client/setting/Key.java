@@ -11,6 +11,8 @@ import java.util.function.BooleanSupplier;
 /** A key or mouse button, in Minecraft's numbering: mouse buttons are -100 and up, 0 is none. */
 public final class Key extends Setting<Integer> {
     public static final int NONE = 0;
+    /** From here on it's a character, for keys on some keyboards that have no number. There's no asking if one is down. */
+    private static final int CHARACTERS = 256;
 
     private static int test;
 
@@ -25,6 +27,7 @@ public final class Key extends Setting<Integer> {
     public static boolean down(int code) {
         if (code == NONE) return false;
         if (code == test) return true;
+        if (code >= CHARACTERS) return false;
         return code < 0 ? Mouse.isButtonDown(code + 100) : Keyboard.isKeyDown(code);
     }
 
@@ -47,6 +50,7 @@ public final class Key extends Setting<Integer> {
                 default -> "Mouse " + (code + 101);
             };
         }
+        if (code >= CHARACTERS) return String.valueOf((char) (code - CHARACTERS)).toUpperCase(Locale.ROOT);
         String name = Keyboard.getKeyName(code);
         if (name == null) return "Key " + code;
         return switch (name) {

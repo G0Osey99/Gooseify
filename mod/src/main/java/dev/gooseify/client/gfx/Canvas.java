@@ -124,6 +124,13 @@ public final class Canvas {
         return drawing;
     }
 
+    /** Whether any of this strip of a scrolled list can be seen. Items are slow to draw. */
+    public boolean showing(float y, float h) {
+        Clip clip = clips.peek();
+        float y0 = oy + y * scale, y1 = oy + (y + h) * scale;
+        return clip == null ? y1 > 0 && y0 < height : y1 > clip.y0 && y0 < clip.y1;
+    }
+
     // --- Transform, opacity, clipping ---
 
     /** Moves the origin to x, y (in current units) and multiplies the scale and opacity. Undone by {@link #pop}. */
@@ -337,7 +344,7 @@ public final class Canvas {
 
     public float width(String text, float size, Weight weight) {
         if (text == null || text.isEmpty()) return 0;
-        text = Names.shown(text);
+        text = RightToLeft.shown(Names.shown(text));
         Face face = Fonts.face(weight, size * scale);
         float width = 0;
         for (int i = 0; i < text.length(); ) {
@@ -366,7 +373,7 @@ public final class Canvas {
 
     private float draw(String text, float x, float centreY, float size, Weight weight, int argb, boolean oneColour) {
         if (text == null || text.isEmpty() || alpha <= 0) return 0;
-        text = Names.shown(text);
+        text = RightToLeft.shown(Names.shown(text));
         Face face = Fonts.face(weight, size * scale);
         float start = ox + x * scale, pen = start;
         float baseline = Math.round(oy + centreY * scale + face.capHeight / 2);

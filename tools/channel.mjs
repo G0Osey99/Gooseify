@@ -40,6 +40,7 @@ const UNUSED = 'net.ornithemc:log4j-patch'
 const CARRIED = 'net.ornithemc:calamus-intermediary-gen2'
 
 // The whole choice of mods. `licence` is what was reviewed: a change stops the run.
+// Our video settings show those of Argentum, Extras, Cera and Sarcio: docs/MOD.md says what to check when one updates.
 const MODS = [
   { project: 'wx17t6U9', version: 'lerMc8P6', id: 'pylon', kind: 'library', required: true, licence: 'LGPL-3.0-only' },
   { project: 'EHGtwpJv', version: 'hZiJswqZ', id: 'osl', kind: 'library', required: true, licence: 'Apache-2.0' },

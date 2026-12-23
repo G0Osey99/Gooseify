@@ -2,12 +2,70 @@ title
 shot 1-home
 vanilla options
 wait 3
+screen OptionsWindow
 shot 2-options
+tap Controls
+wait 3
+sees Sensitivity
+tap Resource packs
+wait 3
+sees Default
+tap Video settings
+wait 3
+screen VideoScreen
+shot 2-video
+video change
+wait 5
+video back
+wait 5
 vanilla sounds
 wait 3
+sees Master volume
 shot 3-sounds
+vanilla servers
+wait 5
+screen ServersScreen
+tap Add server
+wait 5
+sees Server address
+real-key ESCAPE
+wait 3
+vanilla worlds
+wait 5
+screen WorldsScreen
+shot 3-worlds
+tap New world
+wait 5
+screen NewWorldScreen
+shot 3-new-world
+real-key ESCAPE
+wait 3
+screen WorldsScreen
 world flat
 inworld
+wait 40
+vanilla pause
+wait 5
+screen PauseScreen
+shot 4-pause
+tap Achievements
+wait 20
+sees Taking inventory
+tap Done
+wait 3
+screen PauseScreen
+vanilla link
+wait 5
+sees https://example.com/geese
+real-key ESCAPE
+wait 3
+screen none
+server kill @a
+wait 60
+screen DialogScreen
+tap Respawn
+wait 40
+screen none
 real-key RSHIFT
 wait 5
 screen Menu

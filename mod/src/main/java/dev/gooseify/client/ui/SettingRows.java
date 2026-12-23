@@ -19,10 +19,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** Draws a list of settings as grouped cards, one control for each type. */
 public final class SettingRows {
-    private static final float PAD = 14, CONTROL_W = 190;
+    static final float PAD = 14, CONTROL_W = 190;
     private static final int[] PRESETS = {0xFFEDEDED, 0xFFA1A1A6, 0xFF6CB4FF, 0xFF7C8CFF, 0xFFB57BFF, 0xFFFF7BC0, 0xFFF0625F, 0xFFF5943B, 0xFFF2D14A, 0xFF4CC38A, 0xFF3CC8C8, 0xFF141415};
 
     private SettingRows() {
@@ -115,14 +116,7 @@ public final class SettingRows {
         }
         float mid = y + h / 2, right = x + w - PAD;
         float labelW = w - PAD * 2 - (setting instanceof Picks ? 0 : setting instanceof Toggle ? Ui.SWITCH_W : CONTROL_W) - 16;
-        if (setting.about().isEmpty()) {
-            c.text(c.fit(setting.name, labelW, Ui.BODY, Weight.MEDIUM), x + PAD, mid, Ui.BODY, Theme.TEXT);
-        } else {
-            c.text(c.fit(setting.name, labelW, Ui.BODY, Weight.MEDIUM), x + PAD, mid - 9, Ui.BODY, Theme.TEXT);
-            String about = c.fit(setting.about(), labelW, Ui.SMALL, Weight.MEDIUM);
-            c.text(about, x + PAD, mid + 10, Ui.SMALL, Theme.MUTED);
-            if (!about.equals(setting.about()) && ui.hit(x + PAD, y, labelW, h)) ui.tip(id + "?", setting.about());
-        }
+        label(ui, id, setting.name, setting.about(), setting.about(), x + PAD, y, labelW, h);
         // A right click puts one setting back.
         if (ui.rightClicked(x, y, w, h)) setting.reset();
         float top = mid - Ui.CONTROL / 2;
@@ -145,19 +139,36 @@ public final class SettingRows {
         }
     }
 
+    /** What a setting is called and, under it, what it does. The tip shows if it says more than fits. */
+    static void label(Ui ui, String id, String name, String about, String tip, float x, float y, float w, float h) {
+        Canvas c = ui.c;
+        float mid = y + h / 2;
+        if (about.isEmpty()) {
+            c.text(c.fit(name, w, Ui.BODY, Weight.MEDIUM), x, mid, Ui.BODY, Theme.TEXT);
+            return;
+        }
+        c.text(c.fit(name, w, Ui.BODY, Weight.MEDIUM), x, mid - 9, Ui.BODY, Theme.TEXT);
+        String shown = c.fit(about, w, Ui.SMALL, Weight.MEDIUM);
+        c.text(shown, x, mid + 10, Ui.SMALL, Theme.MUTED);
+        if (!shown.equals(tip) && ui.hit(x, y, w, h)) ui.tip(id + "?", tip);
+    }
+
     private static void choice(Ui ui, String id, Choice<?> s, float right, float top) {
         String[] labels = new String[s.options.length];
+        for (int i = 0; i < labels.length; i++) labels[i] = s.options[i].toString();
+        choice(ui, id, labels, s.get().ordinal(), right, top, s::setIndex);
+    }
+
+    /** All of them side by side if they fit, otherwise a list to open. */
+    static void choice(Ui ui, String id, String[] labels, int selected, float right, float top, Consumer<Integer> pick) {
         float widest = 0;
-        for (int i = 0; i < labels.length; i++) {
-            labels[i] = s.options[i].toString();
-            widest = Math.max(widest, ui.c.width(labels[i], Ui.SMALL));
-        }
+        for (String label : labels) widest = Math.max(widest, ui.c.width(label, Ui.SMALL));
         float segmentsW = Math.max(CONTROL_W * 0.7f, (widest + 20) * labels.length);
         if (labels.length <= 3 && segmentsW <= CONTROL_W + 40) {
-            int next = ui.segments(id, labels, s.get().ordinal(), right - segmentsW, top, segmentsW);
-            if (next != s.get().ordinal()) s.setIndex(next);
+            int next = ui.segments(id, labels, selected, right - segmentsW, top, segmentsW);
+            if (next != selected) pick.accept(next);
         } else {
-            ui.dropdown(id, labels, s.get().ordinal(), right - CONTROL_W, top, CONTROL_W, s::setIndex);
+            ui.dropdown(id, labels, selected, right - CONTROL_W, top, CONTROL_W, pick);
         }
     }
 

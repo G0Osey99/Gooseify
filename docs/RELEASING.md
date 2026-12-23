@@ -131,4 +131,5 @@ is opened. On a Mac: System Settings, Privacy & Security, Open Anyway. On Window
 ## Changing what gets installed
 
 `channel/client.json` pins Minecraft's loader, Java and every speed mod by hash. `tools/channel.mjs` lists the
-mods and writes the file. It stops when a mod's licence has changed since it was reviewed.
+mods and writes the file. It stops when a mod's licence has changed since it was reviewed. A new Argentum, Extras, Cera
+or Sarcio also needs a look at our video settings: [MOD.md](MOD.md) says what to check.

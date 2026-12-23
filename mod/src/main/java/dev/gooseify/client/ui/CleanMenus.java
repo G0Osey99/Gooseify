@@ -26,6 +26,30 @@ public final class CleanMenus {
         c.end();
     }
 
+    /** The home screen's background, for a screen that would have dirt. */
+    public static void backdrop() {
+        waiting("", "", -1);
+    }
+
+    /** What the game is busy with, on the home screen's background. Below 0 there's no telling how far it is. */
+    public static void waiting(String title, String about, int percent) {
+        Canvas c = Canvas.get();
+        float scale = FullScreen.homeScale();
+        c.begin();
+        c.push(0, 0, scale, 1);
+        float w = c.width() / scale, h = c.height() / scale, mid = w / 2, y = h / 2 - 40;
+        HomeScreen.backdrop(c, w, h);
+        String said = Words.label(title, Words.english());
+        c.centred(c.fit(said, w - 80, 20, Weight.STRONG), mid, y, 20, Weight.STRONG, Theme.TEXT);
+        if (!about.equals(title)) c.centred(c.fit(Words.plain(about), w - 80, 14, Weight.MEDIUM), mid, y + 28, 14, Weight.MEDIUM, Theme.SOFT);
+        if (percent >= 0) {
+            c.rect(mid - 130, y + 54, 260, 6, 3, Theme.RAISED);
+            c.rect(mid - 130, y + 54, Math.clamp(percent * 2.6f, 6, 260), 6, 3, Theme.accent());
+        }
+        c.pop();
+        c.end();
+    }
+
     public static void box(int x, int y, int w, int h, boolean active, boolean hovered) {
         Canvas c = Canvas.get();
         within(() -> {
