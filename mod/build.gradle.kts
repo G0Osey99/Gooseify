@@ -101,6 +101,8 @@ tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
 tasks.test { useJUnitPlatform() }
 tasks.processResources {
     val v = project.version
+    val discord = prop("discord_app_id")
     inputs.property("version", v)
-    filesMatching("fabric.mod.json") { expand("version" to v) }
+    inputs.property("discord", discord)
+    filesMatching("fabric.mod.json") { expand("version" to v, "discord" to discord) }
 }

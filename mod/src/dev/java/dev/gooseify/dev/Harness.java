@@ -22,6 +22,7 @@ import dev.gooseify.client.util.Pointer;
 import dev.gooseify.dev.mixin.MinecraftInvoker;
 import dev.gooseify.dev.mixin.ScreenInvoker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.game.ChatScreen;
 import net.minecraft.client.gui.screen.menu.GameMenuScreen;
@@ -37,6 +38,7 @@ import net.minecraft.client.options.KeyBinding;
 import net.minecraft.client.options.ServerListEntry;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
 import net.minecraft.text.LiteralText;
+import net.minecraft.text.Text;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.gen.WorldGeneratorType;
 import org.lwjgl.BufferUtils;
@@ -77,6 +79,7 @@ public final class Harness {
     /** Frames drawn since the last command. */
     private static int drawn;
     private static String shot;
+    private static Text screenshot;
     private static String fpsLabel;
     private static long fpsFrom;
     private static long fpsUntil;
@@ -215,6 +218,8 @@ public final class Harness {
             // wear <name> <armour colour, as hex> <item in the hand>, pose <name> <yaw> <pitch>
             case "wear" -> FakeHypixel.wear(mc, a[1], Integer.parseInt(a[2], 16), a[3]);
             case "pose" -> FakeHypixel.pose(mc, a[1], Float.parseFloat(a[2]), Float.parseFloat(a[3]));
+            // skin <a player's name, or me> <pixels: marks, full or glass> [slim]: a made-up skin with those outer layers
+            case "skin" -> FakeHypixel.skin(mc, a[1], a[2], a.length > 3);
             // above-hotbar <text>: as a server writes it there
             case "above-hotbar" -> mc.getNetworkHandler().handleChatMessage(new ChatMessageS2CPacket(new LiteralText(line.substring(13)), (byte) 2));
             case "placing" -> HypixelMods.HEIGHT_LIMIT.placing(mc.world, new net.minecraft.util.math.BlockPos(0, Integer.parseInt(a[1]), 0), net.minecraft.block.Blocks.WOOL);
@@ -268,6 +273,23 @@ public final class Harness {
             case "open-chat" -> mc.openScreen(new ChatScreen());
             // The screen between two worlds of one server.
             case "loading" -> mc.openScreen(new DownloadingTerrainScreen(mc.player.networkHandler));
+            // screenshot, then screenshot-click <word> for a word in the line it gave
+            case "screenshot" -> {
+                long from = System.nanoTime();
+                screenshot = Screenshot.take(mc.gameDir, mc.width, mc.height, mc.getRenderTarget());
+                say(String.format("SCREENSHOT in %.1f ms: %s", (System.nanoTime() - from) / 1e6, screenshot.getString()));
+                mc.gui.getChat().addMessage(screenshot);
+            }
+            case "screenshot-click" -> {
+                Screen chat = mc.screen == null ? new ChatScreen() : mc.screen;
+                boolean found = false;
+                for (Text part : screenshot) if (part.getContent().equals(a[1])) found = ((ScreenInvoker) chat).dev$handleClickEvent(part);
+                if (!found) say("CHECK FAILED nothing to click called " + a[1]);
+            }
+            case "screenshots" -> {
+                String[] files = new File(mc.gameDir, "screenshots").list();
+                say("SCREENSHOTS " + (files == null ? 0 : files.length));
+            }
             case "leave" -> {
                 mc.world.disconnect();
                 mc.setWorld(null);
@@ -379,6 +401,14 @@ public final class Harness {
             }
             case "notice" -> Notices.show(Notices.Kind.valueOf(a[1]), line.split(" ", 3)[2], "Something to read under it");
             case "close" -> mc.openScreen(null);
+            // Puts the text back that was there, so a test leaves the computer's clipboard as it found it.
+            case "clipboard" -> {
+                String before = Screen.getClipboard();
+                Screen.setClipboard("goose \u00e9\u2714");
+                String read = Screen.getClipboard();
+                say(read.equals("goose \u00e9\u2714") ? "CLIPBOARD works" : "CHECK FAILED clipboard gives \"" + read + "\"");
+                Screen.setClipboard(before);
+            }
             // import <json>: as if that profile had been shared as text. setting <module> <setting>: says what it's set to.
             case "import" -> {
                 Deflater deflater = new Deflater(Deflater.DEFAULT_COMPRESSION, true);
