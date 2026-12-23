@@ -242,3 +242,8 @@ jobs:
           beta=""
           case "$TAG" in *-*) beta="--prerelease" ;; esac
           gh release create "$TAG" release/* --verify-tag --title "Gooseify $TAG" --notes-file "$notes" $beta
+      - name: Tell Discord
+        continue-on-error: true  # the release is out either way
+        env:
+          DISCORD_CHANGELOG_WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+        run: node tools/changelog.mjs
