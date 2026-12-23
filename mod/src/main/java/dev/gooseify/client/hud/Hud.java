@@ -1,6 +1,7 @@
 package dev.gooseify.client.hud;
 
 import dev.gooseify.client.gfx.Canvas;
+import dev.gooseify.client.hypixel.HypixelMods;
 import dev.gooseify.client.mixin.ToastGuiAccessor;
 import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.ui.HudEditor;
@@ -52,10 +53,12 @@ public final class Hud {
         if (Notices.isEmpty()) return;
         Canvas c = Canvas.get();
         c.begin();
-        c.push(0, 0, baseScale(), 1);
+        float scale = scale();
+        c.push(0, 0, scale, 1);
         Minecraft mc = Minecraft.getInstance();
         boolean achievement = ((ToastGuiAccessor) mc.toast).getStartTime() != 0;
-        Notices.draw(c, c.width() / baseScale(), achievement ? 32 * new Window(mc).getScale() / baseScale() : 0);
+        float corner = achievement ? 32 * new Window(mc).getScale() / scale + 12 : 0;
+        Notices.draw(c, HypixelMods.ALERTS.place, c.width() / scale, c.height() / scale, corner);
         c.pop();
         c.end();
     }

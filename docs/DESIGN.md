@@ -35,5 +35,7 @@ An error says what happened and what to do next, in that order.
 
 The menu holds far more than the overlay's did, so it opens on a grid of mods with a search field and a few
 categories, not a long list. A mod is a small tile: icon, name, a switch. Its settings open in the same window.
-HUDs are one component: panel, optional header, rows. HUD panels are 94% opaque where there is text to read;
-small readouts (FPS, CPS, keystrokes) may be lighter and are the player's to style.
+HUDs are one component: panel, optional header, rows. Every one of them, the scoreboard included, starts from the shared
+style in Settings: a 70% opaque panel, so none looks heavier than its neighbours. A HUD gets no colours of its own, only
+the switch to a style of its own. What covers the middle of the screen while a key is held, like the player list, is 94%
+opaque.

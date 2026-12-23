@@ -64,6 +64,10 @@ final class FakeHypixel {
                 String[] p = byUuid.get(who);
                 return Http.Response.of(200, p == null || p[2].isEmpty() ? "{\"success\":true,\"player\":null}" : player(name(mc, p), p));
             }
+            if (url.endsWith("urchin.gg/v3/players")) {
+                return Http.Response.of(200, "{\"players\":{\"" + uuid("EmberVale") + "\":[{\"tag_type\":\"confirmed_cheater\",\"reason\":\"Autoblock\"}],\""
+                        + uuid("Larkspur_") + "\":[{\"tag_type\":\"sniper\",\"reason\":\"Queues after streamers\"}]}}");
+            }
             return Http.Response.of(404, "");
         };
         Clock clock = new Clock() {
@@ -120,6 +124,29 @@ final class FakeHypixel {
             stand.setInvisible(true);
             mc.world.forceEntity(-1000 - i, stand);
         }
+    }
+
+    /** More players who are only in the list, as in a hub. */
+    static void crowd(Minecraft mc, int count) {
+        Map<UUID, PlayerInfo> online = ((PlayNetworkHandlerAccessor) mc.getNetworkHandler()).dev$onlinePlayers();
+        for (int i = 1; i <= count; i++) {
+            String name = "Visitor_" + i;
+            online.put(uuid(name), new PlayerInfo(new GameProfile(uuid(name), name)));
+        }
+    }
+
+    /** Off the list, as the game does with someone who's dead. */
+    static void unlist(Minecraft mc, String name) {
+        ((PlayNetworkHandlerAccessor) mc.getNetworkHandler()).dev$onlinePlayers().remove(uuid(name));
+    }
+
+    /** Health beside the names in the list. */
+    static void hearts(Minecraft mc) {
+        var board = mc.world.getScoreboard();
+        ScoreboardObjective shown = board.createObjective("hp", ScoreboardCriterion.DUMMY);
+        shown.setDisplayName("\u00a7cHealth");
+        for (String[] p : PLAYERS) board.getScore(name(mc, p), shown).set(20 - p[0].length());
+        board.setDisplayObjective(0, shown);
     }
 
     static void gameTime(Minecraft mc, int seconds) {

@@ -172,6 +172,10 @@ public final class Harness {
                 fpsUntil = last + Long.parseLong(a[2]) * 1_000_000_000L;
             }
             case "hypixel" -> FakeHypixel.start(mc);
+            case "crowd" -> FakeHypixel.crowd(mc, Integer.parseInt(a[1]));
+            case "unlist" -> FakeHypixel.unlist(mc, a[1]);
+            case "hearts" -> FakeHypixel.hearts(mc);
+            case "tagkey" -> ApiKeys.set(ApiKeys.Service.URCHIN, a[1]);
             case "apikey" -> ApiKeys.set(ApiKeys.Service.HYPIXEL, a.length > 1 ? a[1] : "");
             case "bedwars" -> FakeHypixel.game(mc);
             // game-time <seconds>: that game that long after the start, with no generator in sight

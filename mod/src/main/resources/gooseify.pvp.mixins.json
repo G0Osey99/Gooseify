@@ -31,6 +31,7 @@
     "ParticleManagerMixin",
     "PlayerInfoMixin",
     "PlayerRendererMixin",
+    "PlayerTabOverlayAccessor",
     "PlayerTabOverlayMixin",
     "ScreenMixin",
     "TextRendererMixin",

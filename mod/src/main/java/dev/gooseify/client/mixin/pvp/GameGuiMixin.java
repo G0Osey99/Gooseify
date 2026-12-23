@@ -62,7 +62,7 @@ public class GameGuiMixin {
 
     @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/overlay/PlayerTabOverlay;render(ILnet/minecraft/scoreboard/Scoreboard;Lnet/minecraft/scoreboard/ScoreboardObjective;)V"))
     private void gooseify$playerList(PlayerTabOverlay list, int width, Scoreboard scoreboard, ScoreboardObjective objective, Operation<Void> original) {
-        PvpMods.PLAYER_LIST.draw(width, w -> original.call(list, w, scoreboard, objective));
+        PvpMods.PLAYER_LIST.draw(list, width, objective, w -> original.call(list, w, scoreboard, objective));
     }
 
     /** Moves and resizes the title and subtitle together. */

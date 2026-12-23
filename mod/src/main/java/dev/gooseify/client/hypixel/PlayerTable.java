@@ -3,6 +3,7 @@ package dev.gooseify.client.hypixel;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
 import dev.gooseify.client.module.hud.Spots;
+import dev.gooseify.client.module.pvp.PvpMods;
 import dev.gooseify.client.setting.Choice;
 import dev.gooseify.client.setting.Key;
 import dev.gooseify.client.setting.Picks;
@@ -16,7 +17,6 @@ import dev.gooseify.core.game.Snapshot;
 import dev.gooseify.core.game.SteadyOrder;
 import dev.gooseify.core.stats.Bedwars;
 import dev.gooseify.core.stats.GameMode;
-import dev.gooseify.core.stats.PlayerStats;
 import dev.gooseify.core.stats.Playing;
 
 import java.util.List;
@@ -88,7 +88,7 @@ final class PlayerTable extends PanelHud {
             gameSince = System.currentTimeMillis();
             override = null;
         }
-        return override != null ? override : byItself();
+        return !PvpMods.PLAYER_LIST.coversTable() && (override != null ? override : byItself());
     }
 
     private boolean byItself() {
@@ -101,7 +101,7 @@ final class PlayerTable extends PanelHud {
 
     @Override
     public void keyPressed(int code) {
-        if (key.matches(code) && StatsEngine.running()) override = !wanted();
+        if (key.matches(code) && StatsEngine.running()) override = !(override != null ? override : byItself());
     }
 
     private Picks columns(GameMode mode) {
@@ -205,16 +205,7 @@ final class PlayerTable extends PanelHud {
         for (LobbyRow row : sorted) {
             Runs[] cells = new Runs[right.length];
             cells[0] = name(row, text);
-            String state = switch (row.stats().state()) {
-                case ERROR -> row.stats().error().isEmpty() ? "Lookup failed" : Character.toUpperCase(row.stats().error().charAt(0)) + row.stats().error().substring(1);
-                default -> null;
-            };
-            for (int i = 0; i < columns.size(); i++) {
-                cells[i + 1] = columns.get(i).cell(row, playing, settings, style());
-                boolean first = columns.get(i) != Column.SEEN && (i == 0 || i == 1 && columns.getFirst() == Column.SEEN);
-                if (first && row.stats().state() == PlayerStats.State.NICKED) cells[i + 1] = new Runs().add("Nick", Theme.BAD, 0, Runs.Mark.BADGE).loose();
-                else if (first && state != null) cells[i + 1] = Runs.of(state, soft).loose();
-            }
+            System.arraycopy(Column.cells(columns, row, playing, settings, style()), 0, cells, 1, columns.size());
             Panel.Row shown = grid.row(cells);
             shown.stripe = row.teamColor() == 0 ? 0 : colour(row.teamColor());
             shown.alpha = row.out() || row.away() ? 0.5f : 1;

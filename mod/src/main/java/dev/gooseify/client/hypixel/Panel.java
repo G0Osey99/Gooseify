@@ -41,6 +41,14 @@ final class Panel {
             rows.add(row);
             return row;
         }
+
+        /** Figures in the last column end at the panel's edge, however wide its heading made it. */
+        private void spread(float width) {
+            if (!right[right.length - 1]) return;
+            float total = -GAP;
+            for (float w : widths) total += w + GAP;
+            widths[0] += Math.max(0, width - total);
+        }
     }
 
     private char icon;
@@ -66,7 +74,7 @@ final class Panel {
     }
 
     void measure(Canvas c, HudStyle style) {
-        float w = 22 + c.width(title, Runs.SIZE, Weight.STRONG) + (detail.isEmpty() ? 0 : 8 + c.width(detail, 12));
+        float w = 22 + c.width(title, Runs.SIZE, Weight.STRONG) + (detail.isEmpty() ? 0 : 8 + c.width(detail, 12, style.weight()));
         float h = HEAD;
         for (Object part : parts) {
             if (part instanceof Runs line) {
@@ -77,6 +85,7 @@ final class Panel {
                 h += grid.rows.size() * grid.rowHeight;
             }
         }
+        for (Object part : parts) if (part instanceof Grid grid) grid.spread(w);
         width = w + PAD * 2;
         height = h + PAD * 2 - 6;
     }
@@ -98,8 +107,8 @@ final class Panel {
         float y = PAD + 5;
         c.icon(icon, PAD + 7, y, 14, style.label.argb());
         float x = PAD + 22;
-        x += c.text(title, x, y, Runs.SIZE, Weight.STRONG, style.text.argb());
-        if (!detail.isEmpty()) c.text(detail, x + 8, y, 12, style.label.argb());
+        x += style.write(c, title, x, y, Runs.SIZE, Weight.STRONG, style.text.argb());
+        if (!detail.isEmpty()) style.write(c, detail, x + 8, y, 12, style.label.argb());
         y += HEAD - 5 + LINE / 2 - 6;
         for (Object part : parts) {
             if (part instanceof Runs line) {

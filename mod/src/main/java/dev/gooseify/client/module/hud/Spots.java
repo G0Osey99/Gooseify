@@ -83,6 +83,11 @@ public final class Spots {
         return new Place(2, 0, EDGE, EDGE);
     }
 
+    /** Over the session stats, the one overlap there is: they come and go. */
+    public static Place alerts() {
+        return new Place(2, 0, 12, 12);
+    }
+
     static Place coordinates() {
         return new Place(2, 0, 272, EDGE);
     }

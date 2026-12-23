@@ -21,7 +21,7 @@ import org.lwjgl.opengl.GL11;
 /** Draws in place of Minecraft's crosshair. It's only a HUD for the preview in the menu: it can't be moved. */
 public final class Crosshair extends HudModule {
     public enum Shape {
-        CROSS("Cross"), T("T"), DOT("Dot"), CIRCLE("Circle");
+        CROSS("Cross"), T("T"), ARROW("Arrow"), DOT("Dot"), CIRCLE("Circle");
 
         private final String label;
 
@@ -38,11 +38,11 @@ public final class Crosshair extends HudModule {
     private static final int WHITE = 0xFFFFFFFF;
 
     private final Choice<Shape> shape = choice("shape", "Shape", Shape.CROSS);
-    private final Slider length = slider("length", "Length", 6, 1, 20, 1).unit(" px").when(this::hasArms);
+    private final Slider length = slider("length", "Length", 6, 1, 20, 1).unit(" px").when(() -> hasArms() || shape.is(Shape.ARROW));
     private final Slider size = slider("size", "Size", 6, 2, 20, 1).unit(" px").when(() -> shape.is(Shape.CIRCLE));
     private final Slider gap = slider("gap", "Gap", 3, 0, 15, 1).unit(" px").when(this::hasArms);
     private final Slider thickness = slider("thickness", "Thickness", 2, 1, 8, 1).unit(" px");
-    private final Toggle dot = toggle("dot", "Dot in the middle", false).when(() -> !shape.is(Shape.DOT));
+    private final Toggle dot = toggle("dot", "Dot in the middle", false).when(this::canHaveDot);
     private final Toggle blend = toggle("blend", "Vanilla blending", false).group("Colour").about("Inverts whatever is behind it");
     private final Colour colour = colour("colour", "Colour", WHITE).group("Colour").when(() -> !blend.on());
     private final Toggle outline = toggle("outline", "Outline", true).group("Colour").when(() -> !blend.on());
@@ -54,7 +54,7 @@ public final class Crosshair extends HudModule {
 
     public Crosshair() {
         super("crosshair", "Crosshair", "A crosshair of your own", Icons.CROSSHAIR, Category.PVP, false, new Place(1, 1, 0, 0));
-        keywords("aim reticle dot cross");
+        keywords("aim reticle dot cross arrow triangle chevron");
     }
 
     @Override
@@ -66,9 +66,15 @@ public final class Crosshair extends HudModule {
         return shape.is(Shape.CROSS) || shape.is(Shape.T);
     }
 
+    /** The arrow's tip is in the middle already. */
+    private boolean canHaveDot() {
+        return !shape.is(Shape.DOT) && !shape.is(Shape.ARROW);
+    }
+
     private float reach() {
         float outer = switch (shape.get()) {
             case CROSS, T -> gap.asFloat() + length.asFloat() + thickness.asFloat() / 2;
+            case ARROW -> length.asFloat() + thickness.asFloat();
             case DOT -> thickness.asFloat();
             case CIRCLE -> size.asFloat() + thickness.asFloat();
         };
@@ -87,7 +93,10 @@ public final class Crosshair extends HudModule {
 
     @Override
     public void draw(Canvas c, boolean sample) {
-        c.push(width / 2, height / 2, 1, 1);
+        // Whole pixels here too. The arrow hangs from the middle, so it's lifted to look centred.
+        float s = c.scale(), pixel = Math.max(1, Math.round(s)) / s;
+        float x = c.localX(0), y = c.localY(0), middle = height / 2 - (shape.is(Shape.ARROW) ? length.asFloat() / 2 * pixel : 0);
+        c.push(Math.round((width / 2 - x) * s) / s + x, Math.round((middle - y) * s) / s + y, pixel, 1);
         paint(c, blend.on() ? WHITE : colour.argb());
         c.pop();
     }
@@ -124,7 +133,8 @@ public final class Crosshair extends HudModule {
         if (outline.on() && !blend.on()) {
             int edge = outlineColour.argb();
             if (shape.is(Shape.CIRCLE)) ring(c, 1, edge);
-            parts((x, y, w, h) -> c.rect(x - 1, y - 1, w + 2, h + 2, edge));
+            if (shape.is(Shape.ARROW)) arrow((x, y, w, h) -> c.rect(x, y, w, h, edge), 1);
+            else parts((x, y, w, h) -> c.rect(x - 1, y - 1, w + 2, h + 2, edge));
         }
         if (shape.is(Shape.CIRCLE)) ring(c, 0, argb);
         parts((x, y, w, h) -> c.rect(x, y, w, h, argb));
@@ -146,7 +156,34 @@ public final class Crosshair extends HudModule {
             pen.rect(near, far + g, t, l);
             if (shape.is(Shape.CROSS)) pen.rect(near, near - g - l, t, l);
         }
-        if (shape.is(Shape.DOT) || dot.on()) pen.rect(near, near, t, t);
+        if (shape.is(Shape.ARROW)) arrow(pen, 0);
+        if (shape.is(Shape.DOT) || dot.on() && canHaveDot()) pen.rect(near, near, t, t);
+    }
+
+    /**
+     * Two sides down from a tip that is on the middle, a column of pixels at a time. No two columns overlap, so it can
+     * be see-through. {@code grow} is for the outline.
+     */
+    private void arrow(Pen pen, int grow) {
+        int t = thickness.asInt(), l = length.asInt();
+        int tip = t % 2 == 0 ? 2 : 1, left = 1 - tip, top = -(t / 2);
+        for (int out = 0; out <= l + grow; out++) {
+            // The outline reaches a pixel past this column's own and its neighbours'.
+            int from = Math.max(0, out - grow), to = 0;
+            for (int near = from; near <= Math.min(l, out + grow); near++) to = Math.max(to, arrowEnd(near, t, l));
+            float y = top + from - grow, h = to - from + grow * 2;
+            if (out == 0) pen.rect(left, y, tip, h);
+            else {
+                pen.rect(left - out, y, 1, h);
+                pen.rect(left + tip - 1 + out, y, 1, h);
+            }
+        }
+    }
+
+    /** Where a column ends, from the tip down: as deep as the side is thick, and cut square at the foot. */
+    private static int arrowEnd(int out, int thickness, int length) {
+        int deep = Math.round(thickness * 1.4142f);
+        return Math.min(out + deep, Math.max(out, length * 2 - out) + 1);
     }
 
     private void invert() {

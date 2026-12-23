@@ -210,6 +210,9 @@ public final class GooseifyCore implements AutoCloseable {
         return Optional.of(Card.tabName(settings.get(), s, playing(), formatted));
     }
 
+    /** What is known about anyone in the tab list, in your lobby or not. Never looks anyone up. */
+    public LobbyRow row(String name) { return snapshots.row(name); }
+
     /** What to write over a player's head; "" if nothing is known. Never looks anyone up. */
     public String overName(String name, boolean level, boolean ratio) {
         return Card.overName(settings.get(), services.player(name), playing(), level, ratio);
