@@ -30,11 +30,13 @@ impl AppError {
         Self::new("download", "A download failed", detail)
     }
 
-    pub fn offline() -> Self {
+    /// Names the site, as the rest of the internet may well be there.
+    pub fn unreachable(host: Option<&str>) -> Self {
+        let site = host.map_or(String::new(), |host| format!("{host} can't be reached. "));
         Self::new(
             "offline",
-            "Can't reach the internet",
-            "Check your connection, then try again",
+            "Couldn't connect",
+            format!("{site}Check your connection and antivirus, then try again"),
         )
     }
 
@@ -77,7 +79,7 @@ impl From<std::io::Error> for AppError {
 impl From<reqwest::Error> for AppError {
     fn from(error: reqwest::Error) -> Self {
         if error.is_connect() || error.is_timeout() {
-            return Self::offline();
+            return Self::unreachable(error.url().and_then(url::Url::host_str));
         }
         // The address can carry query values, so it's left out.
         Self::download(format!("{}. Try again in a minute", error.without_url()))
