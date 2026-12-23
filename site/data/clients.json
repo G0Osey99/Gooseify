@@ -1,0 +1,19 @@
+{
+  "date": "23 December 2026",
+  "clients": ["Lunar Client", "Dawn", "OneClient"],
+  "rows": [
+    { "label": "Source code", "home": true, "us": "Open, MIT", "them": ["Not published", "Not published", "Open, GPL-3.0"] },
+    { "label": "Ads in the launcher", "home": true, "us": "None", "them": ["Yes", "Yes", "None found"] },
+    { "label": "Sells", "home": true, "us": "Nothing", "them": ["Cosmetics, Lunar+", "Cosmetics", "Cosmetics"] },
+    { "label": "Data it collects about you", "home": true, "us": "None", "them": ["Device and advertising IDs, activity, location. Shared for targeted ads, with an opt-out", "Hardware, installed mods, servers you join. Says it doesn't sell data", "Crash reports, and your mod list if you agree. Says it doesn't sell data"] },
+    { "label": "Bed Wars stats in Tab", "home": true, "us": "Stars, FKDR, WLR, winstreak, ping, tags", "them": ["Not found. Has a stats mod and stars above heads", "Not found", "Stars"] },
+    { "label": "Minecraft versions", "home": true, "us": "1.8.9 only", "them": ["1.8 to the newest", "1.8.9 to the newest", "1.8.9 and newer"] },
+    { "label": "Runs on", "us": "Windows, macOS", "them": ["Windows, macOS, Linux", "Windows, macOS, Linux", "Windows, macOS, Linux"] },
+    { "label": "Published 1.8.9 frame rates", "us": "Yes, with the method", "them": ["Only \"More than 2x\"", "None for 1.8.9", "A community table that doesn't name the version"] }
+  ],
+  "sources": [
+    { "client": "Lunar Client", "links": [["Features", "https://www.lunarclient.com/features"], ["Privacy policy", "https://www.lunarclient.com/privacy"], ["Terms", "https://www.lunarclient.com/terms"], ["Store", "https://store.lunarclient.com/category/plus/"], ["October 2026 recap", "https://www.lunarclient.com/news/lunar-client-monthly-recap-october-2026"], ["Downloads", "https://www.lunarclient.com/download"]] },
+    { "client": "Dawn, formerly Feather", "links": [["Home page", "https://dawn.gg/"], ["PvP client", "https://dawn.gg/pvp-client"], ["Privacy policy", "https://dawn.gg/privacy"], ["Terms", "https://dawn.gg/terms"]] },
+    { "client": "OneClient", "links": [["Product page", "https://polyfrost.org/projects/oneclient"], ["Source code", "https://github.com/Polyfrost/OneLauncher"], ["Privacy policy", "https://polyfrost.org/legal/privacy"], ["HyInfo", "https://modrinth.com/mod/hyinfo"]] }
+  ]
+}

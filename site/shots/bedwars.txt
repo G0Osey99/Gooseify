@@ -1,0 +1,15 @@
+hypixel
+bedwars
+player VoidWaddler 7 1.6
+player MidIsMine_404 10 -0.6
+player GanderGambit 12 4
+player PondPatroller 5 -1.9
+wear VoidWaddler 334cb2 iron_sword
+wear MidIsMine_404 334cb2 wool
+wear GanderGambit e5e533 bow
+wear PondPatroller b33131 stone_sword
+pose VoidWaddler 245 0
+pose MidIsMine_404 225 0
+pose GanderGambit 260 0
+pose PondPatroller 80 0
+on stats

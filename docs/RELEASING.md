@@ -23,6 +23,15 @@ To change it in the repository too: `node tools/version.mjs 0.1.0-beta.1`.
 `assets/icon/make_icons.py` draws the pictures in the installers. After the build, look for a warning that it was "Built
 again without Finder": that Mac installer works, but its window is plain. Running the job again usually brings it back.
 
+## The website
+
+`site/` is the website, plain files with nothing to install. `.github/workflows/site.yml` puts it on GitHub Pages when
+`main` changes and again after each release, so the downloads and "New in" list are always the newest ones. The list
+comes from the bold start of each point in `docs/releases/`. It needs Settings, Pages, Source set to "GitHub Actions" once.
+
+To see it here: `node site/build.mjs`, then `python3 -m http.server --directory site/dist`. The speeds on it come from
+`tools/bench/`; after a new run, `node site/bench.mjs results.txt` averages what it printed into the site.
+
 ## Values the owner sets
 
 In the repository's Settings, under Secrets and variables, Actions.

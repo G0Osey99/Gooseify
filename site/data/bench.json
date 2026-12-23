@@ -1,0 +1,80 @@
+{
+  "date": "23 December 2026",
+  "rounds": 3,
+  "machine": "a MacBook Pro with an M5 Max",
+  "clients": {
+    "vanilla": "Vanilla",
+    "nomods": "Gooseify, speed mods off",
+    "gooseify": "Gooseify"
+  },
+  "scenes": [
+    {
+      "id": "void",
+      "title": "Bed Wars map",
+      "about": "Four islands over the void",
+      "runs": {
+        "vanilla": {
+          "avg": 585,
+          "low1": 131
+        },
+        "nomods": {
+          "avg": 684,
+          "low1": 185
+        },
+        "gooseify": {
+          "avg": 1998,
+          "low1": 1081
+        }
+      }
+    },
+    {
+      "id": "natural",
+      "title": "Ordinary world",
+      "about": "Hills and forest, 12 chunks in every direction",
+      "runs": {
+        "vanilla": {
+          "avg": 152,
+          "low1": 48
+        },
+        "nomods": {
+          "avg": 217,
+          "low1": 105
+        },
+        "gooseify": {
+          "avg": 1807,
+          "low1": 896
+        }
+      }
+    }
+  ],
+  "method": [
+    [
+      "Computer",
+      "MacBook Pro with an M5 Max and 36 GB of memory, macOS 26.6, on 23 December 2026."
+    ],
+    [
+      "Vanilla",
+      "Mojang's own 1.8.9, started the way its launcher does: Java 8 with 2 GB. That Java is made for Intel, so the Mac translates it as it runs. On Windows there is nothing to translate, and the gap can be smaller."
+    ],
+    [
+      "Gooseify",
+      "Beta 6 as the launcher installs it, with Java 25, 4 GB, its HUDs on and the speed mods in place. The middle bar is the same with the speed mods switched off."
+    ],
+    [
+      "Settings",
+      "A 1280 by 720 window, 12 chunks of render distance, fancy graphics, smooth lighting, no vsync and no frame limit, the same for all three."
+    ],
+    [
+      "Places",
+      "Two saved worlds opened by all three: a Bed Wars map we built, and an ordinary world with hills and forest. Peaceful, midday, no other players."
+    ],
+    [
+      "Each run",
+      "20 seconds to settle, then 15 seconds of turning on the spot at one steady speed while every frame is timed. Three rounds, one client after another, averaged."
+    ],
+    [
+      "Other clients",
+      "They aren't in the chart. Lunar's terms rule out using it for promotion, and a chart with only some clients would mislead. Turn on the FPS counter in yours and compare."
+    ]
+  ]
+}
