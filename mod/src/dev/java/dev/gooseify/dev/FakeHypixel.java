@@ -13,6 +13,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.living.player.RemoteClientPlayerEntity;
 import net.minecraft.client.network.PlayerInfo;
 import net.minecraft.entity.living.ArmorStandEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.network.packet.s2c.play.TitlesS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
 import net.minecraft.scoreboard.ScoreboardObjective;
@@ -27,16 +30,17 @@ import java.util.concurrent.Executors;
 
 /** A Bed Wars game made up on this computer, to see the stats HUDs work without Hypixel or a key. Uses no network. */
 final class FakeHypixel {
-    /** name, team colour and letter, Bed Wars experience, final kills, final deaths, wins, losses, winstreak. */
+    /** Nobody has these names: some are shown as cheaters, and pictures of this go on the site. Check a new one with Mojang first.
+     *  name, team colour and letter, Bed Wars experience, final kills, final deaths, wins, losses, winstreak. */
     private static final String[][] PLAYERS = {
             {"@", "cR", "1032000", "4120", "1630", "1310", "880", "4"},
-            {"pondhopper", "cR", "467000", "610", "590", "240", "310", "0"},
-            {"Larkspur_", "9B", "5766000", "51200", "3920", "9640", "2210", "37"},
-            {"tidewater", "9B", "1957000", "9880", "2400", "2110", "1300", "6"},
-            {"Mossbank", "aG", "282000", "210", "330", "70", "150", ""},
-            {"quietfern", "aG", "", "", "", "", "", ""},
-            {"EmberVale", "eY", "5040000", "22100", "2950", "4810", "1720", "12"},
-            {"Thistlewood", "eY", "706000", "1220", "1110", "400", "470", "1"},
+            {"PondPatroller", "cR", "467000", "610", "590", "240", "310", "0"},
+            {"VoidWaddler", "9B", "5766000", "51200", "3920", "9640", "2210", "37"},
+            {"MidIsMine_404", "9B", "1957000", "9880", "2400", "2110", "1300", "6"},
+            {"DowntimeDuck", "aG", "282000", "210", "330", "70", "150", ""},
+            {"TwoBlocksWide_", "aG", "", "", "", "", "", ""},
+            {"GanderGambit", "eY", "5040000", "22100", "2950", "4810", "1720", "12"},
+            {"MossyMallard_3", "eY", "706000", "1220", "1110", "400", "470", "1"},
     };
 
     private FakeHypixel() {
@@ -65,8 +69,8 @@ final class FakeHypixel {
                 return Http.Response.of(200, p == null || p[2].isEmpty() ? "{\"success\":true,\"player\":null}" : player(name(mc, p), p));
             }
             if (url.endsWith("urchin.gg/v3/players")) {
-                return Http.Response.of(200, "{\"players\":{\"" + uuid("EmberVale") + "\":[{\"tag_type\":\"confirmed_cheater\",\"reason\":\"Autoblock\"}],\""
-                        + uuid("Larkspur_") + "\":[{\"tag_type\":\"sniper\",\"reason\":\"Queues after streamers\"}]}}");
+                return Http.Response.of(200, "{\"players\":{\"" + uuid("GanderGambit") + "\":[{\"tag_type\":\"confirmed_cheater\",\"reason\":\"Autoblock\"}],\""
+                        + uuid("VoidWaddler") + "\":[{\"tag_type\":\"sniper\",\"reason\":\"Queues after streamers\"}]}}");
             }
             return Http.Response.of(404, "");
         };
@@ -174,6 +178,28 @@ final class FakeHypixel {
         mc.world.forceEntity(-2000 - name.hashCode() % 1000, player);
     }
 
+    private static RemoteClientPlayerEntity standing(Minecraft mc, String name) {
+        return (RemoteClientPlayerEntity) mc.world.getEntity(-2000 - name.hashCode() % 1000);
+    }
+
+    /** Leather in the team's colour over iron legs and boots, as after a first trip to the shop. */
+    static void wear(Minecraft mc, String name, int colour, String held) {
+        RemoteClientPlayerEntity player = standing(mc, name);
+        player.setEquipment(0, new ItemStack(Item.byKey(held)));
+        Item[] armour = {Items.IRON_BOOTS, Items.IRON_LEGGINGS, Items.LEATHER_CHESTPLATE, Items.LEATHER_HELMET};
+        for (int i = 0; i < armour.length; i++) {
+            ItemStack stack = new ItemStack(armour[i]);
+            if (i > 1) Items.LEATHER_HELMET.setColor(stack, colour);
+            player.setEquipment(i + 1, stack);
+        }
+    }
+
+    static void pose(Minecraft mc, String name, float yaw, float pitch) {
+        RemoteClientPlayerEntity player = standing(mc, name);
+        player.yaw = player.lastYaw = player.headYaw = player.lastHeadYaw = player.bodyYaw = player.lastBodyYaw = yaw;
+        player.pitch = player.lastPitch = pitch;
+    }
+
     private static void sidebar(Minecraft mc, String title, String... lines) {
         var board = mc.world.getScoreboard();
         ScoreboardObjective old = board.getObjective("fake");
@@ -185,6 +211,7 @@ final class FakeHypixel {
             String owner = "\u00a7" + Integer.toHexString(i) + "\u00a7r", id = "line" + i, text = lines[i].replace('&', '\u00a7');
             Team team = board.getTeam(id) != null ? board.getTeam(id) : board.addTeam(id);
             int cut = Math.min(16, text.length());
+            if (cut < text.length() && text.charAt(cut - 1) == '\u00a7') cut--;
             team.setPrefix(text.substring(0, cut));
             team.setSuffix(text.substring(cut));
             board.addMemberToTeam(owner, id);

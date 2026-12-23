@@ -50,7 +50,7 @@ public final class Notices {
     }
 
     private static final List<Notice> SHOWN = new ArrayList<>();
-    private static final Notice SAMPLE = new Notice(Icons.SHIELD_ALERT, Theme.CAUTION, "Larkspur_ is tagged", "Alerts show here");
+    private static final Notice SAMPLE = new Notice(Icons.SHIELD_ALERT, Theme.CAUTION, "VoidWaddler is tagged", "Alerts show here");
 
     private Notices() {
     }

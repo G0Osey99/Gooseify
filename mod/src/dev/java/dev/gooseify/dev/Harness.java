@@ -19,6 +19,7 @@ import dev.gooseify.client.ui.HudEditor;
 import dev.gooseify.client.ui.Menu;
 import dev.gooseify.client.ui.Notices;
 import dev.gooseify.client.util.Pointer;
+import dev.gooseify.dev.mixin.MinecraftInvoker;
 import dev.gooseify.dev.mixin.ScreenInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
@@ -77,7 +78,10 @@ public final class Harness {
     private static int drawn;
     private static String shot;
     private static String fpsLabel;
+    private static long fpsFrom;
     private static long fpsUntil;
+    private static float spin;
+    private static float spinFrom;
     private static long last;
     private static long[] frames = new long[200_000];
     private static int frameCount;
@@ -119,9 +123,13 @@ public final class Harness {
             return;
         }
         if (shot != null || fpsLabel != null) return;
-        String line = SCRIPT.peek();
-        drawn = 0;
-        if (run(mc, line.split(" "), line)) SCRIPT.poll();
+        // Building something takes thousands of commands, so those don't take a tick each.
+        String line;
+        do {
+            line = SCRIPT.peek();
+            drawn = 0;
+            if (run(mc, line.split(" "), line)) SCRIPT.poll();
+        } while (line.startsWith("server ") && !SCRIPT.isEmpty());
     }
 
     private static void realKey(Minecraft mc, int key, int typed) {
@@ -145,12 +153,27 @@ public final class Harness {
                 if (!(mc.screen instanceof TitleScreen || mc.screen instanceof HomeScreen)) return false;
                 wait = 20;
             }
+            // world [flat, void or natural] [seed]
             case "world" -> {
-                boolean flat = a.length < 2 || a[1].equals("flat");
+                String kind = a.length < 2 ? "flat" : a[1];
                 long seed = a.length > 2 ? Long.parseLong(a[2]) : 99;
+                boolean natural = !kind.equals("flat") && !kind.equals("void");
                 WorldSettings settings = new WorldSettings(seed, WorldSettings.GameMode.CREATIVE, false, false,
-                        flat ? WorldGeneratorType.FLAT : WorldGeneratorType.DEFAULT).enableCommands();
-                mc.startGame("harness-" + (flat ? "flat" : seed), "Harness", settings);
+                        natural ? WorldGeneratorType.DEFAULT : WorldGeneratorType.FLAT).enableCommands();
+                if (kind.equals("void")) settings.setGeneratorOptions("3;minecraft:air;1;");
+                mc.startGame("harness-" + (natural ? seed : kind), "Harness", settings);
+            }
+            // server <command>: as the server's own console, so nothing shows in the chat
+            case "server" -> {
+                String command = line.substring(7);
+                mc.getServer().executeTask(() -> {
+                    mc.getServer().getCommandHandler().run(mc.getServer(), command);
+                });
+            }
+            // resolution <w> <h>: what pictures are drawn at. It can be larger than the window, which then shows a part.
+            case "resolution" -> {
+                ((MinecraftInvoker) mc).dev$resize(Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+                wait = 10;
             }
             // connect <address> [the ping the server list measured]. Only for a test server on this machine.
             case "connect" -> {
@@ -165,8 +188,12 @@ public final class Harness {
             }
             case "wait" -> wait = Integer.parseInt(a[1]);
             case "shot" -> shot = a[1];
+            // fps <label> <seconds> [degrees to turn each second]
             case "fps" -> {
                 fpsLabel = a[1];
+                spin = a.length > 3 ? Float.parseFloat(a[3]) : 0;
+                fpsFrom = System.nanoTime();
+                spinFrom = mc.player == null ? 0 : mc.player.yaw;
                 frameCount = 0;
                 last = System.nanoTime();
                 fpsUntil = last + Long.parseLong(a[2]) * 1_000_000_000L;
@@ -185,6 +212,9 @@ public final class Harness {
             case "bridge" -> FakeHypixel.bridge(mc);
             // player <name> <metres ahead> <metres to the side>
             case "player" -> FakeHypixel.player(mc, a[1], Double.parseDouble(a[2]), Double.parseDouble(a[3]));
+            // wear <name> <armour colour, as hex> <item in the hand>, pose <name> <yaw> <pitch>
+            case "wear" -> FakeHypixel.wear(mc, a[1], Integer.parseInt(a[2], 16), a[3]);
+            case "pose" -> FakeHypixel.pose(mc, a[1], Float.parseFloat(a[2]), Float.parseFloat(a[3]));
             // above-hotbar <text>: as a server writes it there
             case "above-hotbar" -> mc.getNetworkHandler().handleChatMessage(new ChatMessageS2CPacket(new LiteralText(line.substring(13)), (byte) 2));
             case "placing" -> HypixelMods.HEIGHT_LIMIT.placing(mc.world, new net.minecraft.util.math.BlockPos(0, Integer.parseInt(a[1]), 0), net.minecraft.block.Blocks.WOOL);
@@ -421,13 +451,17 @@ public final class Harness {
         drawn++;
         long now = System.nanoTime();
         if (fpsLabel != null) {
+            // By the clock, so every run sees the same view at the same moment however fast it draws.
+            if (spin != 0) mc.player.yaw = mc.player.lastYaw = spinFrom + (now - fpsFrom) / 1e9f * spin;
             if (frameCount < frames.length) frames[frameCount++] = now - last;
             last = now;
             if (now > fpsUntil) {
                 long[] sorted = Arrays.copyOf(frames, frameCount);
                 Arrays.sort(sorted);
                 double total = Arrays.stream(sorted).sum();
-                say(String.format("FPS %s avg=%.0f p50=%.2fms p99=%.2fms max=%.2fms frames=%d", fpsLabel, frameCount * 1e9 / total,
+                int tail = Math.max(1, frameCount / 100);
+                double slow = Arrays.stream(sorted, frameCount - tail, frameCount).sum();
+                say(String.format("FPS %s avg=%.0f low1=%.0f p50=%.2fms p99=%.2fms max=%.2fms frames=%d", fpsLabel, frameCount * 1e9 / total, tail * 1e9 / slow,
                         sorted[frameCount / 2] / 1e6, sorted[(int) (frameCount * 0.99)] / 1e6, sorted[frameCount - 1] / 1e6, frameCount));
                 fpsLabel = null;
             }

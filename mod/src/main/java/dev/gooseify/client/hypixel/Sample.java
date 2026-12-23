@@ -56,13 +56,13 @@ final class Sample {
         Tag avoid = Tag.of("You", "Avoid", "Avoid", "", 0xFF5555), sniper = Tag.of("Urchin", "S", "Sniper", "", 0xFFAA00);
         List<LobbyRow> rows = List.of(
                 new LobbyRow(you, 'c', 'R', 38, true, false, false, false, 0, 0),
-                new LobbyRow(player("pondhopper", State.OK, 96, bed(610, 590, 240, 310, 0), 61), 'c', 'R', 61, false, true, false, false, 0, 41),
-                new LobbyRow(player("Larkspur_", State.OK, 1184, bed(51200, 3920, 9640, 2210, 37), 24, sniper), '9', 'B', 24, false, false, false, false, 0, 0),
-                new LobbyRow(player("tidewater", State.OK, 402, bed(9880, 2400, 2110, 1300, 6), 92), '9', 'B', 92, false, false, false, false, 0, 1),
-                new LobbyRow(player("Mossbank", State.OK, 58, bed(210, 330, 70, 150, -1), 140, avoid), 'a', 'G', 140, false, false, true, false, 0, 3),
-                new LobbyRow(PlayerStats.blank("quietfern", State.NICKED), 'a', 'G', 1, false, false, true, false, 0, 0),
-                new LobbyRow(player("EmberVale", State.OK, 1035, bed(22100, 2950, 4810, 1720, 12), 47), 'e', 'Y', 47, false, false, false, false, 3, 0),
-                new LobbyRow(PlayerStats.blank("Thistlewood", State.PENDING), 'e', 'Y', 75, false, false, false, false, 0, 0));
+                new LobbyRow(player("PondPatroller", State.OK, 96, bed(610, 590, 240, 310, 0), 61), 'c', 'R', 61, false, true, false, false, 0, 41),
+                new LobbyRow(player("VoidWaddler", State.OK, 1184, bed(51200, 3920, 9640, 2210, 37), 24, sniper), '9', 'B', 24, false, false, false, false, 0, 0),
+                new LobbyRow(player("MidIsMine_404", State.OK, 402, bed(9880, 2400, 2110, 1300, 6), 92), '9', 'B', 92, false, false, false, false, 0, 1),
+                new LobbyRow(player("DowntimeDuck", State.OK, 58, bed(210, 330, 70, 150, -1), 140, avoid), 'a', 'G', 140, false, false, true, false, 0, 3),
+                new LobbyRow(PlayerStats.blank("TwoBlocksWide_", State.NICKED), 'a', 'G', 1, false, false, true, false, 0, 0),
+                new LobbyRow(player("GanderGambit", State.OK, 1035, bed(22100, 2950, 4810, 1720, 12), 47), 'e', 'Y', 47, false, false, false, false, 3, 0),
+                new LobbyRow(PlayerStats.blank("MossyMallard_3", State.PENDING), 'e', 'Y', 75, false, false, false, false, 0, 0));
         List<Sidebar.Team> beds = List.of(new Sidebar.Team('R', true, 0, true), new Sidebar.Team('B', true, 0, false),
                 new Sidebar.Team('G', false, 0, false), new Sidebar.Team('Y', false, 2, false));
         GameRecord today = new GameRecord(9, 5, 31, 14, 4, 13);
