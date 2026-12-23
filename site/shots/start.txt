@@ -1,0 +1,22 @@
+title
+world void
+inworld
+defaults
+all off
+resolution 2560 1440
+server gamemode 0 @p
+server time set 12950
+server clear @p
+server replaceitem entity @p slot.hotbar.0 minecraft:iron_sword
+server replaceitem entity @p slot.hotbar.1 minecraft:wool 48 14
+server replaceitem entity @p slot.hotbar.2 minecraft:shears
+server replaceitem entity @p slot.hotbar.3 minecraft:iron_pickaxe
+server replaceitem entity @p slot.hotbar.4 minecraft:golden_apple 3
+server replaceitem entity @p slot.hotbar.5 minecraft:fire_charge
+server replaceitem entity @p slot.hotbar.7 minecraft:bow
+server replaceitem entity @p slot.hotbar.8 minecraft:arrow 16
+server replaceitem entity @p slot.armor.chest minecraft:leather_chestplate 1 0 {display:{color:11743532}}
+server replaceitem entity @p slot.armor.head minecraft:leather_helmet 1 0 {display:{color:11743532}}
+server replaceitem entity @p slot.armor.legs minecraft:iron_leggings 1 40
+server replaceitem entity @p slot.armor.feet minecraft:iron_boots 1 60
+slot 0

@@ -1,0 +1,23 @@
+[
+  { "group": "Playing", "items": [
+    { "home": true, "q": "Can I get banned for using it?", "a": "Hypixel has no list of approved clients and says every mod is at your own risk, so nobody can promise you that. Gooseify plays nothing for you, shows nothing the game hides and never looks for who is behind a nick. Freelook and toggle sneak switch themselves off on Hypixel." },
+    { "home": true, "q": "Do I need a Hypixel API key?", "a": "Only for player stats. Make one for free at <a href=\"https://developer.hypixel.net\">developer.hypixel.net</a> and paste it under Stats in the menu. It stays on your computer and is only sent to Hypixel. Everything else works without one." },
+    { "q": "Which versions of Minecraft does it run?", "a": "1.8.9, and only 1.8.9. The mods are written for that version's combat and for Bed Wars, and one version done well was the point." },
+    { "q": "Does it work on other servers?", "a": "Yes. The HUDs, the PvP mods and the speed work anywhere, on servers and in your own worlds. The stats and the Bed Wars timers need Hypixel." },
+    { "q": "Can I add my own mods?", "a": "Yes, mods made for Fabric or Ornithe on 1.8.9. Drop them on the launcher's Mods page. Forge mods don't work." }
+  ] },
+  { "group": "Installing", "items": [
+    { "home": true, "q": "Why does my computer warn me about it?", "a": "Getting rid of the warning takes paid certificates for macOS and Windows, and Gooseify doesn't have them yet. The <a href=\"{download}#first-open\">download page</a> shows how to open it. If you'd rather not trust a download, build it from the source code." },
+    { "home": true, "q": "Can I bring my settings from another client?", "a": "Yes. The launcher finds Lunar, Badlion, Feather, OneClient, Prism, MultiMC and the normal Minecraft launcher, and copies your game settings, server list and resource packs. The other client keeps its own." },
+    { "q": "What does my computer need?", "a": "Windows 10 or 11, or macOS 11 and later on Apple silicon or Intel, and a Microsoft account that owns Minecraft: Java Edition. The launcher installs Java for you. There is no Linux version yet." },
+    { "q": "How do updates work?", "a": "The launcher updates the client by itself. During the beta it can't update itself, so for a new launcher you download the installer again and install it over the old one. Your settings stay." },
+    { "q": "How do I remove it?", "a": "Delete the app, then the Gooseify folder with the game, your settings and your worlds: <code>~/Library/Application Support/Gooseify</code> on a Mac, <code>%APPDATA%\\Gooseify</code> on Windows." }
+  ] },
+  { "group": "Privacy and source code", "items": [
+    { "home": true, "q": "Is all of it open source?", "a": "Everything we wrote is: the launcher, the client and this website, under the MIT licence. The speed mods belong to their authors. Most are open source too, but Argentum, Argentum Extras, Cera and GLA are not under an open licence, even where their code is public." },
+    { "q": "What does Gooseify know about me?", "a": "Nothing. It has no server, no account of its own and no analytics. Your sign-in is kept by your system's keychain, and your API keys stay on your computer: encrypted by Windows, or on a Mac in a file only your account can read." },
+    { "q": "Does this website track me?", "a": "No. It sets no cookies and loads nothing from another address. The host can see that your browser asked for a page, as any web host can." },
+    { "home": true, "q": "What does it cost?", "a": "Nothing. There are no ads, no cosmetics shop and no paid tier." },
+    { "q": "Who makes it?", "a": "<a href=\"https://github.com/G0Osey99\">G0Osey99</a>, in the open on GitHub. It is not made or endorsed by Hypixel, Mojang or Microsoft." }
+  ] }
+]
