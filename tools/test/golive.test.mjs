@@ -136,12 +136,16 @@ test('a release reaches players on the first run when GitHub lists it below olde
   const next = build('2.1.0-beta.1')
   await goLive('2.1.0-beta.1')
   // As GitHub had them on the day beta 10 came out. 9 is still being tested, and 2.1 is newer.
-  github.releases.splice(0, 5, next, day[2], day[1], day[0], ten)
+  github.releases.splice(0, 5, next, day[1], day[0], day[2], ten)
 
   await goLive('2.0.0-beta.10')
   for (const release of [day[1], day[0], ten]) assert.deepEqual([served(release).list, served(release).launcher], ['2.0.0-beta.10', '2.0.0-beta.10'])
   assert.ok(!names(day[2]).includes('client.json'))
   assert.equal(served(next).list, '2.1.0-beta.1')
+
+  // What counts is the version a release offers: 7 and 8 have the list of 10 now, which 9 must not replace.
+  await goLive('2.0.0-beta.9')
+  for (const release of [day[1], day[0], ten]) assert.equal(served(release).list, '2.0.0-beta.10')
 
   // The stable version is newer than its betas, wherever they are.
   const stable = build('2.0.0')
