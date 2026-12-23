@@ -17,9 +17,11 @@ pub mod import;
 pub mod install;
 pub mod java;
 pub mod manifest;
+pub mod modrinth;
 pub mod mods;
 pub mod mojang;
 pub mod news;
+pub mod packs;
 pub mod paths;
 pub mod ping;
 pub mod platform;
@@ -135,6 +137,12 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             commands::mod_set_enabled,
             commands::mods_add,
             commands::mod_remove,
+            commands::packs_list,
+            commands::pack_set_enabled,
+            commands::packs_add,
+            commands::pack_remove,
+            commands::browse_search,
+            commands::browse_add,
             commands::open_folder,
             commands::open_url,
             commands::import_sources,

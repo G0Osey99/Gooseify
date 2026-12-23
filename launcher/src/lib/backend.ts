@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import type { AppError, Commands, Events } from './ipc'
+import type { AppError, Commands, Events, ProjectKind } from './ipc'
 
 type Args<K extends keyof Commands> = Parameters<Commands[K]>
 
@@ -8,8 +8,8 @@ type Args<K extends keyof Commands> = Parameters<Commands[K]>
 export interface Backend {
   call<K extends keyof Commands>(command: K, ...args: Args<K>): Promise<ReturnType<Commands[K]>>
   on<K extends keyof Events>(event: K, handler: (payload: Events[K]) => void): Promise<() => void>
-  /** The system's file picker, limited to jars. Empty when cancelled. */
-  pickJars(): Promise<string[]>
+  /** The system's file picker, limited to one kind of file. Empty when cancelled. */
+  pick(kind: ProjectKind): Promise<string[]>
   /** Files dragged onto the window. `over` is true while they hover. */
   onFileDrop(drop: (paths: string[]) => void, over: (over: boolean) => void): Promise<() => void>
   window: { minimize(): Promise<void>; close(): Promise<void> }
@@ -18,9 +18,10 @@ export interface Backend {
 export const tauriBackend: Backend = {
   call: (command, ...args) => invoke(command, args[0] as Record<string, unknown> | undefined),
   on: (event, handler) => listen(event, (e) => handler(e.payload as never)),
-  async pickJars() {
+  async pick(kind) {
     const { open } = await import('@tauri-apps/plugin-dialog')
-    const picked = await open({ multiple: true, filters: [{ name: 'Mods', extensions: ['jar'] }] })
+    const filter = kind === 'mod' ? { name: 'Mods', extensions: ['jar'] } : { name: 'Resource packs', extensions: ['zip'] }
+    const picked = await open({ multiple: true, filters: [filter] })
     return picked === null ? [] : [picked].flat()
   },
   async onFileDrop(drop, over) {

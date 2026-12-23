@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Backend } from '../src/lib/backend'
 import { Store } from '../src/lib/store.svelte'
 
@@ -6,7 +6,7 @@ const settings = { memoryMb: 3072, autoUpdate: true }
 
 function fakeBackend(replies: Record<string, () => unknown>) {
   const call = vi.fn(async (command: string, _args?: unknown) => replies[command]?.())
-  const backend = { call, on: vi.fn(), pickJars: vi.fn(), onFileDrop: vi.fn(), window: {} }
+  const backend = { call, on: vi.fn(), pick: vi.fn(), onFileDrop: vi.fn(), window: {} }
   return { store: new Store(backend as unknown as Backend), call, backend }
 }
 
@@ -53,6 +53,36 @@ describe('store', () => {
     expect(call).toHaveBeenCalledWith('update_check')
   })
 
+  describe('updating itself', () => {
+    const open = async (over: Record<string, () => unknown> = {}) => {
+      const fake = fakeBackend({
+        settings_get: () => settings, accounts_list: () => [], mods_list: () => [], import_sources: () => [], game_log: () => [],
+        game_state: () => ({ phase: 'idle', installedVersion: null, latestVersion: null }),
+        update_check: () => ({ version: '9', notes: '' }), ...over,
+      })
+      await fake.store.start()
+      return fake.call
+    }
+    beforeEach(() => {
+      const saved = new Map<string, string>()
+      vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) })
+    })
+
+    it('installs a new version once', async () => {
+      expect(await open()).toHaveBeenCalledWith('update_install')
+      expect(await open()).not.toHaveBeenCalledWith('update_install')
+    })
+
+    it('leaves it to the player with automatic updates off', async () => {
+      expect(await open({ settings_get: () => ({ ...settings, autoUpdate: false }) })).not.toHaveBeenCalledWith('update_install')
+    })
+
+    it('never interrupts the game', async () => {
+      const game_state = () => ({ phase: 'running', installedVersion: '1', latestVersion: '1' })
+      expect(await open({ game_state })).not.toHaveBeenCalledWith('update_install')
+    })
+  })
+
   it('looks for updates and release notes again after a change of channel', async () => {
     const { store, call } = fakeBackend({ settings_set: () => ({ ...settings, channel: 'stable' }) })
     store.settings = { ...settings, channel: 'beta' } as never
@@ -85,5 +115,28 @@ describe('store', () => {
     await store.addMods(['/tmp/pack.zip'])
     expect(call).not.toHaveBeenCalled()
     expect(store.notice?.tone).toBe('bad')
+  })
+
+  it('sorts dropped files into packs and mods', async () => {
+    const { store, call } = fakeBackend({ packs_add: () => [], mods_add: () => [] })
+    await store.drop(['/tmp/a.zip'])
+    expect(store.page).toBe('packs')
+    await store.drop(['/tmp/a.zip', '/tmp/b.jar'])
+    expect(store.page).toBe('mods')
+    expect(call.mock.calls.map(([command]) => command)).toEqual(['packs_add', 'mods_add', 'packs_add'])
+  })
+
+  it('adds from Modrinth and says what came along', async () => {
+    const { store } = fakeBackend({ browse_add: () => ({ files: 3, on: true }), mods_list: () => [] })
+    const project = { id: 'p', name: 'Pond' } as never
+    expect(await store.add('mod', project)).toBe(true)
+    expect(store.notice?.title).toBe('Added Pond, with 2 mods it needs')
+    expect(store.adding).toEqual({})
+  })
+
+  it('can try a failed one from Modrinth again', async () => {
+    const { store } = fakeBackend({ browse_add: reject('download') })
+    expect(await store.add('mod', { id: 'p', name: 'Pond' } as never)).toBe(false)
+    expect(store).toMatchObject({ adding: {}, notice: { tone: 'bad', title: 'Nope' } })
   })
 })

@@ -1,10 +1,8 @@
 <script lang="ts">
   import { useStore } from '../../lib/context'
   import type { Settings } from '../../lib/ipc'
-  import { formatBytes } from '../../lib/logic/format'
   import { isBusy } from '../../lib/logic/play'
   import Markdown from '../../ui/Markdown.svelte'
-  import Progress from '../../ui/Progress.svelte'
   import Row from '../../ui/Row.svelte'
   import Segmented from '../../ui/Segmented.svelte'
   import Switch from '../../ui/Switch.svelte'
@@ -15,7 +13,6 @@
     { value: 'stable', label: 'Stable' },
     { value: 'beta', label: 'Beta' },
   ]
-  const progress = $derived(store.updateProgress)
   const status = $derived(
     { unknown: 'Not checked yet', checking: 'Checking', done: 'Up to date', failed: "Couldn't check. Try again when you're online" }[store.updateCheck],
   )
@@ -35,7 +32,7 @@
       detail={store.update ? `Version ${store.update.version} is ready to install` : status}
     >
       {#if store.update}
-        <button type="button" class="btn primary" disabled={progress !== null || isBusy(store.game)} onclick={() => store.installUpdate()}>
+        <button type="button" class="btn primary" disabled={isBusy(store.game)} onclick={() => store.installUpdate()}>
           Install and restart
         </button>
       {:else}
@@ -44,10 +41,7 @@
     </Row>
     {#if store.update}
       <div class="notes">
-        {#if progress}
-          <p class="desc">{progress.total ? `${formatBytes(progress.done)} of ${formatBytes(progress.total)}` : 'Downloading'}</p>
-          <Progress value={progress.total ? progress.done / progress.total : null} label="Downloading the update" />
-        {:else if isBusy(store.game)}
+        {#if isBusy(store.game)}
           <p class="desc">Close the game first</p>
         {/if}
         <Markdown source={store.update.notes} />
@@ -63,7 +57,7 @@
     <Row title="Channel" detail={settings.channel === 'beta' ? 'New things early, with more rough edges' : 'Releases that have been tried first'}>
       <Segmented legend="Channel" value={settings.channel} options={channels} onchange={(channel) => store.saveSettings({ channel })} />
     </Row>
-    <Row title="Automatic updates" detail="Install new versions before the game starts">
+    <Row title="Automatic updates" detail="Install new versions of the launcher and the game by themselves">
       <Switch label="Automatic updates" checked={settings.autoUpdate} onchange={(autoUpdate) => store.saveSettings({ autoUpdate })} />
     </Row>
   </div>

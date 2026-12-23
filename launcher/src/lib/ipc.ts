@@ -70,6 +70,42 @@ export interface Mod {
   url: string | null
 }
 
+export interface Pack {
+  /** Its file name, which is what the game calls it. */
+  id: string
+  name: string
+  description: string
+  /** `pack.png` as a data address. */
+  icon: string | null
+  /** In use. The last one switched on is drawn over the others. */
+  enabled: boolean
+}
+
+export type ProjectKind = 'mod' | 'resourcepack'
+
+/** A mod or resource pack on Modrinth that runs on 1.8.9. Everything in it was written by its author. */
+export interface Project {
+  id: string
+  /** Its short name on Modrinth. */
+  slug: string
+  name: string
+  description: string
+  author: string
+  downloads: number
+  icon: string | null
+  url: string
+  /** "included" when Gooseify comes with it. */
+  standing: 'new' | 'installed' | 'included'
+}
+
+export interface Search {
+  kind: ProjectKind
+  query: string
+  /** One of Modrinth's categories: "16x", "combat". */
+  category?: string
+  offset: number
+}
+
 export type Folder = 'game' | 'mods' | 'resourcepacks' | 'screenshots' | 'logs'
 
 /** Another launcher found on this computer whose settings can be brought over. */
@@ -159,6 +195,19 @@ export interface Commands {
   /** Only mods of kind "user". Moves the jar to the system's bin. */
   mod_remove(args: { id: string }): Mod[]
 
+  packs_list(): Pack[]
+  /** Refused while the game is open, as it saves its own list when it ends. */
+  pack_set_enabled(args: { id: string; enabled: boolean }): Pack[]
+  /** Copies zips into the resource packs folder. */
+  packs_add(args: { paths: string[] }): Pack[]
+  /** Moves the pack to the system's bin. */
+  pack_remove(args: { id: string }): Pack[]
+
+  /** Twenty at a time, the most downloaded first until something is searched for. */
+  browse_search(args: { search: Search }): { total: number; items: Project[] }
+  /** Downloads a project from Modrinth with what it needs. `on` is false when a pack still has to be switched on. */
+  browse_add(args: { kind: ProjectKind; id: string }): { files: number; on: boolean }
+
   open_folder(args: { folder: Folder }): void
   open_url(args: { url: string }): void
 
@@ -181,5 +230,7 @@ export interface Commands {
 export interface Events {
   'game-state': GameState
   'game-log': LogLine[]
+  /** While `browse_add` downloads. Bytes. */
+  'add-progress': { id: string; done: number; total: number }
   'update-progress': { done: number; total: number }
 }

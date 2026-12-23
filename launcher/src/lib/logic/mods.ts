@@ -29,4 +29,10 @@ export function groupMods(mods: Mod[], query = ''): ModGroup[] {
   )
 }
 
-export const jarsOnly = (paths: string[]): string[] => paths.filter((p) => p.toLowerCase().endsWith('.jar'))
+const ending = (end: string) => (paths: string[]) => paths.filter((p) => p.toLowerCase().endsWith(end))
+
+export const jarsOnly = ending('.jar')
+export const zipsOnly = ending('.zip')
+
+/** OneConfig's menu has the same key as ours, and ours wins. */
+export const sharesOurKey = (mods: Mod[]): boolean => mods.some((m) => m.enabled && m.name === 'OneConfig')

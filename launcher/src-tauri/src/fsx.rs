@@ -27,6 +27,32 @@ pub fn temp_path(path: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// Copies beside `target`, then swaps it in.
+pub fn copy(source: &Path, target: &Path) -> Result<()> {
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let temp = temp_path(target);
+    std::fs::copy(source, &temp)?;
+    std::fs::rename(&temp, target)?;
+    Ok(())
+}
+
+/// A file name every system accepts, from one that came from somewhere else.
+pub fn plain_name(text: &str) -> String {
+    let swap = |c: char| match c {
+        '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+        c if c.is_control() => '_',
+        c => c,
+    };
+    let name: String = text.chars().map(swap).collect();
+    let name = name.trim().trim_start_matches('.').trim_end_matches('.');
+    if name.is_empty() {
+        return "file".into();
+    }
+    name.to_owned()
+}
+
 pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     atomic_write(path, &serde_json::to_vec_pretty(value)?)
 }

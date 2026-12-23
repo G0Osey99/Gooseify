@@ -1,0 +1,39 @@
+name: Updates
+
+# Watches a real launcher update itself on Windows and on a Mac, with a throwaway key. It builds the launcher twice, so
+# it runs only when something about updates changes, or by hand.
+
+on:
+  pull_request:
+    paths: [launcher/src-tauri/**, launcher/src/lib/store.svelte.ts, launcher/package-lock.json, tools/updatetest.mjs, .github/workflows/updates.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/src-tauri
+          key: updates-${{ matrix.os }}
+      - working-directory: launcher
+        run: npm ci --no-audit --no-fund
+      - run: node tools/updatetest.mjs

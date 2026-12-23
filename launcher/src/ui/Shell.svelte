@@ -3,11 +3,13 @@
   import type { Store } from '../lib/store.svelte'
   import Home from '../pages/Home.svelte'
   import Mods from '../pages/Mods.svelte'
+  import Packs from '../pages/Packs.svelte'
   import Settings from '../pages/Settings.svelte'
   import DropTarget from './DropTarget.svelte'
   import Notice from './Notice.svelte'
   import Sidebar from './Sidebar.svelte'
   import SignIn from './SignIn.svelte'
+  import Updating from './Updating.svelte'
   import Welcome from './Welcome.svelte'
   import WindowControls from './WindowControls.svelte'
 
@@ -15,7 +17,7 @@
   // The store is one object for the life of the window.
   // svelte-ignore state_referenced_locally
   const store = provideStore(value)
-  const pages = { home: Home, mods: Mods, settings: Settings }
+  const pages = { home: Home, mods: Mods, packs: Packs, settings: Settings }
   const Page = $derived(pages[store.page])
   let scroller = $state<HTMLElement>()
 
@@ -32,7 +34,7 @@
 
   // A new page or section starts at its top.
   $effect(() => {
-    void [store.page, store.section]
+    void [store.page, store.section, store.views.mod, store.views.resourcepack]
     if (scroller) scroller.scrollTop = 0
   })
 </script>
@@ -53,6 +55,7 @@
 
 {#if store.info?.os === 'windows'}<WindowControls />{/if}
 <SignIn />
+<Updating />
 <Notice />
 
 <style>

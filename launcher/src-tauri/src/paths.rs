@@ -71,6 +71,12 @@ impl Paths {
     pub fn mods(&self) -> PathBuf {
         self.at("game/mods")
     }
+    pub fn packs(&self) -> PathBuf {
+        self.at("game/resourcepacks")
+    }
+    pub fn origins(&self) -> PathBuf {
+        self.at("modrinth.json")
+    }
     pub fn logs(&self) -> PathBuf {
         self.at("logs")
     }

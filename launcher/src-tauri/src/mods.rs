@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::error::{AppError, Result};
 use crate::fsx;
 use crate::manifest::{Manifest, ModEntry, ModKind};
+use crate::modrinth::{self, Fetched};
 use crate::paths::Paths;
 use crate::platform::Platform;
 
@@ -245,15 +246,35 @@ impl Mods<'_> {
             .ok_or_else(|| AppError::unknown("That mod isn't there", "Reopen the mods page"))
     }
 
-    /// Every jar is checked before any is copied.
+    /// Adds jars the player picked.
     pub fn add(&self, sources: &[PathBuf]) -> Result<()> {
+        let sources: Vec<_> = sources.iter().map(|s| (s.as_path(), false)).collect();
+        self.copy_in(&sources).map(drop)
+    }
+
+    /// Adds downloads from Modrinth. Something they need that is already here is left as it is.
+    pub fn add_fetched(&self, files: Vec<Fetched>) -> Result<Vec<(String, Fetched)>> {
+        for file in &files {
+            modrinth::fits(file)?;
+        }
+        let sources: Vec<_> = files.iter().map(|f| (f.path.as_path(), !f.main)).collect();
+        let names = self.copy_in(&sources)?;
+        let added = names.into_iter().zip(files);
+        Ok(added
+            .filter_map(|(name, file)| Some((name?, file)))
+            .collect())
+    }
+
+    /// Every jar is checked before any is copied. A spare one is skipped when its mod is here already. Gives the
+    /// names they got.
+    fn copy_in(&self, sources: &[(&Path, bool)]) -> Result<Vec<Option<String>>> {
         let state = ModState::load(self.paths);
         let mut taken: BTreeSet<String> = self.manifest.mods.iter().map(|m| m.id.clone()).collect();
         for jar in self.user_jars(&state)? {
             taken.extend(inspect(&jar.path).ok().map(|i| i.id));
         }
-        let mut copies = Vec::new();
-        for source in sources {
+        let mut copies: Vec<Option<(&Path, PathBuf)>> = Vec::new();
+        for (source, spare) in sources {
             let file = source
                 .file_name()
                 .and_then(|n| n.to_str())
@@ -263,30 +284,35 @@ impl Mods<'_> {
             }
             let info = inspect(source)?;
             if !taken.insert(info.id.clone()) {
+                if *spare {
+                    copies.push(None);
+                    continue;
+                }
                 return Err(AppError::unknown(
                     format!("{file} can't be added"),
                     format!("{} is already installed. Remove it first", info.name),
                 ));
+            }
+            if !modrinth::names_match(source)? {
+                return Err(not_a_mod(file, "It was made for an older kind of Ornithe"));
             }
             let stem = &file[..file.len() - 4];
             let mut name = format!("{stem}.jar");
             let mut target = self.paths.mods().join(&name);
             // A mod that is off keeps its name, plus `.disabled`.
             let off = self.paths.mods().join(format!("{name}.disabled"));
-            let copied = copies.iter().any(|(_, t)| *t == target);
+            let copied = copies.iter().flatten().any(|(_, t)| *t == target);
             if state.managed.contains(&name) || target.exists() || off.exists() || copied {
                 name = format!("{stem}-{}.jar", info.id);
                 target = self.paths.mods().join(name);
             }
-            copies.push((source, target));
+            copies.push(Some((source, target)));
         }
-        std::fs::create_dir_all(self.paths.mods())?;
-        for (source, target) in copies {
-            let temp = fsx::temp_path(&target);
-            std::fs::copy(source, &temp)?;
-            std::fs::rename(&temp, &target)?;
+        for (source, target) in copies.iter().flatten() {
+            fsx::copy(source, target)?;
         }
-        Ok(())
+        let name = |(_, target): (&Path, PathBuf)| target.file_name()?.to_str().map(str::to_owned);
+        Ok(copies.into_iter().map(|c| c.and_then(name)).collect())
     }
 
     /// Moves a player's own jar to the system's bin.

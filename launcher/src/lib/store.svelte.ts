@@ -1,16 +1,18 @@
 import { toAppError, type Backend } from './backend'
 import type {
   Account, AppError, AppInfo, Commands, CrashSummary, GameState, ImportSource, LauncherUpdate,
-  LogLine, Mod, NewsItem, ServerStatus, Settings,
+  LogLine, Mod, NewsItem, Pack, Project, ProjectKind, Search, ServerStatus, Settings,
 } from './ipc'
 import { appendLog } from './logic/log'
-import { jarsOnly } from './logic/mods'
-import { afterSignIn, playView, type PlayAction } from './logic/play'
+import { jarsOnly, zipsOnly } from './logic/mods'
+import { afterSignIn, isBusy, playView, type PlayAction } from './logic/play'
 
 export const HYPIXEL = 'mc.hypixel.net'
 const DISMISSED_KEY = 'gooseify.dismissedCrash'
+const TRIED_KEY = 'gooseify.triedUpdate'
 
-export type Page = 'home' | 'mods' | 'settings'
+export type Page = 'home' | 'mods' | 'packs' | 'settings'
+export type View = 'installed' | 'browse'
 export type SettingsSection = 'game' | 'updates' | 'import' | 'advanced' | 'about'
 export type Loadable<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed'; error: AppError }
 export type SignIn = { status: 'closed' } | { status: 'waiting' } | { status: 'failed'; error: AppError }
@@ -23,6 +25,7 @@ export class Store {
   game = $state<GameState>({ phase: 'idle', installedVersion: null, latestVersion: null })
   settings = $state<Settings | null>(null)
   mods = $state<Mod[]>([])
+  packs = $state<Pack[]>([])
   log = $state.raw<LogLine[]>([])
   server = $state<Loadable<ServerStatus>>({ state: 'loading' })
   news = $state<Loadable<NewsItem[]>>({ state: 'loading' })
@@ -34,6 +37,9 @@ export class Store {
   signIn = $state<SignIn>({ status: 'closed' })
   notice = $state<Notice | null>(null)
   page = $state<Page>('home')
+  views = $state<Record<ProjectKind, View>>({ mod: 'installed', resourcepack: 'installed' })
+  /** What's being added from Modrinth, by project: 0 to 1, or null before its size is known. */
+  adding = $state<Record<string, number | null>>({})
   section = $state<SettingsSection>('game')
   now = $state(Date.now())
   ready = $state(false)
@@ -53,12 +59,16 @@ export class Store {
     this.ready = true
     void this.refreshServer()
     void this.loadNews()
-    void this.checkUpdate()
+    await this.checkUpdate()
+    await this.updateItself()
   }
 
   private async listen(): Promise<void> {
     await this.backend.on('game-state', (game) => void this.gameChanged(game))
     await this.backend.on('game-log', (lines) => (this.log = appendLog(this.log, lines)))
+    await this.backend.on('add-progress', ({ id, done, total }) => {
+      if (id in this.adding && total > 0) this.adding[id] = done / total
+    })
     await this.backend.on('update-progress', (progress) => (this.updateProgress = progress))
   }
 
@@ -75,6 +85,7 @@ export class Store {
   private async loadExtras(): Promise<void> {
     await this.run(async () => {
       this.mods = await this.backend.call('mods_list')
+      this.packs = await this.backend.call('packs_list')
       this.sources = await this.backend.call('import_sources')
       this.log = await this.backend.call('game_log')
     })
@@ -86,7 +97,12 @@ export class Store {
     this.now = Date.now()
     if (!ended) return
     await this.loadCrash()
-    await this.run(async () => (this.mods = await this.backend.call('mods_list')))
+    await this.run(async () => {
+      this.mods = await this.backend.call('mods_list')
+      this.packs = await this.backend.call('packs_list')
+    })
+    // The launcher is often left open for days, so each game is a chance to look again.
+    void this.checkUpdate()
   }
 
   /** Runs a command; a failure becomes a notice and the result is false. */
@@ -123,6 +139,18 @@ export class Store {
     const result = await this.load(() => this.backend.call('update_check'))
     this.updateCheck = result.state === 'ready' ? 'done' : 'failed'
     if (result.state === 'ready') this.update = result.value
+  }
+
+  /**
+   * Installs a new launcher right after opening. Each version is tried once: if it fails, or installs without
+   * taking effect, the button in Settings is still there and the launcher doesn't restart forever.
+   */
+  private async updateItself(): Promise<void> {
+    const version = this.update?.version
+    if (!version || !this.settings?.autoUpdate || isBusy(this.game) || this.signIn.status !== 'closed') return
+    if (localStorage.getItem(TRIED_KEY) === version) return
+    localStorage.setItem(TRIED_KEY, version)
+    await this.installUpdate()
   }
 
   async installUpdate(): Promise<void> {
@@ -234,11 +262,60 @@ export class Store {
     if (ok) this.say(jars.length === 1 ? 'Added 1 mod' : `Added ${jars.length} mods`, '')
   }
 
-  async chooseMods(): Promise<void> {
+  async togglePack(id: string, enabled: boolean): Promise<void> {
+    await this.run(async () => (this.packs = await this.backend.call('pack_set_enabled', { id, enabled })))
+  }
+
+  async removePack(pack: Pack): Promise<void> {
+    const ok = await this.run(async () => (this.packs = await this.backend.call('pack_remove', { id: pack.id })))
+    if (ok) this.say(`Removed ${pack.name}`, 'The file is in the bin')
+  }
+
+  async addPacks(paths: string[]): Promise<void> {
+    const zips = zipsOnly(paths)
+    if (zips.length === 0) {
+      this.notice = { tone: 'bad', title: 'No resource packs in those files', detail: 'A resource pack is a .zip file' }
+      return
+    }
+    const ok = await this.run(async () => (this.packs = await this.backend.call('packs_add', { paths: zips })))
+    if (ok) this.say(zips.length === 1 ? 'Added 1 resource pack' : `Added ${zips.length} resource packs`, 'Switch it on to use it')
+  }
+
+  async choose(kind: ProjectKind): Promise<void> {
     await this.run(async () => {
-      const paths = await this.backend.pickJars()
-      if (paths.length > 0) await this.addMods(paths)
+      const paths = await this.backend.pick(kind)
+      if (paths.length > 0) await (kind === 'mod' ? this.addMods(paths) : this.addPacks(paths))
     })
+  }
+
+  /** Files dropped on the window: zips are packs, anything else is taken for a mod. */
+  async drop(paths: string[]): Promise<void> {
+    const packs = zipsOnly(paths)
+    const kind = packs.length > 0 && jarsOnly(paths).length === 0 ? 'resourcepack' : 'mod'
+    this.page = kind === 'mod' ? 'mods' : 'packs'
+    this.views[kind] = 'installed'
+    if (kind === 'mod') await this.addMods(paths)
+    if (packs.length > 0) await this.addPacks(packs)
+  }
+
+  search(search: Search): Promise<Loadable<{ total: number; items: Project[] }>> {
+    return this.load(() => this.backend.call('browse_search', { search }))
+  }
+
+  /** Adds a project from Modrinth. True once it's in the game. */
+  async add(kind: ProjectKind, project: Project): Promise<boolean> {
+    if (project.id in this.adding) return false
+    this.adding[project.id] = null
+    const ok = await this.run(async () => {
+      const { files, on } = await this.backend.call('browse_add', { kind, id: project.id })
+      if (kind === 'mod') this.mods = await this.backend.call('mods_list')
+      else this.packs = await this.backend.call('packs_list')
+      const others = files === 2 ? ', with 1 mod it needs' : files > 2 ? `, with ${files - 1} mods it needs` : ''
+      const next = on ? 'It loads the next time you play' : 'Switch it on in the game under Options, Resource Packs'
+      this.say(`Added ${project.name}${others}`, next)
+    })
+    delete this.adding[project.id]
+    return ok
   }
 
   openUrl(url: string): void {
