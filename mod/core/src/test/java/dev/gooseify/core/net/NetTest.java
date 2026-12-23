@@ -30,14 +30,10 @@ class NetTest {
             x.getResponseHeaders().add("RateLimit-Remaining", "7");
             reply(x, 200, body.getBytes(StandardCharsets.UTF_8));
         });
-        server.createContext("/gzip", x -> {
-            var bytes = new java.io.ByteArrayOutputStream();
-            try (var out = new GZIPOutputStream(bytes)) {
-                out.write("squeezed".getBytes(StandardCharsets.UTF_8));
-            }
-            x.getResponseHeaders().add("Content-Encoding", "gzip");
-            reply(x, 200, bytes.toByteArray());
-        });
+        server.createContext("/gzip", x -> gzip(x, "squeezed".getBytes(StandardCharsets.UTF_8)));
+        server.createContext("/big", x -> reply(x, 200, new byte[4096]));
+        // A hundred kilobytes of zeros, which is a few hundred bytes on the wire.
+        server.createContext("/bomb", x -> gzip(x, new byte[100_000]));
         server.createContext("/missing", x -> reply(x, 404, new byte[0]));
         server.createContext("/slow", x -> {});
         server.start();
@@ -49,6 +45,15 @@ class NetTest {
         try (OutputStream out = x.getResponseBody()) {
             out.write(body);
         }
+    }
+
+    private static void gzip(com.sun.net.httpserver.HttpExchange x, byte[] body) throws IOException {
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var out = new GZIPOutputStream(bytes)) {
+            out.write(body);
+        }
+        x.getResponseHeaders().add("Content-Encoding", "gzip");
+        reply(x, 200, bytes.toByteArray());
     }
 
     @AfterAll
@@ -66,6 +71,18 @@ class NetTest {
             assertTrue(http.send(Http.Request.post(base + "/echo", "{\"a\":1}", Map.of())).body().endsWith("{\"a\":1}"));
             assertEquals("squeezed", http.send(Http.Request.get(base + "/gzip", Map.of())).body());
             assertEquals(404, http.send(Http.Request.get(base + "/missing", Map.of())).status());
+        }
+    }
+
+    @Test
+    void aReplyPastTheLimitFailsHoweverItIsPacked() {
+        try (var http = new JdkHttp("1", Duration.ofSeconds(5), 1024)) {
+            assertEquals(0, http.send(Http.Request.get(base + "/big", Map.of())).status());
+            assertEquals(0, http.send(Http.Request.get(base + "/bomb", Map.of())).status());
+            assertEquals("squeezed", http.send(Http.Request.get(base + "/gzip", Map.of())).body());
+        }
+        try (var http = new JdkHttp("1", Duration.ofSeconds(5), 4096)) {
+            assertEquals(4096, http.send(Http.Request.get(base + "/big", Map.of())).body().length());
         }
     }
 
