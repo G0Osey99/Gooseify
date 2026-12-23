@@ -12,7 +12,7 @@
 // that takes a new version. Nothing is ever deleted, because each list points at files in its own release.
 
 import { createHash } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkFile, sign } from './signing.mjs'
@@ -97,8 +97,9 @@ function signAll(folder) {
   }
   sign(join(folder, 'client.json'))
   checkFile(join(folder, 'client.json'), publicKey)
-  if (!updates) return console.log(`Signed. ${version} can't update itself, so launchers stay as they are`)
-  const platforms = Object.entries(archives(version)).map(([platform, name]) => [platform, {
+  // One without updates is named all the same, with no files: a launcher only takes a newer version, so it stays as it
+  // is instead of being offered the one that's being taken back.
+  const platforms = Object.entries(updates ? archives(version) : {}).map(([platform, name]) => [platform, {
     signature: readFileSync(join(folder, `${name}.sig`), 'utf8').trim(),
     url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/${name}`,
   }])
@@ -132,7 +133,7 @@ async function publish(folder) {
     }
     // The list comes last: it's what makes a release count.
     for (const name of ['latest.json', 'client.json.sig', 'client.json']) {
-      if (existsSync(join(folder, name))) await put(target, name, readFileSync(join(folder, name)))
+      await put(target, name, readFileSync(join(folder, name)))
     }
     console.log(`${tag} now gives players ${version}`)
   }
