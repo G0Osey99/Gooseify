@@ -20,6 +20,9 @@ To change it in the repository too: `node tools/version.mjs 0.1.0-beta.1`.
 | `client.json` | The launcher: every file it installs, pinned by hash |
 | `latest.json`, `client.json.sig`, `*.app.tar.gz`, `*.sig` | Automatic updates. Only with a signing key |
 
+`assets/icon/make_icons.py` draws the pictures in the installers. After the build, look for a warning that it was "Built
+again without Finder": that Mac installer works, but its window is plain. Running the job again usually brings it back.
+
 ## Values the owner sets
 
 In the repository's Settings, under Secrets and variables, Actions.
