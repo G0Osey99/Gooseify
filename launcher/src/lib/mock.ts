@@ -3,7 +3,7 @@
  * `?login=<error code>` or `?login=wait` how signing in goes. Never part of a production build.
  */
 import type { Backend } from './backend'
-import type { Account, Commands, Events, GameState, LogLine, Mod, NewsItem, Settings } from './ipc'
+import type { Account, Commands, Events, GameState, LogLine, Mod, NewsItem, Pack, Project, Search, Settings } from './ipc'
 
 const SCENES = ['fresh', 'ready', 'downloading', 'running', 'failed', 'update', 'signed-out', 'crash', 'offline'] as const
 type Scene = (typeof SCENES)[number]
@@ -26,8 +26,33 @@ const MODS: Mod[] = [
   mod('patcher', 'Entity culling', 'performance', '1.6.0', 'tr7zw', 'Custom', 'Skips drawing what you can’t see'),
   mod('fabric-loader', 'Fabric Loader', 'library', '0.17.2', 'FabricMC', 'Apache-2.0', 'Loads the mods'),
   mod('osl', 'Ornithe Standard Libraries', 'library', '0.14.0', 'Ornithe', 'Apache-2.0', 'Shared code the mods need'),
+  mod('oneconfig', 'OneConfig', 'user', '1.12.1', 'reedwright', 'MIT', 'Settings for other mods'),
   mod('minimap', 'Block overlay', 'user', '1.2', 'pondhopper', 'MIT', 'Outlines the block you are looking at'),
 ]
+
+const pack = (id: string, description: string, enabled = false): Pack => ({ id, name: id.replace(/\.zip$/, ''), description, icon: null, enabled })
+
+const PACKS: Pack[] = [pack('Pond 16x.zip', 'Short swords, clean wool, low fire', true), pack('Reeds.zip', 'Soft colours, close to vanilla')]
+
+function project(slug: string, name: string, author: string, downloads: number, description: string, standing: Project['standing'] = 'new'): Project {
+  return { id: slug, slug, name, author, downloads, description, icon: null, url: `https://modrinth.com/project/${slug}`, standing }
+}
+
+/** Invented, apart from the names the pages treat specially. */
+const PROJECTS: Record<Search['kind'], Project[]> = {
+  mod: [
+    project('asynclogger', 'AsyncLogger', 'pondhopper', 1_559_649, 'Writes the log on another thread', 'included'),
+    project('smooth-ponds', 'Smooth Ponds', 'reedwright', 84_210, 'Water that joins up at the edges, with calmer waves and a clearer view of what is under it'),
+    project('polyblur', 'PolyBlur', 'gosling', 31_004, 'Motion blur'),
+    project('lily-map', 'Lily Map', 'pondhopper', 812, 'Shows map items larger while you hold them', 'installed'),
+    ...Array.from({ length: 30 }, (_, i) => project(`example-${i}`, `Example mod ${i + 1}`, 'reedwright', 700 - i, 'Stands in for a mod')),
+  ],
+  resourcepack: [
+    project('pond-16x', 'Pond 16x', 'reedwright', 402_118, 'Short swords, clean wool, low fire', 'installed'),
+    project('marsh', 'Marsh', 'gosling', 9_950, 'Muted greens and browns for long evenings'),
+    project('feather-gui', 'Feather GUI', 'pondhopper', 640, 'A dark inventory and hotbar'),
+  ],
+}
 
 const NEWS: NewsItem[] = [
   {
@@ -53,6 +78,7 @@ interface World {
   settings: Settings
   game: GameState
   mods: Mod[]
+  packs: Pack[]
 }
 
 function gameFor(scene: Scene): GameState {
@@ -77,6 +103,7 @@ function worldFor(scene: Scene): World {
     },
     game: gameFor(scene),
     mods: scene === 'fresh' ? [] : MODS.map((m) => ({ ...m })),
+    packs: scene === 'fresh' ? [] : PACKS.map((p) => ({ ...p })),
   }
 }
 
@@ -85,7 +112,7 @@ type Handlers = { [K in keyof Events]: ((payload: Events[K]) => void)[] }
 export function createMock(params: URLSearchParams): Backend {
   const scene = SCENES.find((s) => s === params.get('scene')) ?? 'ready'
   const world = worldFor(scene)
-  const handlers: Handlers = { 'game-state': [], 'game-log': [], 'update-progress': [] }
+  const handlers: Handlers = { 'game-state': [], 'game-log': [], 'add-progress': [], 'update-progress': [] }
   let timer: ReturnType<typeof setInterval> | undefined
   let cancelLogin: (() => void) | undefined
 
@@ -160,6 +187,27 @@ export function createMock(params: URLSearchParams): Backend {
       return (world.mods = [...world.mods, ...added])
     },
     mod_remove: ({ id }: { id: string }) => (world.mods = world.mods.filter((m) => m.id !== id)),
+    packs_list: () => world.packs,
+    pack_set_enabled: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      (world.packs = world.packs.map((p) => (p.id === id ? { ...p, enabled } : p))),
+    packs_add: ({ paths }: { paths: string[] }) => (world.packs = [...world.packs, ...paths.map((p) => pack(p.split(/[\\/]/).pop()!, ''))]),
+    pack_remove: ({ id }: { id: string }) => (world.packs = world.packs.filter((p) => p.id !== id)),
+    browse_search: async ({ search }: { search: Search }) => {
+      await wait(250)
+      const text = search.query.trim().toLowerCase()
+      const found = online(PROJECTS[search.kind]).filter((p) => `${p.name} ${p.description}`.toLowerCase().includes(text))
+      return { total: found.length, items: found.slice(search.offset, search.offset + 20) }
+    },
+    browse_add: async ({ kind, id }: { kind: Search['kind']; id: string }) => {
+      const { name, author, description } = PROJECTS[kind].find((p) => p.id === id)!
+      for (let done = 0; done <= 10; done += 2) {
+        for (const handler of handlers['add-progress']) handler({ id, done, total: 10 })
+        await wait(200)
+      }
+      if (kind === 'mod') world.mods = [...world.mods, mod(id, name, 'user', '1.0', author, '', description)]
+      else world.packs = [pack(`${name}.zip`, description, true), ...world.packs]
+      return { files: kind === 'mod' ? 2 : 1, on: true }
+    },
     open_folder: () => undefined,
     open_url: ({ url }: { url: string }) => void window.open(url, '_blank', 'noopener'),
     import_sources: () =>
@@ -186,7 +234,7 @@ export function createMock(params: URLSearchParams): Backend {
       handlers[event].push(handler as never)
       return () => {}
     },
-    pickJars: async () => ['/Users/player/Downloads/Waypoints.jar'],
+    pick: async (kind) => [`/Users/player/Downloads/${kind === 'mod' ? 'Waypoints.jar' : 'Willow.zip'}`],
     onFileDrop: async (drop, over) => browserDrop(drop, over),
     window: { minimize: async () => {}, close: async () => {} },
   }

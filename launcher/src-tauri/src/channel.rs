@@ -28,8 +28,18 @@ pub struct Source {
     pub releases: String,
 }
 
+/// Where test builds look instead of GitHub, set when building. `tools/updatetest.mjs` uses it.
+const TEST_SOURCE: Option<&str> = option_env!("GOOSEIFY_UPDATE_SOURCE");
+
 impl Default for Source {
     fn default() -> Self {
+        if let Some(base) = TEST_SOURCE.filter(|base| !base.is_empty()) {
+            return Self {
+                public_key: UPDATE_PUBLIC_KEY.into(),
+                latest: base.into(),
+                releases: format!("{base}/releases.json"),
+            };
+        }
         Self {
             public_key: UPDATE_PUBLIC_KEY.into(),
             latest: "https://github.com/G0Osey99/Gooseify/releases/latest/download".into(),

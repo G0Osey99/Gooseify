@@ -1,6 +1,7 @@
 <script lang="ts">
   import Goose from './Goose.svelte'
   import House from '@lucide/svelte/icons/house'
+  import Palette from '@lucide/svelte/icons/palette'
   import Puzzle from '@lucide/svelte/icons/puzzle'
   import Settings from '@lucide/svelte/icons/settings'
   import Download from '@lucide/svelte/icons/download'
@@ -12,6 +13,7 @@
   const pages: { id: Page; label: string; icon: typeof House }[] = [
     { id: 'home', label: 'Home', icon: House },
     { id: 'mods', label: 'Mods', icon: Puzzle },
+    { id: 'packs', label: 'Resource packs', icon: Palette },
     { id: 'settings', label: 'Settings', icon: Settings },
   ]
 </script>

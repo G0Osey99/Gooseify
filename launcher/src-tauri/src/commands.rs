@@ -15,8 +15,10 @@ use crate::error::{blocking, AppError, Result};
 use crate::game::{Game, GameState};
 use crate::gamelog::LogLine;
 use crate::import::{self, ImportChoice, ImportSource, Roots};
+use crate::modrinth::{self, Added, Found, Kind, Modrinth, Search};
 use crate::mods::{Mod, Mods};
 use crate::news::{self, NewsItem};
+use crate::packs::{Pack, Packs};
 use crate::ping::{self, ServerStatus};
 use crate::settings::{total_memory_mb, Settings};
 
@@ -146,6 +148,76 @@ pub async fn mod_remove(game: App<'_>, id: String) -> Result<Vec<Mod>> {
     with_mods(game.inner().clone(), move |m| m.remove(&id)).await
 }
 
+/// Runs a change to the resource packs off the async runtime, then lists them.
+async fn with_packs(
+    game: Arc<Game>,
+    change: impl FnOnce(&Packs) -> Result<()> + Send + 'static,
+) -> Result<Vec<Pack>> {
+    blocking(move || {
+        let packs = Packs {
+            paths: &game.paths,
+            manifest: &game.manifest()?,
+        };
+        change(&packs)?;
+        packs.list()
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn packs_list(game: App<'_>) -> Result<Vec<Pack>> {
+    with_packs(game.inner().clone(), |_| Ok(())).await
+}
+
+#[tauri::command]
+pub async fn pack_set_enabled(game: App<'_>, id: String, enabled: bool) -> Result<Vec<Pack>> {
+    if game.busy() {
+        return Err(AppError::new(
+            "busy",
+            "The game is open",
+            "Change it there under Options, Resource Packs, or close the game first",
+        ));
+    }
+    with_packs(game.inner().clone(), move |p| p.set_enabled(&id, enabled)).await
+}
+
+#[tauri::command]
+pub async fn packs_add(game: App<'_>, paths: Vec<PathBuf>) -> Result<Vec<Pack>> {
+    with_packs(game.inner().clone(), move |p| p.add(&paths).map(drop)).await
+}
+
+#[tauri::command]
+pub async fn pack_remove(game: App<'_>, id: String) -> Result<Vec<Pack>> {
+    with_packs(game.inner().clone(), move |p| p.remove(&id)).await
+}
+
+#[tauri::command]
+pub async fn browse_search(game: App<'_>, search: Search) -> Result<Found> {
+    let modrinth = Modrinth {
+        http: &game.http,
+        api: modrinth::API,
+        paths: &game.paths,
+        manifest: &game.manifest()?,
+    };
+    modrinth.search(&search).await
+}
+
+#[derive(Clone, Serialize)]
+struct AddProgress {
+    id: String,
+    done: u64,
+    total: u64,
+}
+
+#[tauri::command]
+pub async fn browse_add(app: AppHandle, game: App<'_>, kind: Kind, id: String) -> Result<Added> {
+    let progress = |done, total| {
+        let id = id.clone();
+        let _ = app.emit("add-progress", AddProgress { id, done, total });
+    };
+    modrinth::add(game.inner(), kind, &id, &progress).await
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Folder {
@@ -161,7 +233,7 @@ pub fn open_folder(game: App, folder: Folder) -> Result<()> {
     let path = match folder {
         Folder::Game => game.paths.game(),
         Folder::Mods => game.paths.mods(),
-        Folder::Resourcepacks => game.paths.game().join("resourcepacks"),
+        Folder::Resourcepacks => game.paths.packs(),
         Folder::Screenshots => game.paths.game().join("screenshots"),
         Folder::Logs => game.paths.logs(),
     };

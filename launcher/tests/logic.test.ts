@@ -1,10 +1,12 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { Account, GameState, Mod } from '../src/lib/ipc'
+import type { Account, GameState, Mod, Project } from '../src/lib/ipc'
 import { formatBytes, formatDuration, formatGb, formatWhen, pingTone } from '../src/lib/logic/format'
 import { memoryAdvice, memoryBounds, memoryMarks, recommendMemory } from '../src/lib/logic/memory'
 import { parseInline, parseMarkdown, safeUrl } from '../src/lib/logic/markdown'
 import { playView } from '../src/lib/logic/play'
 import { signInProblem } from '../src/lib/logic/signin'
+import { BUILT_IN, builtIn, formatDownloads, joined } from '../src/lib/logic/browse'
 import { groupMods, jarsOnly } from '../src/lib/logic/mods'
 import { appendLog, filterLog, LOG_LIMIT } from '../src/lib/logic/log'
 
@@ -117,5 +119,25 @@ describe('mods and logs', () => {
     const all = [line('info'), line('warn'), line('error')]
     expect(filterLog(all, 'warn')).toHaveLength(2)
     expect(filterLog(all, 'error')).toHaveLength(1)
+  })
+})
+
+describe('browsing', () => {
+  const project = (id: string, standing: Project['standing'] = 'new'): Project => ({
+    id, slug: id, name: id, description: '', author: 'a', downloads: 1, icon: null, url: '', standing,
+  })
+  it('shortens counts', () =>
+    expect([1_559_649, 84_210, 9_950, 640].map(formatDownloads)).toEqual(['1.6M', '84K', '9.9K', '640']))
+  it('keeps one of each when pages overlap', () =>
+    expect(joined([project('a'), project('b')], [project('b'), project('c')]).map((p) => p.id)).toEqual(['a', 'b', 'c']))
+  it('names our own feature only before a mod is added', () => {
+    expect(builtIn('mod', project('polyblur'))).toBe('Motion blur')
+    expect(builtIn('mod', project('polyblur', 'installed'))).toBeUndefined()
+    expect(builtIn('resourcepack', project('polyblur'))).toBeUndefined()
+  })
+  it('names features the way the game does', () => {
+    const source = readdirSync('../mod/src/main/java', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.java'))
+    const code = source.map((f) => readFileSync(`../mod/src/main/java/${f}`, 'utf8')).join('')
+    for (const name of new Set(Object.values(BUILT_IN))) expect(code).toMatch(new RegExp(`super\\("[a-z-]+", "${name}"`))
   })
 })
