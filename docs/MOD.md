@@ -45,8 +45,9 @@ Then add a constant to the right list (`HudMods`, `PvpMods`); its order there is
 ## Rules
 
 - **Our own code.** Don't copy from GPL or closed clients. Knowing how a feature behaves is fine, their source isn't.
-- **Hypixel.** Nothing that acts for the player, shows what the game hides, or gives an edge vanilla doesn't. If it's
-  known to be forbidden there but fine elsewhere, call `blockedOnHypixel`.
+- **Hypixel.** Nothing that acts for the player, shows what the game hides, or gives an edge vanilla doesn't. If
+  [its rules](https://support.hypixel.net/hc/en-us/articles/6472550754962-Hypixel-Allowed-Modifications) name it but it's
+  fine elsewhere, call `blockedOnHypixel`. If they don't mention it, leave it on.
 - **Fast.** HUDs draw every frame: no allocation-heavy work, disk or network there. Cache on `tick`.
 - Argentum (the renderer) also changes `GameGui`, `ChatGui`, `PlayerTabOverlay`, `TextRenderer` and
   `GlStateManager`. Prefer `@Inject`, `@ModifyArg`, `@WrapOperation` to `@Redirect` and `@Overwrite`, which clash.
@@ -85,6 +86,9 @@ quit
 For Hypixel, `hypixel` starts the stats engine on made-up players with no network, `bedwars` sets up a game, and
 `receive &7some chat` sends a line as the server would. `bridge` sets up a Bridge duel.
 `pregame <map>`, `bedwars` and `game-time <seconds>` show a Bed Wars game at that moment, away from any generator.
+
+`skin <player or me> <marks|full|glass> [slim]` dresses a made-up player in a skin with an outer layer. `screenshot` takes one
+the way F2 does, and `screenshot-click Copy` clicks that word in the chat line it gives. That replaces your clipboard.
 
 `key` calls the open screen or the key bindings directly. To check a key that opens something, use `real-key N`, which
 goes the way a real press does: Minecraft gives the same press to the screen it just opened.

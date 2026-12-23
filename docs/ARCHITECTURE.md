@@ -29,11 +29,13 @@ Game names in our code are Ornithe's *feather* names. Our mod targets Java 25.
 ## Rules
 
 - MIT licence. OneLauncher and OneClient are GPL-3.0: never copy their code. Reading them to learn what an API expects is fine.
-- Hypixel's rules: nothing that plays for you, shows hidden information, or finds who is behind a nick. Features the
-  rules forbid (freelook on Hypixel, for one) are left out or switch themselves off there.
+- Hypixel's rules: nothing that plays for you, shows hidden information, or finds who is behind a nick. Features its
+  rules name (freelook, and anything that shows who is in range) are left out or switch themselves off there. What the
+  rules don't mention stays on.
 - No backend of our own, no telemetry. Requests go only to Mojang, Microsoft, Hypixel, Modrinth, Adoptium, Fabric, Ornithe, GitHub,
-  and the stats services a player turns on.
+  and the stats services a player turns on. Discord status, off until a player wants it, talks to the Discord app on
+  their computer and to nothing else. A new address goes in `site/data/hosts.json` too, which the website shows.
 - Sign-in tokens go in the system's keychain. API keys are encrypted by Windows, and on macOS sit in a file only the
   player's account can read. None of them is ever logged.
-- Every download is checked against a hash before it's used.
+- Every download is checked against a hash before it's used. That includes the mods and packs a player adds from Modrinth.
 - Files are written to a temporary file, then swapped in.

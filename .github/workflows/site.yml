@@ -6,7 +6,7 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: [site/**, mod/src/main/java/**, assets/icon/**, .github/workflows/site.yml]
+    paths: [site/**, mod/src/main/java/**, mod/gradle.properties, assets/icon/**, .github/workflows/site.yml]
   workflow_run:
     workflows: [Build]
     types: [completed]

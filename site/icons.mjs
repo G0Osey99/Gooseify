@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { modules } from './src/modules.mjs'
 
-const EXTRA = `arrow-right bed chart-no-axes-column check chevron-down download gem house layers layout-grid move play puzzle search settings
+const EXTRA = `arrow-right bed chart-no-axes-column check chevron-down download gamepad-2 gem house layers layout-grid move play puzzle search settings
   shield-alert swords triangle-alert trophy user x`.split(/\s+/)
 const from = new URL('../launcher/node_modules/@lucide/svelte/dist/icons/', import.meta.url)
 const icons = {}
