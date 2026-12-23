@@ -12,17 +12,22 @@ import dev.gooseify.dev.mixin.PlayerInfoInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.living.player.RemoteClientPlayerEntity;
 import net.minecraft.client.network.PlayerInfo;
+import net.minecraft.client.render.texture.HttpTexture;
+import net.minecraft.client.resource.skin.DefaultSkinUtils;
 import net.minecraft.entity.living.ArmorStandEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.network.packet.s2c.play.TitlesS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
+import net.minecraft.resource.Identifier;
 import net.minecraft.scoreboard.ScoreboardObjective;
 import net.minecraft.scoreboard.criterion.ScoreboardCriterion;
 import net.minecraft.scoreboard.team.Team;
 import net.minecraft.text.LiteralText;
 
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -175,7 +180,41 @@ final class FakeHypixel {
         RemoteClientPlayerEntity player = new RemoteClientPlayerEntity(mc.world, new GameProfile(uuid(name), name));
         double yaw = Math.toRadians(mc.player.yaw);
         player.setPosition(mc.player.x - Math.sin(yaw) * ahead + Math.cos(yaw) * aside, mc.player.y, mc.player.z + Math.cos(yaw) * ahead + Math.sin(yaw) * aside);
+        player.getSyncedData().update(10, (byte) 0x7F);  // every part of the skin shown
         mc.world.forceEntity(-2000 - name.hashCode() % 1000, player);
+    }
+
+    /** A skin made up here. Every pixel has its own shade, so one in the wrong place shows. */
+    static void skin(Minecraft mc, String name, String pixels, boolean slim) {
+        BufferedImage image = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        for (int v = 0; v < 64; v++) {
+            for (int u = 0; u < 64; u++) {
+                boolean outer = v < 16 ? u >= 32 : v >= 32 && v < 48 || v >= 48 && (u < 16 || u >= 48);
+                int check = (u + v) % 2 * 18;
+                int colour = outer ? 0xFF000000 | 40 + u * 3 << 16 | 60 + check << 8 | 60 + v * 3 : 0xFF000000 | 205 - check << 16 | 180 - check << 8 | 160 - check;
+                boolean drawn = switch (pixels) {
+                    case "full", "glass" -> true;
+                    // A brim, goggles, a badge, a belt and cuffs.
+                    default -> v < 8 ? u >= 40 && u < 48 && v > 1 : v < 16 ? v == 8 || v == 12 && u > 32 && (u < 43 || u > 44)
+                            : v < 48 ? v == 46 || v == 38 && u > 20 && u < 23 || v == 37 && u == 21 : v > 61;
+                };
+                if (outer && pixels.equals("glass")) colour = colour & 0xFFFFFF | 0x80000000;
+                if (!outer || drawn) image.setRGB(u, v, colour);
+            }
+        }
+        Identifier id = new Identifier("gooseify-dev", "skin/" + name + pixels + slim);
+        HttpTexture texture = new HttpTexture(new File("nothing"), "", DefaultSkinUtils.getDefaultSkin(), null) {
+            @Override
+            protected void download() {
+            }
+        };
+        mc.getTextureManager().register(id, texture);
+        texture.setImage(image);
+        GameProfile who = new GameProfile(name.equals("me") ? mc.player.getUuid() : uuid(name), name);
+        Map<UUID, PlayerInfo> online = ((PlayNetworkHandlerAccessor) mc.getNetworkHandler()).dev$onlinePlayers();
+        PlayerInfoInvoker info = (PlayerInfoInvoker) online.computeIfAbsent(who.getId(), missing -> new PlayerInfo(who));
+        info.dev$setSkin(id);
+        info.dev$setModel(slim ? "slim" : "default");
     }
 
     private static RemoteClientPlayerEntity standing(Minecraft mc, String name) {

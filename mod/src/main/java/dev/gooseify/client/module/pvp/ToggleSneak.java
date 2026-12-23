@@ -14,12 +14,10 @@ public final class ToggleSneak extends Module {
     public ToggleSneak() {
         super("toggle-sneak", "Toggle sneak", "Tap once to keep sneaking", Icons.TOGGLE_RIGHT, Category.PVP, false);
         keywords("crouch shift togglesneak");
-        blockedOnHypixel("Hypixel hasn't said toggle sneak is allowed");
     }
 
     /** Whether Minecraft should treat the sneak key as held. */
     public boolean holding() {
-        if (blockedHere()) latch.set(false);
         return latch.held() && active() && mc.screen == null;
     }
 

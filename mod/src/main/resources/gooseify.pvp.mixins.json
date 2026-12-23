@@ -17,6 +17,7 @@
     "GameGuiMixin",
     "GameMenuScreenMixin",
     "GameRendererMixin",
+    "HttpTextureMixin",
     "HumanoidModelMixin",
     "ItemEntityRendererMixin",
     "ItemInHandRendererMixin",
@@ -27,17 +28,24 @@
     "LivingEntityRendererMixin",
     "LocalClientPlayerEntityMixin",
     "MinecraftMixin",
+    "ModelBoxAccessor",
+    "ModelPartAccessor",
     "MouseMixin",
     "ParticleManagerMixin",
     "PlayerInfoMixin",
+    "PlayerModelMixin",
     "PlayerRendererMixin",
     "PlayerTabOverlayAccessor",
     "PlayerTabOverlayMixin",
+    "PrimedTntRendererMixin",
     "ScreenMixin",
+    "ScreenshotMixin",
     "TextRendererMixin",
     "ToastGuiMixin",
     "WorldMixin",
     "WorldRendererMixin"
   ],
-  "injectors": { "defaultRequire": 1 }
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

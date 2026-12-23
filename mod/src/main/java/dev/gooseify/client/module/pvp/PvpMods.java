@@ -9,6 +9,7 @@ public final class PvpMods {
     public static final OldAnimations OLD_ANIMATIONS = add(new OldAnimations());
     public static final Crosshair CROSSHAIR = add(new Crosshair());
     public static final Hitboxes HITBOXES = add(new Hitboxes());
+    public static final TntTimer TNT_TIMER = add(new TntTimer());
 
     public static final Zoom ZOOM = add(new Zoom());
     public static final BlockOutline BLOCK_OUTLINE = add(new BlockOutline());
@@ -19,6 +20,7 @@ public final class PvpMods {
     public static final HurtCamera HURT_CAMERA = add(new HurtCamera());
     public static final ViewBobbing VIEW_BOBBING = add(new ViewBobbing());
     public static final Overlays OVERLAYS = add(new Overlays());
+    public static final SkinLayers SKIN_LAYERS = add(new SkinLayers());
     public static final Nametags NAMETAGS = add(new Nametags());
     public static final PlayerList PLAYER_LIST = add(new PlayerList());
     public static final Titles TITLES = add(new Titles());
@@ -31,9 +33,14 @@ public final class PvpMods {
 
     public static final Chat CHAT = add(new Chat());
     public static final ChatFilter CHAT_FILTER = add(new ChatFilter());
+    public static final Screenshots SCREENSHOTS = add(new Screenshots());
     public static final Tooltips TOOLTIPS = add(new Tooltips());
     public static final NickHider NICK_HIDER = add(new NickHider());
     public static final InterfaceTweaks INTERFACE = add(new InterfaceTweaks());
+    public static final DiscordStatus DISCORD_STATUS = new DiscordStatus();
+    static {
+        if (!DiscordStatus.application().isEmpty()) add(DISCORD_STATUS);
+    }
     public static final Performance PERFORMANCE = add(new Performance());
 
     private PvpMods() {

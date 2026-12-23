@@ -5,6 +5,7 @@ import dev.gooseify.client.config.Config;
 import dev.gooseify.client.hud.Hud;
 import dev.gooseify.client.hypixel.StatsEngine;
 import dev.gooseify.client.module.Modules;
+import dev.gooseify.client.module.pvp.PvpMods;
 import dev.gooseify.client.ui.HomeScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
@@ -31,6 +32,7 @@ public class MinecraftMixin {
     @Inject(method = "shutdown", at = @At("HEAD"))
     private void gooseify$close(CallbackInfo ci) {
         Config.close();
+        PvpMods.SCREENSHOTS.finish();
         StatsEngine.stop();
     }
 

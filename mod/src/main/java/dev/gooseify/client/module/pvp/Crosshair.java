@@ -48,7 +48,7 @@ public final class Crosshair extends HudModule {
     private final Toggle outline = toggle("outline", "Outline", true).group("Colour").when(() -> !blend.on());
     private final Colour outlineColour = colour("outline-colour", "Outline colour", 0xB3000000).group("Colour").when(() -> !blend.on() && outline.on());
     private final Toggle aiming = toggle("aiming", "Change on a player", false).group("Colour").when(() -> !blend.on())
-            .about("When you can hit the player you're looking at. Off on Hypixel, which hasn't said it's allowed");
+            .about("When you can hit the player you're looking at. Off on Hypixel, which doesn't allow showing who's in range");
     private final Colour aimingColour = colour("aiming-colour", "Colour on a player", 0xFFE5484D).group("Colour").when(() -> !blend.on() && aiming.on());
     private final Toggle hideInThirdPerson = toggle("hide-third-person", "Hide in third person", true).group("When it shows");
 
