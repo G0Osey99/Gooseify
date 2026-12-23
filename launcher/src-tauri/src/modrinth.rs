@@ -421,6 +421,7 @@ impl Modrinth<'_> {
             .join(&name);
         let item = Item {
             url: file.url.clone(),
+            mirror: None,
             path: path.clone(),
             checksum: Checksum::Sha512(file.hashes.sha512.clone()),
             size: file.size,

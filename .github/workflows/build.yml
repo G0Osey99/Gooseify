@@ -63,6 +63,7 @@ jobs:
             mod/build/libs/*.jar
             mod/build/harness/*.jar
             channel/client.json
+            channel/files/*
           if-no-files-found: error
 
   launcher:
@@ -236,4 +237,5 @@ jobs:
         run: |
           cp "mod-files/mod/build/libs/gooseify-${TAG#v}.jar" release/
           cp mod-files/channel/client.json release/built-client.json
+          cp mod-files/channel/files/* release/
           gh release create "$TAG" release/* --verify-tag --prerelease --title "Gooseify $TAG (being tested)" --notes-file "docs/releases/$TAG.md"

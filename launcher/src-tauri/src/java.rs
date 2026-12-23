@@ -35,6 +35,7 @@ pub fn runtime(paths: &Paths, build: &JavaBuild, platform: Platform) -> Runtime 
         marker: home.join(".complete"),
         archive: Item {
             url: build.url.clone(),
+            mirror: None,
             path: paths.cache().join(format!("java.{name}")),
             checksum: Checksum::Sha256(build.sha256.clone()),
             size: build.size,

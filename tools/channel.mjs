@@ -6,13 +6,15 @@
 //
 // The second form is what a release does: everything else stays pinned as it was committed.
 //
-// Mods are downloaded here only to check their hashes; nothing is stored or redistributed.
+// Mods are downloaded here only to check their hashes; nothing is stored or redistributed. The one file each release does
+// carry a copy of is CARRIED, which goes in channel/files.
 
 import { createHash } from 'node:crypto'
-import { readFile, writeFile, rename } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const OUT = fileURLToPath(new URL('../channel/client.json', import.meta.url))
+const FILES = fileURLToPath(new URL('../channel/files', import.meta.url))
 const AGENT = 'gooseify-channel-tool'
 const MINECRAFT = '1.8.9'
 const LOADER = '0.20.1'
@@ -28,6 +30,14 @@ const NEWER = [
   'org.apache.logging.log4j:log4j-core:2.25.6',
   'org.apache.logging.log4j:log4j-slf4j2-impl:2.25.6',
 ]
+
+// Ornithe lists this one for the log4j that Minecraft came with. Ours is newer and our log format is our own, and its
+// other classes, Mojang's list of blocked servers, are in Mojang's netty as well. It's not ours to carry, either.
+const UNUSED = 'net.ornithemc:log4j-patch'
+
+// Every install needs this, and only Ornithe's small site has it. Its licence is CC0, so each release carries a copy,
+// and the site is the second address.
+const CARRIED = 'net.ornithemc:calamus-intermediary-gen2'
 
 // The whole choice of mods. `licence` is what was reviewed: a change stops the run.
 const MODS = [
@@ -108,7 +118,7 @@ async function loader() {
     version: LOADER,
     mainClass: profile.mainClass,
     jvmArgs: profile.arguments?.jvm ?? [],
-    libraries: await Promise.all([...profile.libraries, ...upgrades].map(async (l) => library(await newest(l)))),
+    libraries: await Promise.all([...profile.libraries, ...upgrades].filter((l) => artifact(l.name) !== UNUSED).map(async (l) => library(await newest(l)))),
   }
 }
 
@@ -198,6 +208,25 @@ async function gooseify(previous) {
   return { ...entry, url, sha512: digest('sha512', data), size: data.length }
 }
 
+/** Fetches the file a release carries a copy of, and gives the entry that points at that copy first. */
+async function carry(entry, version) {
+  if (artifact(entry.name) !== CARRIED) return entry
+  const site = entry.mirror ?? entry.url
+  const file = entry.path.split('/').at(-1)
+  const data = await bytes(site)
+  if (digest('sha1', data) !== entry.sha1) throw new Error(`${site} does not match its hash`)
+  await mkdir(FILES, { recursive: true })
+  await writeFile(`${FILES}/${file}`, data)
+  return { ...entry, url: `https://github.com/${REPO}/releases/download/v${version}/${file}`, mirror: site }
+}
+
+/** What a release does: everything stays pinned as it was, but for our own mod and the file we carry. */
+async function release() {
+  const mods = previous.mods.map((m) => (m.id === 'gooseify' ? ours : m))
+  const libraries = await Promise.all(previous.loader.libraries.map((l) => carry(l, ours.version)))
+  return { ...previous, sequence, loader: { ...previous.loader, libraries }, mods }
+}
+
 async function previousManifest() {
   try {
     return JSON.parse(await readFile(OUT, 'utf8'))
@@ -227,9 +256,7 @@ async function everything() {
   }
 }
 
-const manifest = process.argv.includes('--only-gooseify')
-  ? { ...previous, sequence, mods: previous.mods.map((m) => (m.id === 'gooseify' ? ours : m)) }
-  : await everything()
+const manifest = process.argv.includes('--only-gooseify') ? await release() : await everything()
 await writeFile(`${OUT}.tmp`, `${JSON.stringify(manifest, null, 2)}\n`)
 await rename(`${OUT}.tmp`, OUT)
 console.log(`wrote ${OUT}: Gooseify ${ours.version}, ${manifest.mods.length} mods, Java ${manifest.java.platforms['macos-arm64'].release}`)
