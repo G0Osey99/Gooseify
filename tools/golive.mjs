@@ -43,16 +43,6 @@ const { compare } = new Intl.Collator('en', { numeric: true })
 /** Whether version `a` comes before `b`: beta.9 before beta.10, and 1.0.0-beta.10 before 1.0.0. */
 const before = (a, b) => compare(...[a, b].map((v) => (v.includes('-') ? v : `${v}-z`))) < 0
 
-/**
- * The releases that get this version's list. `releases` is in GitHub's order, which isn't always newest first: from the
- * same day, beta.10 comes below beta.9. So a new version's list also goes on the older ones above it, and one that was
- * live before goes on everything above it, to go back.
- */
-export function targets(releases, release) {
-  const above = releases.slice(0, releases.indexOf(release)).filter(isLive)
-  return [...(isLive(release) ? above : above.filter((r) => before(r.tag_name, release.tag_name))), release]
-}
-
 async function prepare(version, folder) {
   mkdirSync(folder, { recursive: true })
   const tag = `v${version}`
@@ -65,8 +55,9 @@ async function prepare(version, folder) {
     if (!found) throw new Error(`${from.tag_name} has no ${name}`)
     return Buffer.from(await (await github(found.url, { headers: { accept: 'application/octet-stream' } })).arrayBuffer())
   }
+  const mod = (list) => list.mods.find((m) => m.id === 'gooseify')
   const list = JSON.parse(await download(release, asset(release, BUILT) ? BUILT : 'client.json'))
-  const ours = list.mods.find((m) => m.id === 'gooseify')
+  const ours = mod(list)
   if (ours.version !== version) throw new Error(`The list in ${tag} is for ${ours.version}`)
   // The files that players get from the release itself: our mod, and what we carry a copy of.
   const carried = (list.loader?.libraries ?? []).filter((l) => l.mirror)
@@ -76,6 +67,16 @@ async function prepare(version, folder) {
   }
   writeFileSync(join(folder, 'client.json'), `${JSON.stringify({ ...list, sequence: Math.floor(Date.now() / 1000) }, null, 2)}\n`)
   writeFileSync(join(folder, 'notes.md'), release.body ?? '')
+
+  // GitHub's order isn't always newest first: from the same day, beta.10 comes below beta.9. So a new version's list
+  // also goes on the releases above it, unless they offer a newer one. Going back replaces those too. The version's own
+  // release comes last, so that a run that fails halfway can be started again.
+  const targets = []
+  for (const above of releases.slice(0, releases.indexOf(release)).filter(isLive)) {
+    const offered = mod(JSON.parse(await download(above, 'client.json'))).version
+    if (isLive(release) || !before(version, offered)) targets.push(above)
+  }
+  targets.push(release)
 
   // Beta 6 and older don't have all three, as they can't update themselves.
   const missing = Object.values(archives(version)).filter((name) => !asset(release, name))
@@ -91,7 +92,7 @@ async function prepare(version, folder) {
     updates: files.length > 0,
     unsigned,
     release: release.id,
-    targets: targets(releases, release).map((r) => ({ id: r.id, tag: r.tag_name })),
+    targets: targets.map((r) => ({ id: r.id, tag: r.tag_name })),
   }
   if (plan.first && !plan.updates) throw new Error(`${tag} has no ${missing.join(' or ')}, which launchers update from`)
   writeFileSync(join(folder, 'plan.json'), `${JSON.stringify(plan, null, 2)}\n`)
