@@ -41,6 +41,13 @@ public final class Menu extends GooseScreen {
         open();
     }
 
+    /** Opens at the grid of mods, wherever it was last. For buttons that say so; its key goes back to where it was. */
+    public static void openMods(Screen back) {
+        current = MODS;
+        MODS.home();
+        Minecraft.getInstance().openScreen(new Menu(back));
+    }
+
     /** Opens straight at one module's settings. */
     public static void openAt(Module module, Screen back) {
         current = MODS;

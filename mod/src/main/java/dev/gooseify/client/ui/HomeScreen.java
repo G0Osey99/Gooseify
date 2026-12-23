@@ -49,7 +49,7 @@ public final class HomeScreen extends GooseScreen {
         if (row(ui, "worlds", "Singleplayer", Icons.USER, x, y, 42, false)) minecraft.openScreen(new SelectWorldScreen(this));
         y += 58;
         float each = (W - 16) / 3;
-        if (ui.button("mods", "Mods", x, y, each, 38, Ui.Style.PLAIN)) minecraft.openScreen(new Menu(this));
+        if (ui.button("mods", "Mods", x, y, each, 38, Ui.Style.PLAIN)) Menu.openMods(this);
         if (ui.button("options", "Options", x + each + 8, y, each, 38, Ui.Style.PLAIN)) minecraft.openScreen(new OptionsScreen(this, minecraft.options));
         if (ui.button("quit", "Quit", x + (each + 8) * 2, y, each, 38, Ui.Style.PLAIN)) minecraft.stop();
 

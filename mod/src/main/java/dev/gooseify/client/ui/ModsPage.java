@@ -36,6 +36,14 @@ final class ModsPage implements Page {
         open = module;
     }
 
+    /** All of the mods, with no search or filter. */
+    void home() {
+        open = null;
+        search = "";
+        category = null;
+        onlyOn = false;
+    }
+
     /** Steps back from a mod to the grid, or clears the search. False if there was nothing to step back from. */
     boolean back() {
         if (open != null) {

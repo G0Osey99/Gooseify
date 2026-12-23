@@ -167,7 +167,7 @@ public final class HudEditor extends GooseScreen {
         c.text(c.fit(hint, 222, 12.5f, Weight.MEDIUM), x + 14, y + BAR_H / 2, 12.5f, Theme.SOFT);
         float right = x + BAR_W - 8, by = y + 8;
         if (ui.button("done", "Done", right - 68, by, 68, 32, Ui.Style.ACCENT)) close();
-        if (ui.button("mods", "Mods", Icons.LAYOUT_GRID, right - 164, by, 90, 32, Ui.Style.PLAIN, true)) minecraft.openScreen(new Menu(null));
+        if (ui.button("mods", "Mods", Icons.LAYOUT_GRID, right - 164, by, 90, 32, Ui.Style.PLAIN, true)) Menu.openMods(null);
         if (ui.iconButton("undo", Icons.UNDO_2, "Undo", right - 202, by, 32, undo.isEmpty() ? Theme.DISABLED : Theme.SOFT)) undo();
     }
 

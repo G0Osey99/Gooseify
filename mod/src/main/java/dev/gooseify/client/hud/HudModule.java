@@ -37,9 +37,14 @@ public abstract class HudModule extends Module {
 
     /** Adds the usual style settings. Call it last in the constructor. */
     protected final void styled() {
+        styled(true);
+    }
+
+    /** ourFont: false when the text is in the game's font, which has no weight or label colour to choose. */
+    protected final void styled(boolean ourFont) {
         ownStyle = toggle("own-style", "Its own style", false).group("Style").about("Otherwise it follows HUD style in Settings");
         style = new HudStyle("style-", "Style", ownStyle::on);
-        for (Setting<?> setting : style.settings()) add(setting);
+        for (Setting<?> setting : ourFont ? style.settings() : style.boxSettings()) add(setting);
     }
 
     public final HudStyle style() {

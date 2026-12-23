@@ -35,7 +35,7 @@ import java.util.stream.Stream;
  * module and where its HUD sits. Everything is written to a temporary file first, so a crash can't leave half a file.
  */
 public final class Config {
-    private static final int VERSION = 1;
+    private static final int VERSION = Migration.VERSION;
     private static final long QUIET = 1500;  // save this long after the last change
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path ROOT = FabricLoader.getInstance().getConfigDir().resolve("gooseify");
@@ -201,6 +201,11 @@ public final class Config {
     }
 
     private static void loadModules(JsonObject json, boolean shared) {
+        try {
+            Migration.profile(json);
+        } catch (RuntimeException e) {
+            Gooseify.LOG.warn("Took an old profile as it is: {}", e.toString());
+        }
         JsonObject modules = object(json, "modules");
         for (Module module : Modules.all()) {
             JsonObject entry = object(modules, module.id);

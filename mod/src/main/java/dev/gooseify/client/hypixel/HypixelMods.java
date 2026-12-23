@@ -1,10 +1,13 @@
 package dev.gooseify.client.hypixel;
 
+import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
+import dev.gooseify.client.hud.HudModule;
 import dev.gooseify.client.module.Category;
 import dev.gooseify.client.module.Module;
 import dev.gooseify.client.module.Modules;
+import dev.gooseify.client.module.hud.Spots;
 import dev.gooseify.client.setting.Slider;
 import dev.gooseify.client.setting.Text;
 import dev.gooseify.client.setting.Toggle;
@@ -41,13 +44,6 @@ public final class HypixelMods {
         }
     }
 
-    static final class Tab extends Module {
-        Tab() {
-            super("tab-stats", "Stats in the player list", "Level and ratio by names", Icons.LAYOUT_LIST, Category.HYPIXEL, true);
-            keywords("tab fkdr stars");
-        }
-    }
-
     static final class Chat extends Module {
         final Toggle tags = toggle("tags", "Ratio before names", true).about("A coloured [FKDR] in front of each player's line. Point at it for more");
         final Toggle hubs = toggle("hubs", "In hubs too", false).when(tags::on).about("Uses up lookups, so your next lobby can load slower");
@@ -63,7 +59,8 @@ public final class HypixelMods {
         }
     }
 
-    static final class Alerts extends Module {
+    /** Where every notice shows, not only the ones it switches. */
+    public static final class Alerts extends HudModule {
         private static final int[] POTIONS = {StatusEffect.SPEED.id, StatusEffect.STRENGTH.id, StatusEffect.JUMP_BOOST.id, StatusEffect.INVISIBILITY.id};
         private static final int WARN_TICKS = 100, FEW_ARROWS = 5;
 
@@ -72,7 +69,7 @@ public final class HypixelMods {
         private int arrows;
 
         Alerts() {
-            super("alerts", "Alerts", "Beds, traps, tagged players", Icons.BELL, Category.HYPIXEL, true);
+            super("alerts", "Alerts", "Beds, traps, tagged players", Icons.BELL, Category.HYPIXEL, true, Spots.alerts());
             keywords("notification bed trap cheater sniper party");
             kind(NoticeKind.TAGGED, "Tagged players in your lobby", true);
             kind(NoticeKind.PARTY, "Parties joining your lobby", true);
@@ -88,6 +85,19 @@ public final class HypixelMods {
             Toggle toggle = toggle(kind.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'), name, on);
             kinds.put(kind, toggle);
             return toggle;
+        }
+
+        /** Only for the HUD editor and the preview: the real ones go above everything, screens included. */
+        @Override
+        public boolean layout(Canvas c, boolean sample) {
+            width = Notices.WIDTH;
+            height = Notices.HEIGHT;
+            return sample;
+        }
+
+        @Override
+        public void draw(Canvas c, boolean sample) {
+            Notices.drawSample(c);
         }
 
         Set<NoticeKind> chosen() {
@@ -163,10 +173,8 @@ public final class HypixelMods {
     static final Resources RESOURCES = new Resources();
     static final Upgrades UPGRADES = new Upgrades();
     static final QuestsHud QUESTS = new QuestsHud();
-    static final Tab TAB = new Tab();
-    public static final NametagStats NAMETAGS = new NametagStats();
     static final Chat CHAT = new Chat();
-    static final Alerts ALERTS = new Alerts();
+    public static final Alerts ALERTS = new Alerts();
     public static final Quickplay QUICKPLAY = new Quickplay();
     static final AutoGg AUTO_GG = new AutoGg();
     static final Requeue REQUEUE = new Requeue();
@@ -176,7 +184,7 @@ public final class HypixelMods {
 
     public static void register() {
         for (Module module : new Module[]{STATS, TABLE, SESSION, GAME, HEIGHT_LIMIT, RESOURCES, UPGRADES, QUESTS,
-                TAB, NAMETAGS, CHAT, ALERTS, QUICKPLAY, AUTO_GG, REQUEUE}) Modules.add(module);
+                CHAT, ALERTS, QUICKPLAY, AUTO_GG, REQUEUE}) Modules.add(module);
         Menu.addPage(QUICKPLAY.page());
         Menu.addPage(new StatsPage());
     }

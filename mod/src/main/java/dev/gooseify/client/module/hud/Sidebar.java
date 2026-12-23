@@ -3,9 +3,8 @@ package dev.gooseify.client.module.hud;
 import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.hud.HudModule;
+import dev.gooseify.client.hud.HudStyle;
 import dev.gooseify.client.module.Category;
-import dev.gooseify.client.setting.Colour;
-import dev.gooseify.client.setting.Slider;
 import dev.gooseify.client.setting.Toggle;
 import dev.gooseify.client.util.GameText;
 import net.minecraft.client.render.TextRenderer;
@@ -22,20 +21,13 @@ import java.util.List;
 public final class Sidebar extends HudModule {
     /** Units to one pixel of Minecraft's font: the size it has at the normal interface size. */
     private static final float PIXEL = 2;
-    private static final int MOST = 15, LINE = 9, SIDE = 3, TITLE = 12, FOOT = 2;
+    private static final int MOST = 15, LINE = 9, SIDE = 4, TITLE = 13, FOOT = 2;
 
     private record Line(String text, String score, int scoreWidth) {
     }
 
     private final Toggle shown = toggle("show", "Show it on screen", true).about("Turned off, there is no scoreboard at all");
     private final Toggle numbers = toggle("numbers", "Red numbers", false);
-    private final Toggle shadow = toggle("shadow", "Text shadow", false);
-    private final Toggle background = toggle("background", "Background", true).group("Background");
-    private final Colour backgroundColour = colour("background-colour", "Colour", 0x73101011).group("Background").when(background::on);
-    private final Toggle titleBackground = toggle("title-background", "Title background", true).group("Background");
-    private final Colour titleColour = colour("title-colour", "Title colour", 0x59101011).group("Background").when(titleBackground::on);
-    private final Slider radius = slider("radius", "Corner radius", 5, 0, 12, 1).unit(" px").group("Background")
-            .when(() -> background.on() || titleBackground.on());
 
     private String title = "";
     private int titleWidth, inner;
@@ -46,6 +38,7 @@ public final class Sidebar extends HudModule {
         super("scoreboard", "Scoreboard", "Move and restyle the sidebar", Icons.LAYOUT_LIST, Category.HUD, true, Spots.scoreboard());
         keywords("sidebar numbers scores red hide");
         boxShownBy(shown);
+        styled(false);
     }
 
     @Override
@@ -113,20 +106,16 @@ public final class Sidebar extends HudModule {
 
     @Override
     public void draw(Canvas c, boolean sample) {
-        float titleHeight = TITLE * PIXEL, r = radius.asFloat();
-        if (background.on()) c.rect(0, 0, width, height, r, backgroundColour.argb());
-        if (titleBackground.on()) {
-            // Rounded where it meets the panel's corners, square where it meets the lines.
-            c.clip(0, 0, width, titleHeight);
-            c.rect(0, 0, width, background.on() ? titleHeight + r * 2 : titleHeight, r, titleColour.argb());
-            c.unclip();
-        }
+        HudStyle style = style();
+        style.panel(c, 0, 0, width, height);
+        boolean shadow = style.shadow.on();
+        int colour = style.text.argb();
         GameText.draw(c, 0, 0, PIXEL, font -> {
-            font.draw(title, SIDE + (inner - titleWidth) / 2, 2, 0xFFFFFFFF, shadow.on());
+            font.draw(title, SIDE + (inner - titleWidth) / 2, 3, colour, shadow);
             int y = TITLE + 1;
             for (Line line : lines) {
-                font.draw(line.text, SIDE, y, 0xFFFFFFFF, shadow.on());
-                if (line.scoreWidth > 0) font.draw(line.score, SIDE + inner - line.scoreWidth, y, 0xFFFFFFFF, shadow.on());
+                font.draw(line.text, SIDE, y, colour, shadow);
+                if (line.scoreWidth > 0) font.draw(line.score, SIDE + inner - line.scoreWidth, y, colour, shadow);
                 y += LINE;
             }
         });

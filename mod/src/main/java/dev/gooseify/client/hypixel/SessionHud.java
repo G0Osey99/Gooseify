@@ -48,7 +48,7 @@ final class SessionHud extends PanelHud {
         if (!skywars && streak >= 0) detail += " \u00b7 WS " + streak;
         panel.header(Icons.TROPHY, bedwars ? "Session" : playing.title() + " session", detail);
 
-        Panel.Grid grid = panel.grid(new Panel.Grid(18, true, false, false, false));
+        Panel.Grid grid = panel.grid(new Panel.Grid(18, false, false, true, true));
         grid.row(null, Runs.of("Session", soft), Runs.of("Overall", soft));
         if (bedwars) {
             for (String row : rows.get()) {
@@ -76,15 +76,15 @@ final class SessionHud extends PanelHud {
 
     private void ratio(Panel.Grid grid, String label, double session, double overall, boolean played) {
         Runs mine = played ? Runs.of(Column.fixed(session), session >= overall ? Theme.GOOD : Theme.BAD) : Runs.of("-", Theme.DISABLED);
-        grid.row(Runs.of(label, style().text.argb()), mine, Runs.of(Column.fixed(overall), style().label.argb()));
+        grid.row(Runs.of(label, style().label.argb()), mine, Runs.of(Column.fixed(overall), style().label.argb()));
     }
 
     private void count(Panel.Grid grid, String label, int good, int bad) {
-        grid.row(Runs.of(label, style().text.argb()), Runs.of(good + " / " + bad, style().text.argb()).loose(), null);
+        grid.row(Runs.of(label, style().label.argb()), Runs.of(good + " / " + bad, style().text.argb()), null);
     }
 
     private void time(Panel.Grid grid, SessionView view, Playing playing) {
         SessionView.GameTime time = view.time().get(playing.mode().ordinal());
-        if (time.games() > 0) grid.row(Runs.of("Game time", style().text.argb()), Runs.of(clock(time.average()), style().text.argb()), Runs.of("average", style().label.argb()));
+        if (time.games() > 0) grid.row(Runs.of("Game time", style().label.argb()), Runs.of(clock(time.average()), style().text.argb()), Runs.of("average", style().label.argb()));
     }
 }

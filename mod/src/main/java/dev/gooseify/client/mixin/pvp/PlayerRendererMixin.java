@@ -2,7 +2,7 @@ package dev.gooseify.client.mixin.pvp;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import dev.gooseify.client.hypixel.HypixelMods;
+import dev.gooseify.client.module.pvp.PvpMods;
 import net.minecraft.client.entity.living.player.ClientPlayerEntity;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.PlayerRenderer;
@@ -26,7 +26,7 @@ public abstract class PlayerRendererMixin extends LivingEntityRenderer<ClientPla
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/entity/LivingEntityRenderer;renderNameTag(Lnet/minecraft/entity/Entity;DDDLjava/lang/String;FD)V"))
     private void gooseify$stats(PlayerRenderer renderer, net.minecraft.entity.Entity entity, double x, double y, double z, String name, float scale, double distance, Operation<Void> original) {
         original.call(renderer, entity, x, y, z, name, scale, distance);
-        String line = HypixelMods.NAMETAGS.line(entity.getName());
+        String line = PvpMods.NAMETAGS.line(entity.getName());
         if (!line.isEmpty()) renderNameTag((ClientPlayerEntity) entity, line, x, y + GOOSEIFY$LINE, z, 64);
     }
 }

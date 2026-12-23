@@ -75,7 +75,7 @@ final class SnapshotBuilder {
                 hypixel.health(), hypixel.serviceStatus(), hypixel.keyMissing(), hypixel.keyRefused(), services.notes().unsaved());
     }
 
-    private LobbyRow row(String name) {
+    LobbyRow row(String name) {
         var stats = services.player(name);
         var mark = tab.mark(name);
         boolean self = name.equals(services.session().self());

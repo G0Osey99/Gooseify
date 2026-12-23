@@ -23,6 +23,6 @@ public abstract class GameMenuScreenMixin extends Screen {
 
     @Inject(method = "buttonClicked", at = @At("HEAD"))
     private void gooseify$openMenu(ButtonWidget button, CallbackInfo ci) {
-        if (button.id == GOOSEIFY$MODS) minecraft.openScreen(new Menu(this));
+        if (button.id == GOOSEIFY$MODS) Menu.openMods(this);
     }
 }

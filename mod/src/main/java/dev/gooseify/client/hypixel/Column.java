@@ -23,7 +23,7 @@ import static dev.gooseify.core.stats.GameMode.BEDWARS;
 import static dev.gooseify.core.stats.GameMode.DUELS;
 import static dev.gooseify.core.stats.GameMode.SKYWARS;
 
-/** What the player table can show about someone. */
+/** What the player table and Gooseify's player list can show about someone. */
 enum Column {
     SEEN("Seen", "Games you've played together before"),
     STARS("Stars", "Level", BEDWARS, SKYWARS),
@@ -112,6 +112,21 @@ enum Column {
         };
     }
 
+    /** A row of a table. Someone without figures has the reason where those would start. */
+    static Runs[] cells(List<Column> columns, LobbyRow row, Playing now, Settings settings, HudStyle style) {
+        Runs[] cells = new Runs[columns.size()];
+        for (int i = 0; i < cells.length; i++) cells[i] = columns.get(i).cell(row, now, settings, style);
+        int first = !columns.isEmpty() && columns.getFirst() == SEEN ? 1 : 0;
+        if (first == cells.length) return cells;
+        PlayerStats s = row.stats();
+        if (s.state() == PlayerStats.State.NICKED) cells[first] = new Runs().add("Nick", Theme.BAD, 0, Runs.Mark.BADGE).loose();
+        else if (s.state() == PlayerStats.State.ERROR) {
+            String error = s.error().isEmpty() ? "Lookup failed" : Character.toUpperCase(s.error().charAt(0)) + s.error().substring(1);
+            cells[first] = Runs.of(error, style.label.argb()).loose();
+        }
+        return cells;
+    }
+
     private static Runs tags(PlayerStats s) {
         Runs runs = new Runs();
         for (Tag tag : s.tags()) runs.add(tag.shortText() + (tag.verified() ? "" : "?"), 0xFF000000 | tag.color(), runs.isEmpty() ? 0 : 5);
@@ -140,7 +155,7 @@ enum Column {
         return Runs.of(String.format(Locale.ROOT, "%,d", value), colour);
     }
 
-    private static Runs ping(int ms) {
+    static Runs ping(int ms) {
         return Runs.of(ms + " ms", ms < 80 ? Theme.GOOD : ms < 150 ? Theme.THREAT[2] : Theme.BAD);
     }
 

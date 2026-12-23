@@ -40,6 +40,11 @@ public final class HudStyle {
         return List.of(panel, background, radius, outline, outlineColour, text, label, shadow, bold);
     }
 
+    /** Without the ones about our own font, for a HUD whose words come in the game's. */
+    public List<Setting<?>> boxSettings() {
+        return List.of(panel, background, radius, outline, outlineColour, shadow);
+    }
+
     public Weight weight() {
         return bold.on() ? Weight.STRONG : Weight.MEDIUM;
     }
@@ -56,6 +61,11 @@ public final class HudStyle {
 
     /** Text with this style's shadow and weight. Returns its width. */
     public float write(Canvas c, String line, float x, float centreY, float size, int argb) {
-        return shadow.on() ? c.shadowText(line, x, centreY, size, weight(), argb) : c.text(line, x, centreY, size, weight(), argb);
+        return write(c, line, x, centreY, size, weight(), argb);
+    }
+
+    /** The same in a weight of its own, for headings. */
+    public float write(Canvas c, String line, float x, float centreY, float size, Weight weight, int argb) {
+        return shadow.on() ? c.shadowText(line, x, centreY, size, weight, argb) : c.text(line, x, centreY, size, weight, argb);
     }
 }

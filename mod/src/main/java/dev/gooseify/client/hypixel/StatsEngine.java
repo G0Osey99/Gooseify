@@ -3,6 +3,7 @@ package dev.gooseify.client.hypixel;
 import dev.gooseify.client.Gooseify;
 import dev.gooseify.client.config.Config;
 import dev.gooseify.client.gfx.Icons;
+import dev.gooseify.client.module.pvp.PvpMods;
 import dev.gooseify.client.ui.Menu;
 import dev.gooseify.client.ui.Notices;
 import dev.gooseify.client.util.Server;
@@ -208,7 +209,7 @@ public final class StatsEngine {
 
     /** A name in the player list, with stats if there are any. Asked for many times a frame, so it's remembered. */
     public static String tabName(String name, String shown) {
-        if (!running() || !HypixelMods.TAB.isOn() || name == null) return shown;
+        if (!running() || !PvpMods.PLAYER_LIST.addsStats() || name == null) return shown;
         return TAB_NAMES.computeIfAbsent(name, n -> core.tabName(n, shown).orElse(shown));
     }
 }

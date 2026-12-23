@@ -40,6 +40,15 @@ final class Runs {
         return this;
     }
 
+    /** Another's pieces after these. */
+    Runs add(Runs other, float gap) {
+        for (int i = 0; i < other.runs.size(); i++) {
+            Run run = other.runs.get(i);
+            runs.add(i == 0 ? new Run(run.text, run.colour, run.gap + gap, run.mark) : run);
+        }
+        return this;
+    }
+
     /** Where a figure goes while it's being looked up. */
     Runs bar() {
         return add("", 0x14EDEDED, 0, Mark.BAR);

@@ -44,7 +44,7 @@ class SpotsTest {
         hud("Memory", Spots.memory(), 108, 22);
         hud("Resource pack", Spots.pack(), 220, 28);
         // Fifteen lines under the title, the most there can be.
-        hud("Scoreboard", Spots.scoreboard(), 300, (12 + 15 * 9 + 2) * 2);
+        hud("Scoreboard", Spots.scoreboard(), 304, (13 + 15 * 9 + 2) * 2);
         hud("Keystrokes", Spots.keystrokes(), 92, 110);
         hud("Combo", Spots.combo(), 84, 22);
         hud("Reach", Spots.reach(), 96, 22);
