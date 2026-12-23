@@ -1,12 +1,15 @@
 //! One function per entry in `ipc.ts`.
 
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
+use tokio::sync::watch;
 
 use crate::auth::Account;
 use crate::channel::{self, Source};
@@ -23,6 +26,9 @@ use crate::ping::{self, ServerStatus};
 use crate::settings::{total_memory_mb, Settings};
 
 type App<'a> = State<'a, Arc<Game>>;
+
+/// How long a launcher update may go without anything arriving. The updater itself would wait forever.
+const PATIENCE: Duration = Duration::from_secs(60);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -319,10 +325,39 @@ async fn find_update(app: &AppHandle, game: &Game) -> Result<Option<Update>> {
     let updater = app
         .updater_builder()
         .pubkey(source.public_key)
+        .timeout(PATIENCE)
         .endpoints(vec![list])
         .and_then(tauri_plugin_updater::UpdaterBuilder::build)
         .map_err(update_failed)?;
-    updater.check().await.map_err(update_failed)
+    let mut update = updater.check().await.map_err(update_failed)?;
+    if let Some(update) = &mut update {
+        // It would limit the whole download, however well that goes. `attended` watches it instead.
+        update.timeout = None;
+    }
+    Ok(update)
+}
+
+/// Runs a download until it's done, the player stops it, or nothing has `arrived` for as long as `patience`.
+/// Gives nothing when it was stopped.
+async fn attended<T>(
+    download: impl Future<Output = Result<T>>,
+    mut arrived: watch::Receiver<u64>,
+    mut stop: watch::Receiver<bool>,
+    patience: Duration,
+) -> Result<Option<T>> {
+    let silence = async {
+        while matches!(
+            tokio::time::timeout(patience, arrived.changed()).await,
+            Ok(Ok(()))
+        ) {}
+    };
+    tokio::select! {
+        done = download => done.map(Some),
+        _ = stop.wait_for(|stop| *stop) => Ok(None),
+        () = silence => Err(AppError::download(
+            "The launcher update stopped arriving. Try it again under Settings, Updates",
+        )),
+    }
 }
 
 #[tauri::command]
@@ -342,27 +377,63 @@ struct UpdateProgress {
 #[tauri::command]
 pub async fn update_install(app: AppHandle, game: App<'_>) -> Result<()> {
     // Installing ends this program, so nothing may start before it's done.
-    let _hold = game.hold()?;
-    let Some(update) = find_update(&app, &game).await? else {
+    let hold = game.hold()?;
+    // Kept here to the end: `attended` takes a dropped sender for silence.
+    let (arrived, heard) = watch::channel(0);
+    let download = async {
+        let Some(update) = find_update(&app, &game).await? else {
+            return Ok(None);
+        };
+        let progress = |chunk: usize, total: Option<u64>| {
+            arrived.send_modify(|done| *done += chunk as u64);
+            let done = *arrived.borrow();
+            let total = total.unwrap_or(done);
+            let _ = app.emit("update-progress", UpdateProgress { done, total });
+        };
+        let file = update.download(progress, || {}).await;
+        Ok(Some((update, file.map_err(update_failed)?)))
+    };
+    let ready = attended(download, heard, hold.stop.clone(), PATIENCE).await?;
+    let Some((update, file)) = ready.flatten() else {
         return Ok(());
     };
-    let mut done = 0;
-    let events = app.clone();
-    let progress = move |chunk: usize, total: Option<u64>| {
-        done += chunk as u64;
-        let total = total.unwrap_or(done);
-        let _ = events.emit("update-progress", UpdateProgress { done, total });
-    };
-    update
-        .download_and_install(progress, || {})
-        .await
-        .map_err(update_failed)?;
+    update.install(file).map_err(|error| {
+        AppError::unknown(
+            "The launcher update couldn't be installed",
+            format!("{error}. Download it from the website instead"),
+        )
+    })?;
     app.restart()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn an_update_is_given_up_when_nothing_arrives_but_not_when_it_is_slow() {
+        const SHORT: Duration = Duration::from_millis(200);
+        let (arrived, heard) = watch::channel(0);
+        let (stopping, stop) = watch::channel(false);
+        let never = std::future::pending::<Result<()>>;
+
+        let slow = async {
+            for _ in 0..6 {
+                tokio::time::sleep(SHORT / 4).await;
+                arrived.send_modify(|done| *done += 1);
+            }
+            Ok("all of it")
+        };
+        let done = attended(slow, heard.clone(), stop.clone(), SHORT).await;
+        assert_eq!(done, Ok(Some("all of it")));
+
+        let stalled = attended(never(), heard.clone(), stop.clone(), SHORT).await;
+        assert_eq!(stalled.unwrap_err().code, "download");
+
+        stopping.send(true).unwrap();
+        let stopped = attended(never(), heard, stop, Duration::from_secs(60)).await;
+        assert_eq!(stopped, Ok(None));
+    }
 
     #[test]
     fn only_https_links_are_opened() {

@@ -35,7 +35,7 @@ use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::error::Result;
-use crate::game::{Game, GameState, Host};
+use crate::game::{Game, GameState, Host, Warning};
 use crate::gamelog::LogLine;
 use crate::paths::Paths;
 use crate::settings::AfterLaunch;
@@ -74,6 +74,10 @@ impl Host for Window {
 
     fn log(&self, lines: &[LogLine]) {
         let _ = self.0.emit("game-log", lines);
+    }
+
+    fn warning(&self, warning: &Warning) {
+        let _ = self.0.emit("game-warning", warning);
     }
 
     // "Quit" hides until the game closes: leaving at once would lose the log and crash report.

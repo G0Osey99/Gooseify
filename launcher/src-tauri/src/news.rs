@@ -32,10 +32,17 @@ struct Release {
     html_url: String,
     draft: bool,
     prerelease: bool,
+    assets: Vec<Asset>,
 }
 
+#[derive(Deserialize)]
+struct Asset {
+    name: String,
+}
+
+/// Nothing for one that isn't out: players can't get it before it has the file `channel` looks for.
 fn item(release: Release) -> Option<NewsItem> {
-    if release.draft {
+    if release.draft || !release.assets.iter().any(|a| a.name == "client.json") {
         return None;
     }
     let version = release.tag_name.trim_start_matches('v').to_owned();
@@ -104,11 +111,18 @@ mod tests {
     async fn releases_become_news_and_are_cached() {
         let server = MockServer::start().await;
         let release = |tag: &str, draft: bool, prerelease: bool| {
+            let list = if tag == "v1.4.0" {
+                "built-client.json"
+            } else {
+                "client.json"
+            };
             json!({"tag_name": tag, "name": "", "body": "notes", "published_at": "2026-01-01",
-                   "html_url": "https://x", "draft": draft, "prerelease": prerelease})
+                   "html_url": "https://x", "draft": draft, "prerelease": prerelease,
+                   "assets": [{"name": list}]})
         };
         Mock::given(wiremock::matchers::any())
             .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                release("v1.4.0", false, true), // still being tested
                 release("v1.3.0-beta.1", false, true),
                 release("v1.2.0", false, false),
                 release("v2", true, false)

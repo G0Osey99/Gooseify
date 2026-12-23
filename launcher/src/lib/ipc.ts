@@ -179,6 +179,7 @@ export interface Commands {
   game_state(): GameState
   /** Installs or updates what's missing, then starts the game. `server` joins it directly. */
   game_play(args: { server?: string }): void
+  /** Stops the download, the game or a launcher update. */
   game_stop(): void
   /** Checks every file against its hash and downloads what's wrong again. */
   game_repair(): void
@@ -226,13 +227,15 @@ export interface Commands {
 
   /** Null when the launcher is up to date. */
   update_check(): LauncherUpdate | null
-  /** Downloads, checks the signature, installs and restarts. */
+  /** Downloads, checks the signature, installs and restarts. Comes back when it was stopped or had nothing to do. */
   update_install(): void
 }
 
 export interface Events {
   'game-state': GameState
   'game-log': LogLine[]
+  /** Something the player should know, though the game goes on. */
+  'game-warning': { title: string; detail: string }
   /** While `browse_add` downloads. Bytes. */
   'add-progress': { id: string; done: number; total: number }
   'update-progress': { done: number; total: number }

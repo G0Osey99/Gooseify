@@ -199,6 +199,7 @@ mod tests {
             minecraft_version: "1.8.9".into(),
             mod_version: None,
             warnings: Vec::new(),
+            left_out: Vec::new(),
         }
     }
 

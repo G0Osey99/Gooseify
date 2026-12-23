@@ -20,6 +20,8 @@ pub struct Item {
     pub path: PathBuf,
     pub checksum: Checksum,
     pub size: u64,
+    /// The game runs without it, so the others go on when it can't be had.
+    pub optional: bool,
 }
 
 /// The items that aren't already on disk and correct.
@@ -49,18 +51,31 @@ pub struct Downloader<'a> {
 }
 
 impl Downloader<'_> {
-    /// Fetches every item, reporting the total bytes received so far.
-    pub async fn fetch_all(&self, items: &[Item], progress: &(dyn Fn(u64) + Sync)) -> Result<()> {
+    /// Fetches every item, reporting the total bytes received so far. Gives the paths of the optional ones that
+    /// couldn't be had.
+    pub async fn fetch_all(
+        &self,
+        items: &[Item],
+        progress: &(dyn Fn(u64) + Sync),
+    ) -> Result<Vec<PathBuf>> {
         let done = AtomicU64::new(0);
         let futures: Vec<_> = items
             .iter()
-            .map(|item| self.fetch(item, &done, progress))
+            .map(|item| async {
+                match self.fetch(item, &done, progress).await {
+                    Err(error) if item.optional && error.is_network() => {
+                        eprintln!("left out {}: {error}", item.path.display());
+                        Ok(Some(item.path.clone()))
+                    }
+                    outcome => outcome.map(|()| None),
+                }
+            })
             .collect();
-        stream::iter(futures)
+        let gone: Vec<Option<PathBuf>> = stream::iter(futures)
             .buffer_unordered(PARALLEL)
-            .try_collect::<Vec<()>>()
+            .try_collect()
             .await?;
-        Ok(())
+        Ok(gone.into_iter().flatten().collect())
     }
 
     async fn fetch(
@@ -147,10 +162,11 @@ mod tests {
             path: dir.join("sub/f"),
             checksum: Checksum::Sha1(hash.into()),
             size: 5,
+            optional: false,
         }
     }
 
-    async fn run(items: &[Item], dir: &std::path::Path) -> Result<()> {
+    async fn run(items: &[Item], dir: &std::path::Path) -> Result<Vec<PathBuf>> {
         let cache = VerifiedCache::load(dir.join("cache.json"));
         let http = reqwest::Client::new();
         let downloader = Downloader {
@@ -192,6 +208,36 @@ mod tests {
         let items = [item(&server, dir.path(), HELLO)];
         assert_eq!(run(&items, dir.path()).await.unwrap_err().code, "download");
         assert!(!items[0].path.exists() && !temp_path(&items[0].path).exists());
+    }
+
+    #[tokio::test]
+    async fn only_an_optional_file_may_be_missing_and_the_others_still_arrive() {
+        let server = MockServer::start().await;
+        Mock::given(path("/f"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("hello"))
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let mut gone = Item {
+            url: format!("{}/gone", server.uri()),
+            path: dir.path().join("gone"),
+            optional: true,
+            ..item(&server, dir.path(), HELLO)
+        };
+        let items = [gone.clone(), item(&server, dir.path(), HELLO)];
+        let missing = run(&items, dir.path()).await.unwrap();
+        assert_eq!(missing, [gone.path.clone()]);
+        assert!(items[1].path.exists());
+
+        gone.optional = false;
+        let error = run(&[gone.clone()], dir.path()).await.unwrap_err();
+        assert_eq!(error.code, "download");
+        // One host that can't be reached is no reason to stop either.
+        gone.url = "http://127.0.0.1:1/f".into();
+        let error = run(&[gone.clone()], dir.path()).await.unwrap_err();
+        assert_eq!(error.code, "offline");
+        gone.optional = true;
+        assert_eq!(run(&[gone], dir.path()).await.unwrap().len(), 1);
     }
 
     #[test]

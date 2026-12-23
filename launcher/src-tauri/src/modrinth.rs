@@ -424,6 +424,7 @@ impl Modrinth<'_> {
             path: path.clone(),
             checksum: Checksum::Sha512(file.hashes.sha512.clone()),
             size: file.size,
+            optional: false,
         };
         let fetched = Fetched {
             path,
