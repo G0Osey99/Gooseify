@@ -2,7 +2,7 @@
   import { useStore } from '../lib/context'
   import type { ImportChoice, ImportSource } from '../lib/ipc'
 
-  let { source }: { source: ImportSource } = $props()
+  let { source, onimported }: { source: ImportSource; onimported?: () => void } = $props()
   const store = useStore()
   let choice = $derived<ImportChoice>({ options: source.options, servers: source.servers, resourcePacks: source.resourcePacks > 0 })
   let state = $state<'idle' | 'working' | 'done'>('idle')
@@ -20,6 +20,7 @@
     state = 'working'
     const ok = await store.importFrom({ id: source.id, choice })
     state = ok ? 'done' : 'idle'
+    if (ok) onimported?.()
   }
 </script>
 
