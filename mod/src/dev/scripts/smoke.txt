@@ -30,4 +30,5 @@ bedwars
 wait 60
 shot 7-bed-wars
 fps world 5
+share
 quit

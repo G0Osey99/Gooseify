@@ -24,11 +24,11 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import java.util.zip.DataFormatException;
 
 /**
  * Settings and profiles, in config/gooseify. The client's own settings are in client.json; each profile holds every
@@ -42,7 +42,7 @@ public final class Config {
     private static final Path PROFILES = ROOT.resolve("profiles");
     private static final Path CLIENT = ROOT.resolve("client.json");
     private static final String FIRST = "Default";
-    private static final String CODE = "gooseify1:";
+    private static final String OLD_CODE = "gooseify1:";  // up to beta 8, with everything in it
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "Gooseify settings");
         thread.setDaemon(true);
@@ -323,31 +323,29 @@ public final class Config {
 
     /** The current profile as text to send to a friend. Holds no keys, names or addresses: only module settings. */
     public static String share() {
-        JsonObject json = profileJson();
-        for (Map.Entry<String, JsonElement> entry : json.getAsJsonObject("modules").entrySet()) {
-            Module module = Modules.byId(entry.getKey());
-            JsonObject settings = entry.getValue().getAsJsonObject().getAsJsonObject("settings");
-            if (module == null || settings == null) continue;
+        JsonObject modules = new JsonObject();
+        for (Module module : Modules.all()) {
+            JsonObject json = new JsonObject(), settings = new JsonObject();
             for (Setting<?> setting : module.settings()) {
-                if (setting instanceof Text) settings.remove(setting.id);
+                if (!setting.isInitial() && !(setting instanceof Text)) settings.add(setting.id, setting.save());
             }
+            if (module.isOn() != module.isInitiallyOn()) json.addProperty("on", module.isOn());
+            if (module instanceof HudModule hud && hud.isMoved()) json.add("place", hud.savePlace());
+            json.add("settings", settings);
+            modules.add(module.id, json);
         }
-        byte[] packed = Packer.deflate(new Gson().toJson(json).getBytes(StandardCharsets.UTF_8));
-        return CODE + Base64.getUrlEncoder().withoutPadding().encodeToString(packed);
+        return ShareCode.write(VERSION, modules);
     }
 
     /** Makes a new profile from shared text. Returns null if it worked, otherwise what's wrong. */
     public static String importShared(String text, String name) {
-        String code = text.strip();
-        if (!code.startsWith(CODE)) return "The clipboard doesn't hold a Gooseify profile";
         JsonObject json;
         try {
-            byte[] raw = Packer.inflate(Base64.getUrlDecoder().decode(code.substring(CODE.length())), 1 << 20);
-            json = new JsonParser().parse(new String(raw, StandardCharsets.UTF_8)).getAsJsonObject();
-            json.getAsJsonObject("modules").entrySet();
+            json = text.strip().startsWith(OLD_CODE) ? old(text.strip()) : ShareCode.read(text);
         } catch (Exception e) {
             return "That profile is damaged. Ask for it again";
         }
+        if (json == null) return "The clipboard doesn't hold a Gooseify profile";
         String free = name;
         for (int i = 2; exists(free); i++) free = name + " " + i;
         flush();
@@ -357,6 +355,13 @@ public final class Config {
         changed();
         flush();
         return null;
+    }
+
+    private static JsonObject old(String code) throws DataFormatException {
+        byte[] raw = Packer.inflate(Base64.getUrlDecoder().decode(code.substring(OLD_CODE.length())), 1 << 20);
+        JsonObject json = new JsonParser().parse(new String(raw, StandardCharsets.UTF_8)).getAsJsonObject();
+        json.getAsJsonObject("modules").entrySet();
+        return json;
     }
 
     private static Path file(String name) {

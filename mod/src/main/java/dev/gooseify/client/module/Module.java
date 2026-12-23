@@ -97,6 +97,11 @@ public abstract class Module {
         return on;
     }
 
+    /** Whether a new install has it switched like this. */
+    public final boolean isInitiallyOn() {
+        return initiallyOn;
+    }
+
     /** On, and allowed on this server. */
     public final boolean active() {
         return on && !blockedHere();

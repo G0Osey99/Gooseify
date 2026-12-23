@@ -1,0 +1,578 @@
+# What a share code can hold. Each line's place in this list is its number in every code ever shared, so only add lines
+# at the end, and new choices at the end of their line. Never change, move or remove one, even if its mod is gone.
+# ShareCodeTest says what's missing.
+on fps
+place fps
+choice fps format value_first,label_first,brackets,value_only
+toggle fps own-style
+toggle fps style-panel
+colour fps style-background
+slider fps style-radius
+toggle fps style-outline
+colour fps style-outline-colour
+colour fps style-text
+colour fps style-label
+toggle fps style-shadow
+toggle fps style-bold
+on cps
+place cps
+choice cps format value_first,label_first,brackets,value_only
+choice cps buttons both,left
+toggle cps own-style
+toggle cps style-panel
+colour cps style-background
+slider cps style-radius
+toggle cps style-outline
+colour cps style-outline-colour
+colour cps style-text
+colour cps style-label
+toggle cps style-shadow
+toggle cps style-bold
+on keystrokes
+place keystrokes
+toggle keystrokes mouse
+toggle keystrokes cps
+toggle keystrokes space
+slider keystrokes size
+slider keystrokes gap
+colour keystrokes pressed
+colour keystrokes pressed-text
+toggle keystrokes own-style
+toggle keystrokes style-panel
+colour keystrokes style-background
+slider keystrokes style-radius
+toggle keystrokes style-outline
+colour keystrokes style-outline-colour
+colour keystrokes style-text
+colour keystrokes style-label
+toggle keystrokes style-shadow
+toggle keystrokes style-bold
+on ping
+place ping
+choice ping format value_first,label_first,brackets,value_only
+toggle ping remembered
+toggle ping coloured
+toggle ping own-style
+toggle ping style-panel
+colour ping style-background
+slider ping style-radius
+toggle ping style-outline
+colour ping style-outline-colour
+colour ping style-text
+colour ping style-label
+toggle ping style-shadow
+toggle ping style-bold
+on armour
+place armour
+choice armour direction vertical,horizontal
+choice armour durability percent,number
+toggle armour held
+toggle armour own-style
+toggle armour style-panel
+colour armour style-background
+slider armour style-radius
+toggle armour style-outline
+colour armour style-outline-colour
+colour armour style-text
+colour armour style-label
+toggle armour style-shadow
+toggle armour style-bold
+on potions
+place potions
+slider potions warn
+toggle potions hide-inventory
+toggle potions own-style
+toggle potions style-panel
+colour potions style-background
+slider potions style-radius
+toggle potions style-outline
+colour potions style-outline-colour
+colour potions style-text
+colour potions style-label
+toggle potions style-shadow
+toggle potions style-bold
+on scoreboard
+place scoreboard
+toggle scoreboard show
+toggle scoreboard numbers
+toggle scoreboard own-style
+toggle scoreboard style-panel
+colour scoreboard style-background
+slider scoreboard style-radius
+toggle scoreboard style-outline
+colour scoreboard style-outline-colour
+toggle scoreboard style-shadow
+on boss-bar
+place boss-bar
+toggle boss-bar show
+toggle boss-bar bar
+on combo
+place combo
+choice combo format value_first,label_first,brackets,value_only
+toggle combo own-style
+toggle combo style-panel
+colour combo style-background
+slider combo style-radius
+toggle combo style-outline
+colour combo style-outline-colour
+colour combo style-text
+colour combo style-label
+toggle combo style-shadow
+toggle combo style-bold
+on reach
+place reach
+choice reach format value_first,label_first,brackets,value_only
+toggle reach own-style
+toggle reach style-panel
+colour reach style-background
+slider reach style-radius
+toggle reach style-outline
+colour reach style-outline-colour
+colour reach style-text
+colour reach style-label
+toggle reach style-shadow
+toggle reach style-bold
+on held-count
+place held-count
+toggle held-count own-style
+toggle held-count style-panel
+colour held-count style-background
+slider held-count style-radius
+toggle held-count style-outline
+colour held-count style-outline-colour
+colour held-count style-text
+colour held-count style-label
+toggle held-count style-shadow
+toggle held-count style-bold
+on coordinates
+place coordinates
+choice coordinates shape stacked,compact
+toggle coordinates facing
+toggle coordinates biome
+toggle coordinates chunk
+toggle coordinates own-style
+toggle coordinates style-panel
+colour coordinates style-background
+slider coordinates style-radius
+toggle coordinates style-outline
+colour coordinates style-outline-colour
+colour coordinates style-text
+colour coordinates style-label
+toggle coordinates style-shadow
+toggle coordinates style-bold
+on direction
+place direction
+slider direction width
+toggle direction degrees
+toggle direction own-style
+toggle direction style-panel
+colour direction style-background
+slider direction style-radius
+toggle direction style-outline
+colour direction style-outline-colour
+colour direction style-text
+colour direction style-label
+toggle direction style-shadow
+toggle direction style-bold
+on speed
+place speed
+choice speed format value_first,label_first,brackets,value_only
+toggle speed vertical
+toggle speed own-style
+toggle speed style-panel
+colour speed style-background
+slider speed style-radius
+toggle speed style-outline
+colour speed style-outline-colour
+colour speed style-text
+colour speed style-label
+toggle speed style-shadow
+toggle speed style-bold
+on clock
+place clock
+choice clock format value_first,label_first,brackets,value_only
+choice clock hours twelve,twenty_four
+toggle clock seconds
+toggle clock own-style
+toggle clock style-panel
+colour clock style-background
+slider clock style-radius
+toggle clock style-outline
+colour clock style-outline-colour
+colour clock style-text
+colour clock style-label
+toggle clock style-shadow
+toggle clock style-bold
+on session-time
+place session-time
+choice session-time format value_first,label_first,brackets,value_only
+toggle session-time own-style
+toggle session-time style-panel
+colour session-time style-background
+slider session-time style-radius
+toggle session-time style-outline
+colour session-time style-outline-colour
+colour session-time style-text
+colour session-time style-label
+toggle session-time style-shadow
+toggle session-time style-bold
+on server
+place server
+choice server format value_first,label_first,brackets,value_only
+toggle server own-style
+toggle server style-panel
+colour server style-background
+slider server style-radius
+toggle server style-outline
+colour server style-outline-colour
+colour server style-text
+colour server style-label
+toggle server style-shadow
+toggle server style-bold
+on memory
+place memory
+choice memory format value_first,label_first,brackets,value_only
+toggle memory own-style
+toggle memory style-panel
+colour memory style-background
+slider memory style-radius
+toggle memory style-outline
+colour memory style-outline-colour
+colour memory style-text
+colour memory style-label
+toggle memory style-shadow
+toggle memory style-bold
+on pack
+place pack
+toggle pack own-style
+toggle pack style-panel
+colour pack style-background
+slider pack style-radius
+toggle pack style-outline
+colour pack style-outline-colour
+colour pack style-text
+colour pack style-label
+toggle pack style-shadow
+toggle pack style-bold
+on toggle-sprint
+place toggle-sprint
+toggle toggle-sprint hold
+toggle toggle-sprint on-join
+toggle toggle-sprint show
+toggle toggle-sprint own-style
+toggle toggle-sprint style-panel
+colour toggle-sprint style-background
+slider toggle-sprint style-radius
+toggle toggle-sprint style-outline
+colour toggle-sprint style-outline-colour
+colour toggle-sprint style-text
+colour toggle-sprint style-label
+toggle toggle-sprint style-shadow
+toggle toggle-sprint style-bold
+on toggle-sneak
+toggle toggle-sneak hold
+on old-animations
+toggle old-animations block-hit
+toggle old-animations eating
+toggle old-animations bow
+toggle old-animations punching
+toggle old-animations positions
+toggle old-animations third-person
+toggle old-animations sneaking
+toggle old-animations red-armour
+toggle old-animations hearts
+on crosshair
+place crosshair
+choice crosshair shape cross,t,arrow,dot,circle
+slider crosshair length
+slider crosshair size
+slider crosshair gap
+slider crosshair thickness
+toggle crosshair dot
+toggle crosshair blend
+colour crosshair colour
+toggle crosshair outline
+colour crosshair outline-colour
+toggle crosshair aiming
+colour crosshair aiming-colour
+toggle crosshair hide-third-person
+on hitboxes
+toggle hitboxes players
+toggle hitboxes mobs
+toggle hitboxes projectiles
+toggle hitboxes items
+toggle hitboxes others
+colour hitboxes colour
+slider hitboxes width
+toggle hitboxes eyes
+colour hitboxes eye-colour
+toggle hitboxes look
+colour hitboxes look-colour
+on tnt-timer
+slider tnt-timer fuse
+colour tnt-timer colour
+colour tnt-timer last-colour
+on zoom
+key zoom key
+slider zoom amount
+toggle zoom scroll
+toggle zoom smooth
+toggle zoom slower
+toggle zoom cinematic
+on block-outline
+colour block-outline colour
+slider block-outline width
+toggle block-outline fill
+colour block-outline fill-colour
+toggle block-outline whole
+on fullbright
+slider fullbright strength
+on time-changer
+choice time-changer source fixed,clock,server
+slider time-changer hour
+on weather
+toggle weather sound
+toggle weather sky
+on fov
+toggle fov fixed
+slider fov sprinting
+slider fov speed
+slider fov bow
+slider fov flying
+on hurt-camera
+slider hurt-camera strength
+on view-bobbing
+choice view-bobbing what hand,nothing
+on overlays
+slider overlays fire
+toggle overlays pumpkin
+toggle overlays water
+slider overlays vignette
+on skin-layers
+slider skin-layers distance
+on nametags
+toggle nametags own
+toggle nametags shadow
+slider nametags background
+choice nametags stats none,both,level,ratio
+toggle nametags stats-hubs
+toggle nametags stats-own
+on player-list
+choice player-list look gooseify,stats,plain
+slider player-list size
+toggle player-list header
+toggle player-list footer
+toggle player-list ping
+picks player-list columns-bedwars seen,stars,fkdr,mfkdr,wlr,bblr,finals,wins,beds,ws,ping,tags
+picks player-list columns-skywars seen,stars,kdr,wlr,kills,wins,ping,tags
+picks player-list columns-duels seen,title,kdr,wlr,kills,wins,ws,best,ping,tags
+on titles
+slider titles size
+slider titles lift
+slider titles opacity
+toggle titles hide
+on particles
+slider particles criticals
+slider particles sharpness
+slider particles critical-size
+slider particles sharpness-size
+toggle particles blocks
+toggle particles potions
+on motion-blur
+slider motion-blur strength
+on glint
+toggle glint shown
+colour glint colour
+on hit-colour
+colour hit-colour colour
+on item-drops
+slider item-drops size
+toggle item-drops flat
+toggle item-drops spin
+toggle item-drops bob
+on freelook
+key freelook key
+on chat
+toggle chat stack
+toggle chat blank
+toggle chat time
+toggle chat day
+toggle chat copy
+toggle chat keep
+slider chat history
+toggle chat typing
+slider chat background
+toggle chat smooth
+on chat-filter
+toggle chat-filter lobby-join
+toggle chat-filter announcement
+toggle chat-filter find
+toggle chat-filter friend-status
+toggle chat-filter guild-status
+toggle chat-filter party
+toggle chat-filter guild
+toggle chat-filter private
+on screenshots
+toggle screenshots copy
+on tooltips
+toggle tooltips top
+on nick-hider
+toggle nick-hider own
+toggle nick-hider others
+toggle nick-hider own-skin
+toggle nick-hider other-skins
+on interface
+toggle interface achievements
+toggle interface cursor
+toggle interface disconnect
+toggle interface item-name
+on performance
+toggle performance background
+slider performance background-fps
+toggle performance far
+slider performance distance
+toggle performance stands
+toggle performance items
+on stats
+toggle stats mode-figures
+toggle stats urchin-monthly
+toggle stats xadia-verified
+toggle stats bordic-figures
+on player-table
+place player-table
+choice player-table show always,lobby,tab
+slider player-table hide-after
+key player-table key
+choice player-table order team,ratio,stars,tagged
+toggle player-table averages
+toggle player-table teams
+toggle player-table compact
+picks player-table bedwars-columns seen,stars,fkdr,mfkdr,wlr,bblr,finals,wins,beds,ws,ping,tags
+picks player-table skywars-columns seen,stars,kdr,wlr,kills,wins,ping,tags
+picks player-table duels-columns seen,title,kdr,wlr,kills,wins,ws,best,ping,tags
+toggle player-table own-style
+toggle player-table style-panel
+colour player-table style-background
+slider player-table style-radius
+toggle player-table style-outline
+colour player-table style-outline-colour
+colour player-table style-text
+colour player-table style-label
+toggle player-table style-shadow
+toggle player-table style-bold
+on session
+place session
+picks session rows fkdr,wlr,bblr,finals,wins,beds,time
+toggle session own-style
+toggle session style-panel
+colour session style-background
+slider session style-radius
+toggle session style-outline
+colour session style-outline-colour
+colour session style-text
+colour session style-label
+toggle session style-shadow
+toggle session style-bold
+on bedwars-game
+place bedwars-game
+toggle bedwars-game events
+toggle bedwars-game tally
+toggle bedwars-game generators
+toggle bedwars-game own-style
+toggle bedwars-game style-panel
+colour bedwars-game style-background
+slider bedwars-game style-radius
+toggle bedwars-game style-outline
+colour bedwars-game style-outline-colour
+colour bedwars-game style-text
+colour bedwars-game style-label
+toggle bedwars-game style-shadow
+toggle bedwars-game style-bold
+on height-limit
+place height-limit
+choice height-limit format value_first,label_first,brackets,value_only
+toggle height-limit shade
+colour height-limit shade-colour
+toggle height-limit number
+toggle height-limit near
+slider height-limit warn
+toggle height-limit everywhere
+toggle height-limit own-style
+toggle height-limit style-panel
+colour height-limit style-background
+slider height-limit style-radius
+toggle height-limit style-outline
+colour height-limit style-outline-colour
+colour height-limit style-text
+colour height-limit style-label
+toggle height-limit style-shadow
+toggle height-limit style-bold
+on resources
+place resources
+toggle resources column
+toggle resources zero
+toggle resources everywhere
+toggle resources own-style
+toggle resources style-panel
+colour resources style-background
+slider resources style-radius
+toggle resources style-outline
+colour resources style-outline-colour
+colour resources style-text
+colour resources style-label
+toggle resources style-shadow
+toggle resources style-bold
+on upgrades
+place upgrades
+toggle upgrades upgrades
+toggle upgrades traps
+toggle upgrades own-style
+toggle upgrades style-panel
+colour upgrades style-background
+slider upgrades style-radius
+toggle upgrades style-outline
+colour upgrades style-outline-colour
+colour upgrades style-text
+colour upgrades style-label
+toggle upgrades style-shadow
+toggle upgrades style-bold
+on quests
+place quests
+toggle quests own-style
+toggle quests style-panel
+colour quests style-background
+slider quests style-radius
+toggle quests style-outline
+colour quests style-outline-colour
+colour quests style-text
+colour quests style-label
+toggle quests style-shadow
+toggle quests style-bold
+on chat-stats
+toggle chat-stats tags
+toggle chat-stats hubs
+toggle chat-stats mentions
+toggle chat-stats duel
+toggle chat-stats invites
+slider chat-stats min-fkdr
+slider chat-stats min-stars
+on alerts
+place alerts
+toggle alerts tagged
+toggle alerts party
+toggle alerts invite
+toggle alerts bed
+toggle alerts other-bed
+toggle alerts trap
+toggle alerts potion
+toggle alerts item
+on quickplay
+key quickplay key
+on auto-gg
+toggle auto-gg greet
+on requeue
+slider requeue delay
+toggle requeue on-death
+on discord-status
+toggle discord-status game
+toggle discord-status time
