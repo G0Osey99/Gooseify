@@ -14,9 +14,7 @@ import net.minecraft.client.gui.screen.Screen;
 import java.util.List;
 
 /** The client's one window: a sidebar of pages and the page itself. */
-public final class Menu extends GooseScreen {
-    public static final float W = 920, H = 590, SIDEBAR = 180, MARGIN = 24;
-
+public final class Menu extends WindowScreen {
     private static final ModsPage MODS = new ModsPage();
     private static final List<Page> PAGES = new java.util.ArrayList<>(List.of(MODS, new ProfilesPage(), new SettingsPage()));
     private static Page current = MODS;
@@ -61,42 +59,19 @@ public final class Menu extends GooseScreen {
     }
 
     @Override
-    protected float scale() {
-        float s = Modules.GENERAL.menuScale();
-        // Never larger than the window it's in.
-        return Math.min(s, Math.min(minecraft.width / (W + 24), minecraft.height / (H + 24)));
+    protected void page(Ui ui, float x, float y, float w, float h) {
+        current.draw(ui, x, y, w, h);
     }
 
     @Override
-    protected void draw(Ui ui, float width, float height) {
+    protected void sidebar(Ui ui) {
         Canvas c = ui.c;
-        float t = Modules.GENERAL.reduceMotion.on() ? 1 : Ui.easeOut(age() / 0.16f);
-        if (minecraft.world == null) HomeScreen.backdrop(c, width, height);
-        c.rect(0, 0, width, height, Theme.alpha(Theme.SCRIM, t));
-        float grow = 0.985f + 0.015f * t;
-        c.push((width - W * grow) / 2, (height - H * grow) / 2, grow, t);
-        c.rect(-1, -1, W + 2, H + 2, 13, Theme.HAIRLINE_STRONG);
-        c.rect(0, 0, W, H, 12, Theme.WINDOW);
-        sidebar(ui);
-        current.draw(ui, SIDEBAR + MARGIN, MARGIN, W - SIDEBAR - MARGIN * 2, H - MARGIN * 2);
-        c.pop();
-    }
-
-    private void sidebar(Ui ui) {
-        Canvas c = ui.c;
-        c.rect(0, 0, SIDEBAR + 12, H, 12, Theme.SIDEBAR);
-        c.rect(SIDEBAR, 0, 12, H, Theme.WINDOW);
-        c.rect(SIDEBAR, 0, 1 / c.scale(), H, Theme.HAIRLINE);
         Brand.mark(c, 20, 19, 26);
         c.text("Gooseify", 54, 32, 16, Weight.STRONG, Theme.TEXT);
         float y = 66;
         for (Page page : PAGES) {
             boolean mine = page == current;
-            float on = ui.ease("nav+" + page.title(), mine), over = ui.ease("nav~" + page.title(), ui.hit(12, y, SIDEBAR - 24, 36));
-            c.rect(12, y, SIDEBAR - 24, 36, 8, Theme.mix(Theme.alpha(Theme.RAISED, over * 0.6f), Theme.RAISED, on));
-            c.icon(page.icon(), 30, y + 18, 16, Theme.mix(Theme.MUTED, Theme.accent(), on));
-            c.text(page.title(), 48, y + 18, 14, Theme.mix(Theme.mix(Theme.SOFT, Theme.TEXT, over), Theme.TEXT, on));
-            if (ui.clicked(12, y, SIDEBAR - 24, 36)) {
+            if (navigate(ui, page.title(), page.icon(), mine, y, 36)) {
                 if (mine && page == MODS) MODS.show(null);
                 current = page;
             }

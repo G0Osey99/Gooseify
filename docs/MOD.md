@@ -10,7 +10,7 @@
 | `setting` | `Toggle`, `Slider`, `Choice`, `Colour`, `Key`, `Text`, and `Picks` for several choices in an order. The menu draws a control for each by its type. |
 | `module` | `Module` is one feature. `Modules` holds them all and passes events on. |
 | `hud` | `HudModule` is a module with a movable box, `TextHud` one with a value and a label. |
-| `ui` | `Ui` is the toolkit (draw and handle in one call), `Menu` the window, `HudEditor`, `Notices`, `HomeScreen` the title screen. `CleanMenus` restyles the game's own buttons and backgrounds. |
+| `ui` | `Ui` is the toolkit (draw and handle in one call), `Menu` the window, `HudEditor`, `Notices`, `HomeScreen` the title screen, `VideoScreen` the video settings. `CleanMenus` restyles the game's own buttons and backgrounds. |
 | `config` | Profiles and settings on disk. Every setting is saved by itself; a module does nothing for it. |
 | `hypixel` | Everything on `mod/core`, the stats engine: `StatsEngine` feeds it and shows what it finds, `HypixelMods` lists the modules, `StatsPage` is the menu's Stats page. |
 | `mixin` | Hooks into the game. They stay small: check `active()`, then call the module. |
@@ -62,6 +62,43 @@ Then add a constant to the right list (`HudMods`, `PvpMods`); its order there is
 - Leave GL state as you found it, and change it only through `GlStateManager`.
 - Draw into the game's render target, before it is shown. On Macs Slipstream then takes that picture straight to the
   screen, so anything drawn to the window afterwards is never seen.
+
+## Menus in place of Minecraft's
+
+With "Clean menus" on, `Screens.inPlaceOf` swaps Minecraft's screens for ours as they open, whoever opens them. It only
+knows Minecraft's exact classes, so a screen that another mod made from one stays as it is.
+
+| Ours | Instead of |
+|---|---|
+| `PauseScreen` | the pause screen |
+| `OptionsWindow`, with an `OptionPage` for each tab | options, sounds, controls, chat, skin, language, resource packs, snooper |
+| `ProgressWindow` | achievements and statistics |
+| `DialogScreen` | death, disconnected, and yes-or-no questions such as opening a link |
+| `ServersScreen`, `WorldsScreen`, `NewWorldScreen` | the server list with its three forms, the world list, creating a world |
+
+In a world they are windows (`WindowScreen`), from the title screen whole pages (`FullScreen`). A question on top is a
+`Sheet`. Loading, connecting and building terrain keep Minecraft's screens, which do real work, and only look like ours
+(`WaitingScreensMixin`, `ProgressRendererMixin`). Containers, books, signs and the superflat and customised world editors are
+Minecraft's.
+
+Words that Minecraft has come from its own language files through `Words`, in our writing. Only what it has no words for
+is English.
+
+## Video Settings, and when Argentum, Extras, Cera or Sarcio update
+
+`VideoScreen` opens in place of Argentum's own screen. The settings stay Argentum's: `VideoSettings` reads the same lists
+its screen is made from, so what those mods add, rename or remove shows up by itself. If an update changes more than that,
+ours logs an error and Argentum's opens instead, so nobody is left without video settings. "Clean menus" off always
+opens Argentum's.
+
+When one of the four gets a new version in `tools/channel.mjs`:
+
+1. For Argentum, set the same `argentum_version` in `gradle.properties` (`VideoSettingsTest` compares them), and
+   `celeritas_version` to the `celeritas-common` inside its jar, in `META-INF/jars`.
+2. `./gradlew build`. It fails if a class we use changed, and `VideoSettingsTest` if a hidden part of one did.
+3. Run the playtest below. It gives every setting another value and back, and fails if Argentum's screen opened.
+4. Look at the pages in the game. A new page lands at the end of the sidebar with a cog: give it a place in
+   `VideoSettings.ORDER` and an icon in `VideoScreen.ICONS`. `video list` in a script prints every page and setting.
 
 ## Checking a change in the real game
 

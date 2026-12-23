@@ -24,6 +24,7 @@ import dev.gooseify.client.ui.HomeScreen;
 import dev.gooseify.client.ui.HudEditor;
 import dev.gooseify.client.ui.Menu;
 import dev.gooseify.client.ui.Notices;
+import dev.gooseify.client.ui.VideoScreen;
 import dev.gooseify.client.util.Pointer;
 import dev.gooseify.dev.mixin.MinecraftInvoker;
 import dev.gooseify.dev.mixin.ScreenInvoker;
@@ -31,15 +32,22 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.game.ChatScreen;
+import net.minecraft.client.gui.screen.game.ConfirmChatLinkScreen;
+import net.minecraft.client.gui.screen.menu.AchievementsScreen;
 import net.minecraft.client.gui.screen.menu.GameMenuScreen;
+import net.minecraft.client.gui.screen.menu.StatsScreen;
 import net.minecraft.client.gui.screen.menu.TitleScreen;
 import net.minecraft.client.gui.screen.menu.multiplayer.ConnectScreen;
 import net.minecraft.client.gui.screen.menu.multiplayer.DownloadingTerrainScreen;
 import net.minecraft.client.gui.screen.menu.multiplayer.MultiplayerScreen;
+import net.minecraft.client.gui.screen.menu.options.ControlsOptionsScreen;
+import net.minecraft.client.gui.screen.menu.options.LanguageOptionsScreen;
 import net.minecraft.client.gui.screen.menu.options.OptionsScreen;
 import net.minecraft.client.gui.screen.menu.options.SoundsScreen;
 import net.minecraft.client.gui.screen.menu.options.VideoOptionsScreen;
+import net.minecraft.client.gui.screen.menu.resourcepacks.ResourcePacksScreen;
 import net.minecraft.client.gui.screen.menu.world.SelectWorldScreen;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.options.KeyBinding;
 import net.minecraft.client.options.ServerListEntry;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
@@ -195,6 +203,8 @@ public final class Harness {
                 if (mc.screen != null) mc.openScreen(null);
                 wait = 40;
             }
+            case "" -> {
+            }
             case "wait" -> wait = Integer.parseInt(a[1]);
             case "shot" -> shot = a[1];
             // fps <label> <seconds> [degrees to turn each second]
@@ -330,6 +340,39 @@ public final class Harness {
                 ((ScreenInvoker) mc.screen).dev$mouseClicked(x, y, 0);
                 ((ScreenInvoker) mc.screen).dev$mouseReleased(x, y, 0);
             }
+            // button <label>: a button of Minecraft's own screens
+            case "button" -> {
+                ButtonWidget found = null;
+                for (ButtonWidget each : ((ScreenInvoker) mc.screen).dev$buttons()) if (each.message.startsWith(line.substring(7))) found = each;
+                if (found == null) say("CHECK FAILED: no button " + line.substring(7) + " on " + mc.screen);
+                else ((ScreenInvoker) mc.screen).dev$mouseClicked(found.x + 1, found.y + 1, 0);
+                wait = 8;
+            }
+            // tap [+pixels to the right] <what it says>: presses something on our own screens. sees <text>, and lacks <text>.
+            case "tap" -> {
+                boolean beside = a[1].startsWith("+");
+                String label = line.substring(4 + (beside ? a[1].length() + 1 : 0));
+                float[] at = Labels.find(label);
+                if (at == null) {
+                    say("CHECK FAILED: nothing on " + mc.screen + " says " + label);
+                    return true;
+                }
+                if (beside) at[0] += Integer.parseInt(a[1].substring(1));
+                SCRIPT.poll();
+                for (String next : List.of("release", "wait 1", "press " + at[0] + " " + at[1], "wait 2", "point " + at[0] + " " + at[1], "")) SCRIPT.addFirst(next);
+            }
+            case "sees" -> {
+                if (Labels.find(line.substring(5)) == null) say("CHECK FAILED: nothing on " + mc.screen + " says " + line.substring(5));
+            }
+            case "lacks" -> {
+                if (Labels.find(line.substring(6)) != null) say("CHECK FAILED: something on " + mc.screen + " says " + line.substring(6));
+            }
+            // video <list, change, same or back>, or video <page>: see VideoCheck. Open the screen first.
+            case "video" -> {
+                if (!(mc.screen instanceof VideoScreen screen)) say("CHECK FAILED: our video settings aren't open, but " + mc.screen);
+                else if (!VideoCheck.run(mc, screen, a[1])) screen.show(line.substring(6));
+                wait = 8;
+            }
             case "menu" -> {
                 Menu.open();
                 if (a.length > 1) Menu.select(line.substring(5));
@@ -342,11 +385,20 @@ public final class Harness {
             }
             case "vanilla" -> mc.openScreen(switch (a[1]) {
                 case "options" -> new OptionsScreen(mc.screen, mc.options);
+                case "controls" -> new ControlsOptionsScreen(mc.screen, mc.options);
+                case "language" -> new LanguageOptionsScreen(mc.screen, mc.options, mc.getLanguageManager());
+                case "packs" -> new ResourcePacksScreen(mc.screen);
+                case "achievements" -> new AchievementsScreen(mc.screen, mc.player.getStats());
+                case "stats" -> new StatsScreen(mc.screen, mc.player.getStats());
                 case "video" -> new VideoOptionsScreen(mc.screen, mc.options);
                 case "sounds" -> new SoundsScreen(mc.screen, mc.options);
                 case "servers" -> new MultiplayerScreen(mc.screen);
                 case "worlds" -> new SelectWorldScreen(mc.screen);
                 case "pause" -> new GameMenuScreen();
+                case "link" -> new ConfirmChatLinkScreen((yes, id) -> {
+                    say("ANSWER " + yes);
+                    mc.openScreen(null);
+                }, "https://example.com/geese", 0, false);
                 default -> throw new IllegalArgumentException(line);
             });
             case "edit-huds" -> {
@@ -362,7 +414,8 @@ public final class Harness {
             }
             case "drag" -> Pointer.test(Float.parseFloat(a[1]), Float.parseFloat(a[2]), true);
             case "release" -> {
-                ((ScreenInvoker) mc.screen).dev$mouseReleased(0, 0, 0);
+                // The press can have closed it.
+                if (mc.screen != null) ((ScreenInvoker) mc.screen).dev$mouseReleased(0, 0, 0);
                 Pointer.test(Pointer.x(), Pointer.y(0), false);
                 wait = 6;
             }
@@ -371,6 +424,10 @@ public final class Harness {
                 wait = 8;
             }
             case "type" -> {
+                if (mc.screen == null) {
+                    say("CHECK FAILED: no screen to type into");
+                    return true;
+                }
                 for (char ch : line.substring(5).toCharArray()) ((ScreenInvoker) mc.screen).dev$keyPressed(ch, 0);
                 wait = 2;
             }
@@ -535,6 +592,7 @@ public final class Harness {
 
     public static void frame(Minecraft mc) {
         drawn++;
+        Labels.frame();
         long now = System.nanoTime();
         if (fpsLabel != null) {
             // By the clock, so every run sees the same view at the same moment however fast it draws.
@@ -589,7 +647,7 @@ public final class Harness {
         }
     }
 
-    private static void say(String text) {
+    static void say(String text) {
         System.out.println("[harness] " + text);
     }
 }

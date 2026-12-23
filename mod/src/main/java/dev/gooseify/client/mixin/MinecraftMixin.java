@@ -7,6 +7,7 @@ import dev.gooseify.client.hypixel.StatsEngine;
 import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.module.pvp.PvpMods;
 import dev.gooseify.client.ui.HomeScreen;
+import dev.gooseify.client.ui.Screens;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.world.ClientWorld;
@@ -40,6 +41,12 @@ public class MinecraftMixin {
     @ModifyVariable(method = "openScreen", argsOnly = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/chat/ChatGui;clear()V", shift = At.Shift.AFTER))
     private Screen gooseify$home(Screen screen) {
         return Modules.GENERAL.homeScreen.on() ? new HomeScreen() : screen;
+    }
+
+    /** And in place of the pause screen, the options and the others we have our own of. */
+    @ModifyVariable(method = "openScreen", argsOnly = true, at = @At("HEAD"))
+    private Screen gooseify$ours(Screen screen) {
+        return Screens.inPlaceOf(screen);
     }
 
     /**
