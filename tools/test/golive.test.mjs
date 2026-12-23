@@ -128,3 +128,24 @@ test('a stable version becomes the latest release and leaves a newer beta alone'
   assert.deepEqual([stable.prerelease, stable.make_latest, served(stable).list], [false, 'true', '1.0.0'])
   assert.deepEqual([beta.prerelease, served(beta).list], [true, '1.1.0-beta.1'])
 })
+
+test('a release reaches players on the first run when GitHub lists it below older ones', async () => {
+  const day = [7, 8, 9].map((n) => build(`2.0.0-beta.${n}`))
+  for (const n of [7, 8]) await goLive(`2.0.0-beta.${n}`)
+  const ten = build('2.0.0-beta.10')
+  const next = build('2.1.0-beta.1')
+  await goLive('2.1.0-beta.1')
+  // As GitHub had them on the day beta 10 came out. 9 is still being tested, and 2.1 is newer.
+  github.releases.splice(0, 5, next, day[2], day[1], day[0], ten)
+
+  await goLive('2.0.0-beta.10')
+  for (const release of [day[1], day[0], ten]) assert.deepEqual([served(release).list, served(release).launcher], ['2.0.0-beta.10', '2.0.0-beta.10'])
+  assert.ok(!names(day[2]).includes('client.json'))
+  assert.equal(served(next).list, '2.1.0-beta.1')
+
+  // The stable version is newer than its betas, wherever they are.
+  const stable = build('2.0.0')
+  github.releases.splice(0, 6, day[1], day[0], ten, stable)
+  await goLive('2.0.0')
+  assert.equal(newest().list, '2.0.0')
+})
