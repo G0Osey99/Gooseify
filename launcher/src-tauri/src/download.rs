@@ -265,6 +265,7 @@ mod tests {
         gone.url = "http://127.0.0.1:1/f".into();
         let error = run(&[gone.clone()], dir.path()).await.unwrap_err();
         assert_eq!(error.code, "offline");
+        assert!(error.detail.starts_with("127.0.0.1 can't be reached"));
         gone.optional = true;
         assert_eq!(run(&[gone], dir.path()).await.unwrap().len(), 1);
     }

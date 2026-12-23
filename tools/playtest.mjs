@@ -26,9 +26,13 @@ function jar(folder) {
 }
 
 const env = { ...process.env, GOOSEIFY_DATA: DATA, GOOSEIFY_DEV_OFFLINE: 'Goose', GOOSEIFY_MOD_JAR: jar(join(ROOT, 'mod/build/libs')) }
-function launcher(...args) {
-  const run = spawnSync('cargo', ['run', '-q', '--example', 'play', '--', ...args], { cwd: RUST, env, encoding: 'utf8', maxBuffer: 1 << 28 })
+function cargo(args, more) {
+  const run = spawnSync('cargo', args, { cwd: RUST, env: { ...env, ...more }, encoding: 'utf8', maxBuffer: 1 << 28 })
   if (run.error) throw run.error
+  return run
+}
+function launcher(args, more) {
+  const run = cargo(['run', '-q', '--example', 'play', '--', ...args], more)
   return run.stdout + run.stderr
 }
 
@@ -41,12 +45,17 @@ writeFileSync(join(DATA, 'settings.json'), JSON.stringify({ jvmArgs: jvmArgs.fil
 if (!existsSync(join(DATA, 'mods.json'))) writeFileSync(join(DATA, 'mods.json'), JSON.stringify({ overrides: { dynamic_fps: false }, managed: [] }))
 
 if (process.env.PLAYTEST_INSTALLED !== '1') {
-  const installed = launcher('--install')
+  const built = cargo(['build', '-q', '--example', 'play'])
+  if (built.status !== 0) throw new Error(built.stderr)
+  // A new Windows computer has few of the certificates our sites need, so the launcher has to do with its own.
+  const none = join(DATA, 'no-certificates.pem')
+  writeFileSync(none, '')
+  const installed = launcher(['--install'], { SSL_CERT_FILE: none })
   console.log(installed.trim().split('\n').slice(-1)[0])
 }
 if (process.argv.includes('--install')) process.exit(0)
 
-const output = launcher('--keep', String(seconds))
+const output = launcher(['--keep', String(seconds)])
 writeFileSync(join(shots, 'game.log'), output)
 const lines = output.split('\n')
 for (const line of lines.filter((l) => l.includes('[harness]'))) console.log(line)
