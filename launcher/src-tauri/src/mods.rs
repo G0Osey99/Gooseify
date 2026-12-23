@@ -126,6 +126,9 @@ pub fn inspect(path: &Path) -> Result<JarInfo> {
     })
 }
 
+/// A download, and the name its file got in the mods folder.
+pub type Named = (String, Fetched);
+
 struct UserJar {
     path: PathBuf,
     /// File name without `.disabled`.
@@ -252,27 +255,42 @@ impl Mods<'_> {
         self.copy_in(&sources).map(drop)
     }
 
-    /// Adds downloads from Modrinth. Something they need that is already here is left as it is.
-    pub fn add_fetched(&self, files: Vec<Fetched>) -> Result<Vec<(String, Fetched)>> {
+    /// Adds downloads from Modrinth. Something they need that is already here stays, and is switched on if it was
+    /// off. Gives what was added, and the names of the mods that were switched on.
+    pub fn add_fetched(&self, files: Vec<Fetched>) -> Result<(Vec<Named>, Vec<String>)> {
         for file in &files {
             modrinth::fits(file)?;
         }
         let sources: Vec<_> = files.iter().map(|f| (f.path.as_path(), !f.main)).collect();
-        let names = self.copy_in(&sources)?;
+        let (names, woken) = self.copy_in(&sources)?;
         let added = names.into_iter().zip(files);
-        Ok(added
-            .filter_map(|(name, file)| Some((name?, file)))
-            .collect())
+        let added = added.filter_map(|(name, file)| Some((name?, file)));
+        Ok((added.collect(), woken))
     }
 
-    /// Every jar is checked before any is copied. A spare one is skipped when its mod is here already. Gives the
-    /// names they got.
-    fn copy_in(&self, sources: &[(&Path, bool)]) -> Result<Vec<Option<String>>> {
+    /// Every jar is checked before anything changes. A spare one is skipped when its mod is here already, which is
+    /// switched on if it was off. Gives the file names they got, and the names of the mods switched on.
+    fn copy_in(&self, sources: &[(&Path, bool)]) -> Result<(Vec<Option<String>>, Vec<String>)> {
         let state = ModState::load(self.paths);
         let mut taken: BTreeSet<String> = self.manifest.mods.iter().map(|m| m.id.clone()).collect();
+        // Mods that are here but off, by the id in their jar: the id the launcher uses, and the name.
+        let ours = self.manifest.mods_for(self.platform);
+        let mut off: BTreeMap<String, (String, String)> = ours
+            .filter(|m| !state.enabled(m))
+            .map(|m| (m.id.clone(), (m.id.clone(), m.name.clone())))
+            .collect();
         for jar in self.user_jars(&state)? {
-            taken.extend(inspect(&jar.path).ok().map(|i| i.id));
+            let Ok(info) = inspect(&jar.path) else {
+                continue;
+            };
+            if jar.enabled {
+                off.remove(&info.id);
+                taken.insert(info.id);
+            } else if taken.insert(info.id.clone()) {
+                off.insert(info.id, (jar.id(), info.name));
+            }
         }
+        let mut woken: Vec<(String, String)> = Vec::new();
         let mut copies: Vec<Option<(&Path, PathBuf)>> = Vec::new();
         for (source, spare) in sources {
             let file = source
@@ -285,6 +303,7 @@ impl Mods<'_> {
             let info = inspect(source)?;
             if !taken.insert(info.id.clone()) {
                 if *spare {
+                    woken.extend(off.remove(&info.id));
                     copies.push(None);
                     continue;
                 }
@@ -311,8 +330,12 @@ impl Mods<'_> {
         for (source, target) in copies.iter().flatten() {
             fsx::copy(source, target)?;
         }
+        for (id, _) in &woken {
+            self.set_enabled(id, true)?;
+        }
         let name = |(_, target): (&Path, PathBuf)| target.file_name()?.to_str().map(str::to_owned);
-        Ok(copies.into_iter().map(|c| c.and_then(name)).collect())
+        let names = copies.into_iter().map(|c| c.and_then(name)).collect();
+        Ok((names, woken.into_iter().map(|(_, name)| name).collect()))
     }
 
     /// Moves a player's own jar to the system's bin.

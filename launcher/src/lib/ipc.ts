@@ -205,8 +205,11 @@ export interface Commands {
 
   /** Twenty at a time, the most downloaded first until something is searched for. */
   browse_search(args: { search: Search }): { total: number; items: Project[] }
-  /** Downloads a project from Modrinth with what it needs. `on` is false when a pack still has to be switched on. */
-  browse_add(args: { kind: ProjectKind; id: string }): { files: number; on: boolean }
+  /**
+   * Downloads a project from Modrinth with what it needs. `on` is false when a pack still has to be switched on.
+   * `woken` names the mods it needs that were here but off, and are on now.
+   */
+  browse_add(args: { kind: ProjectKind; id: string }): { files: number; on: boolean; woken: string[] }
 
   open_folder(args: { folder: Folder }): void
   open_url(args: { url: string }): void

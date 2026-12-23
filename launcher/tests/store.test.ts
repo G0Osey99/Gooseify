@@ -83,6 +83,30 @@ describe('store', () => {
     })
   })
 
+  it('updates itself after a game, unless something is being added', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
+    let update: unknown = null
+    const { store, call, backend } = fakeBackend({
+      settings_get: () => settings, accounts_list: () => [], mods_list: () => [], import_sources: () => [], game_log: () => [],
+      game_state: () => ({ phase: 'running' }), update_check: () => update,
+    })
+    await store.start()
+    update = { version: '10', notes: '' }
+    const phase = backend.on.mock.calls.find(([event]) => event === 'game-state')![1] as (game: unknown) => void
+    const checks = () => call.mock.calls.filter(([command]) => command === 'update_check').length
+
+    store.adding = { pond: 0.5 }
+    phase({ phase: 'idle' })
+    await vi.waitFor(() => expect(store.update?.version).toBe('10'))
+    phase({ phase: 'running' })
+    store.adding = {}
+    const before = checks()
+    expect(call).not.toHaveBeenCalledWith('update_install')
+    phase({ phase: 'idle' })
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('update_install'))
+    expect(checks()).toBeGreaterThan(before)
+  })
+
   it('looks for updates and release notes again after a change of channel', async () => {
     const { store, call } = fakeBackend({ settings_set: () => ({ ...settings, channel: 'stable' }) })
     store.settings = { ...settings, channel: 'beta' } as never
@@ -127,10 +151,14 @@ describe('store', () => {
   })
 
   it('adds from Modrinth and says what came along', async () => {
-    const { store } = fakeBackend({ browse_add: () => ({ files: 3, on: true }), mods_list: () => [] })
+    let woken: string[] = []
+    const { store } = fakeBackend({ browse_add: () => ({ files: 3, on: true, woken }), mods_list: () => [] })
     const project = { id: 'p', name: 'Pond' } as never
     expect(await store.add('mod', project)).toBe(true)
-    expect(store.notice?.title).toBe('Added Pond, with 2 mods it needs')
+    expect(store.notice).toMatchObject({ title: 'Added Pond, with 2 mods it needs', detail: 'It loads the next time you play' })
+    woken = ['Lens', 'Argentum']
+    await store.add('mod', project)
+    expect(store.notice?.detail).toBe("It needs Lens and Argentum, so they're switched on again. It loads the next time you play")
     expect(store.adding).toEqual({})
   })
 

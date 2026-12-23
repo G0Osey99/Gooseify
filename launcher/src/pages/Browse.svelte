@@ -1,5 +1,6 @@
 <script lang="ts">
   import Search from '@lucide/svelte/icons/search'
+  import { untrack } from 'svelte'
   import { useStore } from '../lib/context'
   import type { AppError, Project, ProjectKind } from '../lib/ipc'
   import { CATEGORIES, joined } from '../lib/logic/browse'
@@ -46,9 +47,10 @@
     typing = setTimeout(() => void ask(0), 300)
   }
 
+  // Typing asks for itself, after a pause. Without untrack, the query read in ask would run this on every key.
   $effect(() => {
-    void category
-    void ask(0)
+    void [kind, category]
+    untrack(() => void ask(0))
     return () => clearTimeout(typing)
   })
 
