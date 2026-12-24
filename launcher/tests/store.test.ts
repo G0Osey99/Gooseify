@@ -147,6 +147,23 @@ describe('store', () => {
     expect(call).toHaveBeenCalledWith('news')
   })
 
+  it('gets new release notes after a game, and keeps the old ones if it can\'t', async () => {
+    let answer: () => unknown = () => [{ version: '1' }]
+    const { store, backend } = fakeBackend({
+      news: () => answer(), accounts_list: () => [], settings_get: () => settings, game_state: () => ({ phase: 'running' }),
+      mods_list: () => [], packs_list: () => [], import_sources: () => [], game_log: () => [], update_check: () => null,
+    })
+    await store.start()
+    const gameChanged = backend.on.mock.calls.find(([event]) => event === 'game-state')![1]
+    await vi.waitFor(() => expect(store.news).toMatchObject({ state: 'ready', value: [{ version: '1' }] }))
+    answer = () => [{ version: '2' }]
+    gameChanged({ phase: 'idle' })
+    await vi.waitFor(() => expect(store.news).toMatchObject({ value: [{ version: '2' }] }))
+    answer = reject('offline')
+    await store.loadNews()
+    expect(store.news).toMatchObject({ state: 'ready', value: [{ version: '2' }] })
+  })
+
   it('keeps the sign-in error on screen', async () => {
     const { store } = fakeBackend({ account_login: reject('auth-no-game') })
     await store.login()

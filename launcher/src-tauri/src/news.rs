@@ -11,6 +11,7 @@ use crate::settings::ReleaseChannel;
 
 pub const RELEASES: &str = "https://api.github.com/repos/G0Osey99/Gooseify/releases?per_page=30";
 const SHOWN: usize = 10;
+const LAUNCHER: &str = env!("CARGO_PKG_VERSION");
 const FRESH: Duration = Duration::from_secs(30 * 60);
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -22,6 +23,13 @@ pub struct NewsItem {
     pub url: String,
     #[serde(default)]
     pub beta: bool,
+}
+
+/// The list and the launcher that saved it. One that has just updated looks again: it has new notes of its own.
+#[derive(Default, Serialize, Deserialize)]
+struct Saved {
+    by: String,
+    items: Vec<NewsItem>,
 }
 
 #[derive(Deserialize)]
@@ -91,18 +99,20 @@ pub async fn news(
 }
 
 async fn releases(http: &reqwest::Client, url: &str, cache: &Path) -> Vec<NewsItem> {
-    let saved: Vec<NewsItem> = fsx::read_json_or_default(cache);
-    if age(cache).is_some_and(|a| a < FRESH) {
-        return saved;
+    let saved: Saved = fsx::read_json_or_default(cache);
+    if saved.by == LAUNCHER && age(cache).is_some_and(|a| a < FRESH) {
+        return saved.items;
     }
     match fetch(http, url).await {
         Ok(items) => {
-            if let Err(error) = fsx::write_json(cache, &items) {
+            let by = LAUNCHER.to_owned();
+            let saved = Saved { by, items };
+            if let Err(error) = fsx::write_json(cache, &saved) {
                 eprintln!("news: {error}");
             }
-            items
+            saved.items
         }
-        Err(_) => saved,
+        Err(_) => saved.items,
     }
 }
 
@@ -158,6 +168,36 @@ mod tests {
         )
         .await
         .is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_launcher_that_updated_looks_again() {
+        let server = MockServer::start().await;
+        Mock::given(wiremock::matchers::any())
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                {"tag_name": "v0.2.0", "name": null, "body": null, "published_at": "2026-12-24",
+                 "html_url": "https://x", "draft": false, "prerelease": false,
+                 "assets": [{"name": "client.json"}]}
+            ])))
+            .expect(2)
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("news.json");
+        let old = json!({"version": "0.1.0", "title": "Old", "body": "", "date": "2026-12-23", "url": "https://x"});
+        let http = reqwest::Client::new();
+        // As beta 11 and older saved it, and as another version saves it now.
+        for saved in [json!([old]), json!({"by": "0.0.1", "items": [old]})] {
+            std::fs::write(&cache, saved.to_string()).unwrap();
+            for _ in 0..2 {
+                let items = news(&http, &server.uri(), &cache, ReleaseChannel::Stable).await;
+                assert_eq!(items[0].version, "0.2.0");
+            }
+        }
+        // Better than nothing without a connection.
+        std::fs::write(&cache, json!({"by": "0.0.1", "items": [old]}).to_string()).unwrap();
+        let items = news(&http, "http://127.0.0.1:1", &cache, ReleaseChannel::Stable).await;
+        assert_eq!(items[0].version, "0.1.0");
     }
 
     #[tokio::test]
