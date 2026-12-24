@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { curly } from './src/html.mjs'
 import { layout } from './src/layout.mjs'
 import { modules } from './src/modules.mjs'
-import { beta, pages } from './src/pages.mjs'
+import { pages } from './src/pages.mjs'
 
 const here = (path) => new URL(path, import.meta.url)
 const data = (name) => JSON.parse(readFileSync(here(`data/${name}.json`), 'utf8'))
@@ -17,7 +17,7 @@ const mods = modules()
 // An address that belongs to one mod is listed once that mod is in the client.
 const hosts = data('hosts').filter((h) => !h.mod || mods.some((m) => m.id === h.mod))
 const faq = data('faq').map((g) => ({ ...g, items: g.items.map((i) => (release.updates && i.selfUpdating ? { ...i, a: i.selfUpdating } : i)) }))
-const all = { release, news, betaTitle: beta(release.version), mods, hosts, clients: data('clients'), faq, bench: data('bench') }
+const all = { release, news, mods, hosts, clients: data('clients'), faq, bench: data('bench') }
 
 rmSync(here('dist/'), { recursive: true, force: true })
 cpSync(here('static/'), here('dist/'), { recursive: true })

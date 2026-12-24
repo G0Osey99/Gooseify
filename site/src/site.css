@@ -382,6 +382,12 @@ code { font: 500 0.9em/1.6 var(--mono); }
 .files .yours .btn { background: var(--accent); color: var(--on-accent); }
 .files .yours .btn:hover { background: var(--accent-hover); }
 .files .yours .btn span { color: inherit; }
+.phone { margin-block: 28px 20px; padding: 24px; border: 1px solid var(--hairline); border-radius: var(--radius-panel); background: var(--card); }
+.phone b { display: block; font-size: 1.125rem; }
+.phone span { color: var(--soft); }
+.phone .actions { margin-top: 20px; }
+.phone .btn { flex: 1 1 160px; border: 0; cursor: pointer; }
+.phone .fine:not(:empty) { margin-top: 16px; overflow-wrap: anywhere; }
 
 /* Inner pages */
 .page-head { display: grid; gap: 16px; padding-block: clamp(48px, 7vw, 96px) clamp(32px, 4vw, 56px); }

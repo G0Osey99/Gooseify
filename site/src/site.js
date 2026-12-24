@@ -15,6 +15,29 @@ if (system) {
   if (open) open.prepend($(`[data-os="${system}"]`, open))
 }
 
+/* A phone can't open any of the files, so it gets a way to send the link to a computer. An iPad says it's a Mac. */
+if (/iphone|ipad|ipod|android/i.test(navigator.userAgent) || (/mac/i.test(agent) && navigator.maxTouchPoints > 1)) {
+  for (const files of $$('[data-files]')) files.hidden = true
+  for (const phone of $$('[data-phone]')) {
+    const share = $('[data-share]', phone), copy = $('[data-copy]', phone), said = $('[data-copied]', phone)
+    const url = new URL(copy.dataset.copy, location.href).href
+    phone.hidden = false
+    share.hidden = !navigator.share
+    copy.classList.toggle('primary', share.hidden)
+    // Closing the share sheet again counts as a failure too, and needs no words.
+    share.addEventListener('click', () => navigator.share({ title: 'Gooseify', url }).catch(() => {}))
+    copy.addEventListener('click', async () => {
+      said.textContent = ''
+      try {
+        await navigator.clipboard.writeText(url)
+        said.textContent = 'Copied. Paste it into a message to yourself'
+      } catch {
+        said.textContent = `Your browser didn’t allow that. The address is ${url}`
+      }
+    })
+  }
+}
+
 /* Finding a mod, in the menu and on the features page */
 function finder(root) {
   const mods = $$('[data-mod]', root), tabs = $$('[data-filter]', root), box = $('[data-search]', root), none = $('.none', root)

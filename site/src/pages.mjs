@@ -5,7 +5,10 @@ import * as panel from './panels.mjs'
 
 const n = (v) => Math.round(v).toLocaleString('en-US')
 const mb = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`
-export const beta = (version) => version.replace(/^.*-beta\./, 'beta ')
+const isBeta = ({ version }) => version.includes('-beta.')
+/** A version in a sentence: "beta 15", or "version 1.0.0". */
+const called = ({ version }) => (isBeta({ version }) ? version.replace(/^.*-beta\./, 'beta ') : `version ${version}`)
+const capital = (text) => text[0].toUpperCase() + text.slice(1)
 
 const FILES = [
   { id: 'mac-arm', file: 'macos-arm64.dmg', system: 'Mac with Apple silicon', hint: 'M1 or newer', os: 'mac' },
@@ -14,8 +17,14 @@ const FILES = [
 ]
 const fileUrl = (d, f) => `${REPO}/releases/download/v${d.release.version}/Gooseify-${d.release.version}-${f.file}`
 
-const downloads = (d) => `
-<ul class="files">${each(FILES, (f) => `
+/** On a phone, which can't open any of the files, site.js shows the first part in their place. */
+const downloads = (d, link) => `
+<div class="phone" data-phone hidden>
+  <p><b>Gooseify needs a Windows PC or a Mac</b><span>Send yourself the link, then open it there.</span></p>
+  <p class="actions"><button type="button" class="btn primary" data-share>Send the link</button><button type="button" class="btn" data-copy="${link('download/')}">Copy the link</button></p>
+  <p class="fine" role="status" data-copied></p>
+</div>
+<ul class="files" data-files>${each(FILES, (f) => `
   <li data-os="${f.os}"><p><b>${f.system}</b><span>${f.hint}</span></p><a class="btn" href="${fileUrl(d, f)}" aria-label="Download for ${f.system}">${icon('download')}Download<span>${mb(d.release.files[f.file])}</span></a></li>`)}
 </ul>`
 
@@ -62,7 +71,7 @@ const home = (d) => (link) => {
       <h1>The 1.8.9 client with nothing to hide</h1>
       <p class="lead">Free and open source, made for Bed Wars and duels.</p>
       <p class="actions"><a class="btn primary" href="${link('download/')}">${icon('download', 18)}Download</a><a class="btn" href="${REPO}">Read the code</a></p>
-      <p class="fine">B${d.betaTitle.slice(1)}, for macOS and Windows</p>
+      <p class="fine">${capital(called(d.release))}, for macOS and Windows</p>
       <div class="live" data-live-huds hidden>
         <button type="button" class="drag" data-hud="keystrokes" aria-label="Keystrokes HUD. Move it with the arrow keys">${panel.keystrokes()}</button>
         <div class="readouts">
@@ -153,9 +162,9 @@ const home = (d) => (link) => {
 </section>
 
 <section class="wrap section get" id="get">
-  <h2>Get ${d.betaTitle}</h2>
-  ${downloads(d)}
-  <p class="fine">Your computer warns you the first time, because the app isn't signed yet. <a href="${link('download/#first-open')}">How to open it</a></p>
+  <h2>Get ${isBeta(d.release) ? called(d.release) : `Gooseify ${d.release.version}`}</h2>
+  ${downloads(d, link)}
+  <p class="fine" data-files>Your computer warns you the first time, because the app isn't signed yet. <a href="${link('download/#first-open')}">How to open it</a></p>
 </section>`
 }
 
@@ -216,7 +225,7 @@ const compare = (d) => (link) => `
       ['Newer Minecraft', 'All three run the latest versions. Gooseify runs 1.8.9 and nothing else.'],
       ['Linux', 'All three have a Linux version. Gooseify doesn\'t yet.'],
       ['Cosmetics', 'All three offer them. We don\'t plan to.'],
-      ['Age', 'Gooseify is in beta, and its installers aren\'t signed yet.'],
+      ['Age', `Gooseify is ${isBeta(d.release) ? 'in beta' : 'new'}, and its installers aren't signed yet.`],
     ], ([a, b]) => `<li>${icon('arrow-right')}<b>${a}</b><span>${b}</span></li>`)}</ul></div>
   <div><h2>Where Gooseify is ahead</h2>
     <ul class="ticks">${each([
@@ -249,8 +258,8 @@ ${each(d.faq, (g) => `
 
 const download = (d) => (link) => `
 <div class="wrap page-head"><h1>Download Gooseify</h1><p class="lead">Version ${d.release.version}. Free, with no account to make besides the Microsoft one you play with.</p></div>
-<section class="wrap">${downloads(d)}
-  <p class="fine">Not sure which Mac you have? Open the Apple menu and choose About This Mac. If it says Chip, it's Apple silicon. <a href="${REPO}/releases">All versions</a></p>
+<section class="wrap">${downloads(d, link)}
+  <p class="fine" data-files>Not sure which Mac you have? Open the Apple menu and choose About This Mac. If it says Chip, it's Apple silicon. <a href="${REPO}/releases">All versions</a></p>
 </section>
 <section class="wrap section two" id="first-open">
   <div data-os="mac"><h2>First time on a Mac</h2>
