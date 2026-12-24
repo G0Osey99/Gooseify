@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, Result};
 use crate::fsx;
+use crate::options;
 use crate::paths::Paths;
 
 /// The only things ever read from another launcher.
@@ -214,6 +215,13 @@ pub fn import(roots: &Roots, paths: &Paths, id: &str, choice: ImportChoice) -> R
             bring(&game.join(name), paths, &backup, Path::new(name))?;
         }
     }
+    let brought = paths.game().join(OPTIONS);
+    if choice.options && is_file(&game.join(OPTIONS)) {
+        // Read as text only here: one that isn't text stays the copy it is.
+        if let Ok(text) = std::fs::read_to_string(&brought) {
+            fsx::atomic_write(&brought, options::for_1_8(&text).as_bytes())?;
+        }
+    }
     if choice.resource_packs {
         for pack in packs(&game) {
             if let Some(name) = pack.file_name() {
@@ -240,7 +248,11 @@ mod tests {
         let prism = roots.data.join("PrismLauncher/instances/PvP/.minecraft");
         std::fs::create_dir_all(vanilla.join("resourcepacks/pack")).unwrap();
         std::fs::create_dir_all(&prism).unwrap();
-        std::fs::write(vanilla.join("options.txt"), "new").unwrap();
+        std::fs::write(
+            vanilla.join("options.txt"),
+            "new\nkey_key.drop:key.keyboard.g\n",
+        )
+        .unwrap();
         std::fs::write(vanilla.join("resourcepacks/pack/pack.mcmeta"), "{}").unwrap();
         std::fs::write(vanilla.join("launcher_accounts.json"), "secret").unwrap();
         std::fs::write(prism.join("servers.dat"), "s").unwrap();
@@ -261,7 +273,7 @@ mod tests {
         import(&roots, &paths, "vanilla", all).unwrap();
         assert_eq!(
             std::fs::read_to_string(paths.game().join("options.txt")).unwrap(),
-            "new"
+            "new\nkey_key.drop:34\n"
         );
         assert!(paths.game().join("resourcepacks/pack/pack.mcmeta").exists());
         assert!(!paths.game().join("launcher_accounts.json").exists());

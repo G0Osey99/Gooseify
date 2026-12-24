@@ -22,6 +22,7 @@ pub mod modrinth;
 pub mod mods;
 pub mod mojang;
 pub mod news;
+pub mod options;
 pub mod packs;
 pub mod paths;
 pub mod ping;
