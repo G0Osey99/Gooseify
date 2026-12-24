@@ -14,6 +14,9 @@ Something wrong in step 3? Leave that release where it is, fix it and tag the ne
 Check that the last build of `main` passed on Apple silicon first. GitHub is often short of those machines, so a release
 builds that installer on an Intel Mac and doesn't wait for the test on the real thing.
 
+After changing what the launcher is built from, run `node tools/licences.mjs`. It writes the licences that come with the
+app, and the build stops when they're out of date.
+
 The tag's version is written into the mod and the launcher during the build, so nothing has to be bumped by hand.
 To change it in the repository too: `node tools/version.mjs 0.1.0-beta.1`.
 

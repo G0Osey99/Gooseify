@@ -106,7 +106,11 @@ tasks.register<net.fabricmc.loom.task.RemapJarTask>("remapDevJar") {
 
 evaluationDependsOn(":core")
 val core = project(":core").extensions.getByType<SourceSetContainer>()["main"].output
-tasks.jar { from(core) }
+tasks.jar {
+    from(core)
+    // Every copy of the fonts has to come with their licences.
+    from(files("../LICENSE", "../assets/fonts/Inter-LICENSE.txt", "../assets/fonts/lucide-LICENSE.txt")) { into("META-INF/licenses") }
+}
 
 tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
 tasks.test {

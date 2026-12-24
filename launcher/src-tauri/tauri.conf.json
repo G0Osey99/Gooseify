@@ -49,6 +49,9 @@
     "category": "Game",
     "shortDescription": "Minecraft 1.8.9 client for Hypixel",
     "license": "MIT",
+    "resources": [
+      "THIRD-PARTY.txt"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
