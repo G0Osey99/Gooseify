@@ -42,10 +42,10 @@ public final class VideoSettings {
     }
 
     /** Pages too small to have one to themselves, and where they go. */
-    private static final Map<String, String> INTO = Map.of("argentum.advanced", "performance", "sarcio.options", "misc");
+    private static final Map<String, String> INTO = Map.of("argentum.advanced", "performance", "sarcio.options", "misc", "cera.shader_options", "shader_packs");
     /** The order in the sidebar. A page that isn't here comes last. */
     private static final List<String> ORDER = List.of("general", "quality", "performance", "world", "environment", "entities", "particles",
-            "colors", "camera_effects", "interfaces", "debug_hud", "misc", "shader_options", "shader_packs");
+            "colors", "camera_effects", "interfaces", "debug_hud", "misc", "shader_packs");
     /** A slider with no more values than this is a choice between them. */
     private static final int FEW = 5;
 

@@ -15,9 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Minecraft's Video Settings, with everything the speed mods add, in our window. It opens in place of Argentum's. */
+/** Minecraft's Video Settings, with everything the speed mods add, in our window. It opens in place of Argentum's, and of Cera's shader packs. */
 public final class VideoScreen extends WindowScreen {
-    private static final String REPLACES = "dev.rdh.argentum.impl.gui.VideoOptionsScreen";
+    private static final String REPLACES = "dev.rdh.argentum.impl.gui.VideoOptionsScreen", REPLACES_PACKS = "dev.rdh.cera.modules.shaders.ShaderPacksScreen";
+    private static final String SHADERS = "shader_packs";
 
     /** By a page's id. */
     private static final Map<String, Character> ICONS = Map.ofEntries(
@@ -33,28 +34,35 @@ public final class VideoScreen extends WindowScreen {
             Map.entry("interfaces", Icons.PANELS_TOP_LEFT),
             Map.entry("debug_hud", Icons.BUG),
             Map.entry("misc", Icons.ELLIPSIS),
-            Map.entry("shader_options", Icons.SUN),
-            Map.entry("shader_packs", Icons.PACKAGE));
+            Map.entry(SHADERS, Icons.SUN));
 
-    private static boolean broken;
+    private static boolean broken, shadersBroken;
     private static String current = "";
 
     private final Screen back, theirs;
     private final VideoSettings settings;
+    /** Null without Cera, or if ours doesn't work with this one. */
+    private final ShadersPage shaders;
     private String search = "";
 
     private VideoScreen(Screen back, Screen theirs) throws ReflectiveOperationException {
         this.back = back;
         this.theirs = theirs;
         settings = new VideoSettings();
+        shaders = settings.pages.stream().anyMatch(page -> page.id().equals(SHADERS)) ? shaders() : null;
         if (settings.pages.stream().noneMatch(page -> page.id().equals(current))) current = settings.pages.getFirst().id();
     }
 
-    /** Ours in place of Argentum's, or the same screen if it's another one, or if an update of Argentum broke ours. */
+    /** Ours in place of theirs, or the same screen if it's another one, or if an update of Argentum broke ours. */
     public static Screen inPlaceOf(Screen screen) {
-        if (screen == null || broken || !Modules.GENERAL.cleanMenus.on() || !screen.getClass().getName().equals(REPLACES)) return screen;
+        if (screen == null || broken || !Modules.GENERAL.cleanMenus.on()) return screen;
+        boolean packs = screen.getClass().getName().equals(REPLACES_PACKS);
+        if (!packs && !screen.getClass().getName().equals(REPLACES)) return screen;
         try {
-            return new VideoScreen(Minecraft.getInstance().screen, screen);
+            VideoScreen ours = new VideoScreen(Minecraft.getInstance().screen, screen);
+            if (packs && ours.shaders == null) return screen;
+            if (packs) current = SHADERS;
+            return ours;
         } catch (Exception | LinkageError e) {
             giveUp(e);
             return screen;
@@ -78,13 +86,26 @@ public final class VideoScreen extends WindowScreen {
         Gooseify.LOG.error("Our video settings don't work with this Argentum, so its own open from now on", why);
     }
 
+    private ShadersPage shaders() {
+        if (shadersBroken) return null;
+        try {
+            return new ShadersPage(this);
+        } catch (Exception | LinkageError e) {
+            shadersBroken = true;
+            Gooseify.LOG.error("Our shaders page doesn't work with this Cera, so its own opens from now on", e);
+            return null;
+        }
+    }
+
     // Changes are made between frames: they can resize the window, or load the world's blocks or every texture again.
 
     @Override
     public void tick() {
         try {
             super.tick();
-            if (minecraft.screen == this && !ui.dragging()) settings.settle();
+            if (minecraft.screen != this) return;
+            if (!ui.dragging()) settings.settle();
+            if (shaders != null) shaders.tick(current.equals(SHADERS));
         } catch (Exception | LinkageError e) {
             giveUp(e);
             minecraft.openScreen(theirs);
@@ -97,10 +118,18 @@ public final class VideoScreen extends WindowScreen {
     }
 
     private void leave(Runnable next) {
-        later(settings.waiting() ? "Loading textures" : null, () -> {
+        later(settings.waiting() ? "Loading textures" : shaders != null ? shaders.leaving() : null, () -> {
             settings.finish();
+            if (shaders != null) shaders.leave();
             next.run();
         });
+    }
+
+    /** Something else can open over it, when the server closes the connection for one. */
+    @Override
+    public void removed() {
+        super.removed();
+        if (shaders != null) shaders.leave();
     }
 
     /** As Minecraft's own does, so a world played alone waits. */
@@ -111,9 +140,15 @@ public final class VideoScreen extends WindowScreen {
 
     @Override
     protected void keyPressed(char character, int key) {
-        if (key == Keys.ESCAPE && !ui.typing() && !ui.popupOpen() && !search.isEmpty()) {
-            search = "";
-            return;
+        if (key == Keys.ESCAPE && !ui.typing() && !ui.popupOpen()) {
+            if (!search.isEmpty()) {
+                search = "";
+                return;
+            }
+            if (inPack()) {
+                shaders.back();
+                return;
+            }
         }
         super.keyPressed(character, key);
     }
@@ -128,19 +163,28 @@ public final class VideoScreen extends WindowScreen {
         float top = 60, view = H - 68 - top, y = top;
         ui.beginScroll("pages", 0, top, SIDEBAR, view);
         for (VideoSettings.Page page : settings.pages) {
-            if (navigate(ui, page.title(), ICONS.getOrDefault(page.id(), Icons.SETTINGS), search.isBlank() && page.id().equals(current), y, 31)) {
+            boolean opens = page.opens() != null && page.groups().isEmpty() && !(shaders != null && page.id().equals(SHADERS));
+            if (navigate(ui, title(page), ICONS.getOrDefault(page.id(), Icons.SETTINGS), (search.isBlank() || inPack()) && page.id().equals(current), y, 31)) {
                 search = "";
-                if (page.opens() != null) {
-                    leave(page.opens());
-                } else {
+                leave(opens ? page.opens() : () -> {
                     current = page.id();
                     ui.scrollToTop("video");
-                }
+                });
             }
             y += 33;
         }
         ui.endScroll("pages", 0, top, SIDEBAR, view, y - top);
         if (ui.button("done", Words.of("gui.done"), 12, H - 52, SIDEBAR - 24, 36, Ui.Style.PLAIN)) close();
+    }
+
+    /** Cera's name for it is that of the packs, but everything about shaders is on it. */
+    private static String title(VideoSettings.Page page) {
+        return page.id().equals(SHADERS) && Words.english() ? "Shaders" : page.title();
+    }
+
+    /** Whether a shader pack's own settings are open. */
+    private boolean inPack() {
+        return shaders != null && shaders.inside() && current.equals(SHADERS);
     }
 
     @Override
@@ -150,9 +194,15 @@ public final class VideoScreen extends WindowScreen {
             ui.focus("video+search");
             ui.scrollToTop("video");
         }
-        search = ui.field("video+search", search, "Search", Icons.SEARCH, x + w - 240, y, 240, 34, 40);
+        search = ui.field("video+search", search, inPack() ? "Search this pack" : "Search", Icons.SEARCH, x + w - 240, y, 240, 34, 40);
+        if (inPack()) {
+            shaders.settings(ui, search, x, y, w, h);
+            return;
+        }
         VideoSettings.Page open = settings.pages.stream().filter(page -> page.id().equals(current)).findFirst().orElseThrow();
-        c.text(search.isBlank() ? open.title() : "Search", x, y + 17, 20, Weight.STRONG, Theme.TEXT);
+        boolean packs = search.isBlank() && current.equals(SHADERS);
+        if (packs && shaders != null) shaders.folder(ui, x + w - 248, y);
+        c.text(search.isBlank() ? title(open) : "Search", x, y + 17, 20, Weight.STRONG, Theme.TEXT);
 
         String note = settings.waiting() ? "Some changes load all textures again when you leave this screen."
                 : settings.needsRestart() ? "Some changes need a restart of the game." : "";
@@ -167,16 +217,19 @@ public final class VideoScreen extends WindowScreen {
         }
         ui.beginScroll("video", x, top, w + 14, view);
         if (search.isBlank()) {
+            if (packs && shaders != null) at += shaders.packs(ui, x, at, w);
+            else if (open.opens() != null) at += Card.draw(ui, List.of(Card.button(ui, "opens", open.title(), "", "Open", () -> leave(open.opens()))), x, at, w) + 14;
             for (List<VideoSettings.Row> group : open.groups()) at += card(ui, group, x, at, w) + 14;
         } else {
             for (VideoSettings.Page page : settings.pages) {
-                List<VideoSettings.Row> found = new ArrayList<>();
+                List<Card.Row> found = new ArrayList<>();
+                if (shaders != null && page.id().equals(SHADERS)) found.addAll(shaders.find(ui, search.strip()));
                 for (List<VideoSettings.Row> group : page.groups()) {
-                    for (VideoSettings.Row row : group) if (row.matches(search.strip())) found.add(row);
+                    for (VideoSettings.Row row : group) if (row.matches(search.strip())) found.add(row(ui, row));
                 }
                 if (found.isEmpty()) continue;
-                c.text(page.title(), x + 2, at + 8, 13, Weight.STRONG, Theme.SOFT);
-                at += 24 + card(ui, found, x, at + 24, w) + 20;
+                at += Card.heading(ui, title(page), x, at);
+                at += Card.draw(ui, found, x, at, w) + 20;
             }
             if (at == top) c.centred("No setting matches \u201c" + search.strip() + "\u201d", x + w / 2, top + view / 2 - 40, 14, Weight.MEDIUM, Theme.MUTED);
         }
@@ -192,7 +245,11 @@ public final class VideoScreen extends WindowScreen {
         String id = "video+" + row.id;
         int at = row.at(), last = row.count() - 1;
         Card.Row shown = switch (row.kind) {
-            case TOGGLE -> Card.toggle(ui, id, row.name, row.about, at == 1, on -> settings.set(row, on ? 1 : 0));
+            case TOGGLE -> Card.toggle(ui, id, row.name, row.about, at == 1, on -> {
+                if (shaders != null) shaders.lookNow();
+                if (shaders != null && shaders.reloads(row)) later(ShadersPage.LOADING, () -> settings.set(row, on ? 1 : 0));
+                else settings.set(row, on ? 1 : 0);
+            });
             case CHOICE -> Card.choice(ui, id, row.name, row.about, row.labels, at, i -> settings.set(row, i));
             case SLIDER -> Card.slider(ui, id, row.name, row.about, (float) at / last, last, row.valueText(), to -> settings.set(row, Math.round(to * last)));
         };
@@ -206,6 +263,6 @@ public final class VideoScreen extends WindowScreen {
 
     /** For the harness: the page with this title. */
     public void show(String title) {
-        for (VideoSettings.Page page : settings.pages) if (page.title().equalsIgnoreCase(title)) current = page.id();
+        for (VideoSettings.Page page : settings.pages) if (title(page).equalsIgnoreCase(title)) current = page.id();
     }
 }

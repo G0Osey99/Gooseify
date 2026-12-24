@@ -1,13 +1,18 @@
 package dev.gooseify.client.ui;
 
+import dev.gooseify.client.Gooseify;
 import dev.gooseify.client.config.Config;
 import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Theme;
 import dev.gooseify.client.util.Keys;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.util.Utils;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+
+import java.io.IOException;
+import java.nio.file.Path;
 
 /** A Minecraft screen drawn with our controls. Input is read every frame, not every tick, so nothing feels late. */
 public abstract class GooseScreen extends Screen {
@@ -157,5 +162,21 @@ public abstract class GooseScreen extends Screen {
     @Override
     public boolean shouldPauseGame() {
         return false;
+    }
+
+    /** In Finder, Explorer or whatever there is. */
+    static void openFolder(Path folder) {
+        String path = folder.toAbsolutePath().toString();
+        String program = switch (Utils.getOS()) {
+            case MACOS -> "/usr/bin/open";
+            case WINDOWS -> "explorer.exe";
+            default -> "xdg-open";
+        };
+        try {
+            new ProcessBuilder(program, path).start();
+        } catch (IOException e) {
+            Gooseify.LOG.warn("Can't open {}", path, e);
+            Notices.show(Notices.Kind.BAD, "Can't open the folder", path);
+        }
     }
 }
