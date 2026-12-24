@@ -1,4 +1,4 @@
-// A stand-in for the parts of GitHub's releases API that tools/golive.mjs uses. A launcher built with
+// A stand-in for the parts of GitHub's releases API that tools/golive.mjs and site/release.mjs use. A launcher built with
 // GOOSEIFY_UPDATE_SOURCE set to its address reads the same releases from /releases.json.
 
 import { createServer } from 'node:http'
@@ -29,6 +29,10 @@ export async function fakeGithub(repository = 'G0Osey99/Gooseify') {
     const route = `${request.method} ${url.pathname}`
     let match
     if (route === `GET ${api}` || route === 'GET /releases.json') return answer(200, releases.map(shown))
+    if (route === `GET ${api}/latest` || route.startsWith(`GET ${api}/tags/`)) {
+      const release = releases.find((r) => (route.endsWith('/latest') ? r.make_latest === 'true' : route.endsWith(`/tags/${r.tag_name}`)))
+      return release ? answer(200, shown(release)) : answer(404)
+    }
     if (request.method === 'GET' && (match = url.pathname.match(/^\/download\/([^/]+)\/([^/]+)$/))) {
       const file = releases.find((r) => r.tag_name === match[1])?.assets.find((a) => a.name === match[2])
       return file ? answer(200, file.data) : answer(404)

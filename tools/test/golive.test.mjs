@@ -13,6 +13,7 @@ import { check, TAURI } from '../signing.mjs'
 import { fakeGithub } from './github.mjs'
 
 const TOOL = fileURLToPath(new URL('../golive.mjs', import.meta.url))
+const SITE = fileURLToPath(new URL('../../site/release.mjs', import.meta.url))
 const work = mkdtempSync(join(tmpdir(), 'golive-'))
 const github = await fakeGithub()
 after(() => {
@@ -127,6 +128,34 @@ test('a stable version becomes the latest release and leaves a newer beta alone'
   await goLive('1.0.0')
   assert.deepEqual([stable.prerelease, stable.make_latest, served(stable).list], [false, 'true', '1.0.0'])
   assert.deepEqual([beta.prerelease, served(beta).list], [true, '1.1.0-beta.1'])
+})
+
+test('the website offers the stable version, and a beta only while there is no other', async () => {
+  const github = await fakeGithub()
+  try {
+    const release = (version, { live = version, stable = false } = {}) => Object.assign(github.add(`v${version}`, {
+      ...Object.fromEntries(['macos-arm64.dmg', 'macos-x64.dmg', 'windows-x64-setup.exe'].map((end) => [`Gooseify-${version}-${end}`, version])),
+      ...(live && { 'latest.json': JSON.stringify({ version: live, platforms: { a: {} } }) }),
+    }), stable && { prerelease: false, make_latest: 'true' })
+    const offered = async () => {
+      const file = join(work, 'release.json')
+      await promisify(execFile)(process.execPath, [SITE, file], { env: { PATH: process.env.PATH, GITHUB_API_URL: github.base } })
+      return JSON.parse(readFileSync(file, 'utf8')).version
+    }
+    release('1.0.0-beta.9')
+    release('1.0.0-beta.10')
+    release('1.0.0-beta.11', { live: null })
+    assert.equal(await offered(), '1.0.0-beta.10')
+    const first = release('1.0.0', { stable: true })
+    for (let n = 1; n <= 11; n++) release(`1.1.0-beta.${n}`)
+    assert.equal(await offered(), '1.0.0')
+    // A bad stable version that was taken back names the one before it.
+    first.make_latest = 'false'
+    release('1.0.1', { live: '1.0.0', stable: true })
+    assert.equal(await offered(), '1.0.0')
+  } finally {
+    github.close()
+  }
 })
 
 test('a release reaches players on the first run when GitHub lists it below older ones', async () => {
