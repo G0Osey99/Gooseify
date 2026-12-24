@@ -99,7 +99,11 @@ pub async fn news(
 }
 
 async fn releases(http: &reqwest::Client, url: &str, cache: &Path) -> Vec<NewsItem> {
-    let saved: Saved = fsx::read_json_or_default(cache);
+    let mut saved: Saved = fsx::read_json_or_default(cache);
+    if saved.items.is_empty() {
+        // Beta 11 and older saved only the list.
+        saved.items = fsx::read_json_or_default(cache);
+    }
     if saved.by == LAUNCHER && age(cache).is_some_and(|a| a < FRESH) {
         return saved.items;
     }
@@ -195,9 +199,11 @@ mod tests {
             }
         }
         // Better than nothing without a connection.
-        std::fs::write(&cache, json!({"by": "0.0.1", "items": [old]}).to_string()).unwrap();
-        let items = news(&http, "http://127.0.0.1:1", &cache, ReleaseChannel::Stable).await;
-        assert_eq!(items[0].version, "0.1.0");
+        for saved in [json!([old]), json!({"by": "0.0.1", "items": [old]})] {
+            std::fs::write(&cache, saved.to_string()).unwrap();
+            let items = news(&http, "http://127.0.0.1:1", &cache, ReleaseChannel::Stable).await;
+            assert_eq!(items[0].version, "0.1.0");
+        }
     }
 
     #[tokio::test]
