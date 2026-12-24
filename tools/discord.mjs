@@ -64,6 +64,8 @@ const CHANNELS = [
   { name: 'Voice', type: CATEGORY, was: 'Voice Channels' },
   { name: 'Lounge', type: VOICE, in: 'Voice', was: 'General' },
   { name: 'Bed Wars', type: VOICE, in: 'Voice', limit: 4 },
+  { name: 'Bed Wars 2', type: VOICE, in: 'Voice', limit: 4 },
+  { name: 'Duels', type: VOICE, in: 'Voice', limit: 4 },
   { name: 'Team', type: CATEGORY, hidden: true },
   { name: 'team', type: TEXT, in: 'Team', hidden: true, topic: 'Only the team sees this' },
   { name: 'mod-log', type: TEXT, in: 'Team', hidden: true, topic: 'What AutoMod stopped, and notices from Discord' },
@@ -92,6 +94,37 @@ ${to('find-a-game')} People to play with
 **5.** Keep it fit for everyone who plays Minecraft.
 
 -# Not affiliated with or endorsed by Hypixel, Mojang or Microsoft.`
+
+/** Pinned at the top of #help. The website's own list, site/data/faq.json, is longer. */
+const FAQ = {
+  in: 'help', tag: 'Question', name: 'Common questions, answered',
+  text: (to) => `**Where do I get a Hypixel API key?**
+Only player stats need one. Sign in at <https://developer.hypixel.net> and make a key. In the game, press Right Shift, open Stats and paste it. Does it say "Refused this key" later? It has probably run out, so make a new one. Urchin's tags need a key of their own, from <https://urchin.gg>.
+**Never post a key here.** Nobody from Gooseify will ask for it.
+
+**How do I open the menu?**
+Press Right Shift, or Escape and then Mods and HUDs. To use another key, look in that menu under Settings, Controls.
+
+**Why does my computer warn me about Gooseify?**
+It isn't signed, because the certificates cost money every year. On Windows, press More info, then Run anyway. On a Mac, open System Settings, Privacy & Security and press Open Anyway. Only download it from <${SITE}>.
+
+**Can I get banned for using it?**
+Hypixel says every mod is at your own risk, so nobody can promise you won't. Gooseify plays nothing for you and shows nothing the game hides. Freelook switches itself off on Hypixel, which forbids it.
+
+**Can I bring my settings from another client?**
+Yes, in the launcher under Settings, Import. It copies your options, keys, servers and resource packs.
+
+**Can I add my own mods?**
+Yes, mods for Fabric or Ornithe on 1.8.9, on the launcher's Mods page. Forge mods don't work.
+
+**How do I share my HUDs?**
+In the menu under Profiles, press the copy button and paste it in ${to('setups')}. To use someone's, copy it and press Import there.
+
+**The game crashed. What now?**
+Press Copy report in the launcher and paste it in a new post here. It has no tokens, user name or chat in it.
+
+More answers: <${SITE}faq/>`,
+}
 
 const WELCOME_SCREEN = {
   description: 'A free Minecraft 1.8.9 client for Hypixel and PvP, on Windows and macOS',
@@ -294,6 +327,28 @@ if (text.length > 2000) stop(`The welcome message is ${text.length} characters, 
 const said = job === 'apply' || !ids.welcome.startsWith('(') ? (await call('GET', `/channels/${ids.welcome}/messages?limit=50`)).findLast((m) => m.author.id === me.id) : null
 if (!said) await change('write the welcome message', 'POST', `/channels/${ids.welcome}/messages`, { content: text, flags: 4, allowed_mentions: { parse: [] } })
 else if (said.content !== text) await change('correct the welcome message', 'PATCH', `/channels/${ids.welcome}/messages/${said.id}`, { content: text, allowed_mentions: { parse: [] } })
+
+console.log('Questions')
+const PINNED = 1 << 1
+const answers = FAQ.text(to)
+if (answers.length > 2000) stop(`The answers are ${answers.length} characters, and 2000 fit`)
+const forum = channels.find((c) => c.id === ids[FAQ.in])
+const ours = (list) => list.threads.find((t) => t.parent_id === forum.id && t.owner_id === me.id && t.name === FAQ.name)
+let post = null
+if (!forum.id.startsWith('(')) post = ours(await call('GET', `/guilds/${id}/threads/active`)) ?? ours(await call('GET', `/channels/${forum.id}/threads/archived/public`))
+if (!post) {
+  const tag = forum.available_tags?.find((t) => t.name === FAQ.tag)?.id
+  post = await change(`post "${FAQ.name}" in #${FAQ.in}`, 'POST', `/channels/${forum.id}/threads`, {
+    name: FAQ.name, auto_archive_duration: 10080, applied_tags: tag ? [tag] : [], message: { content: answers, flags: 4, allowed_mentions: { parse: [] } },
+  })
+} else {
+  // The first message of a post has the post's own id.
+  const first = await call('GET', `/channels/${post.id}/messages/${post.id}`)
+  if (post.thread_metadata?.archived) await change('open the answers again', 'PATCH', `/channels/${post.id}`, { archived: false })
+  if (first.content !== answers) await change('correct the answers', 'PATCH', `/channels/${post.id}/messages/${post.id}`, { content: answers, allowed_mentions: { parse: [] } })
+}
+// Nobody but the team answers in it: a question there would be missed.
+if (!((post.flags ?? 0) & PINNED) || !post.thread_metadata?.locked) await change('pin and lock the answers', 'PATCH', `/channels/${post.id}`, { flags: (post.flags ?? 0) | PINNED, locked: true })
 
 const screen = community || job === 'apply' ? await call('GET', `/guilds/${id}/welcome-screen`).catch(() => null) : null
 const wantScreen = { description: WELCOME_SCREEN.description, welcome_channels: WELCOME_SCREEN.channels.map(([name, description, emoji_name]) => ({ channel_id: ids[name], description, emoji_id: null, emoji_name })) }
