@@ -7,3 +7,7 @@ export const CREDITS = [
 ]
 
 export const REPO_URL = 'https://github.com/G0Osey99/Gooseify'
+/** The same file is in the app itself. tools/licences.mjs writes it. */
+export const LICENCES_URL = `${REPO_URL}/blob/main/launcher/src-tauri/THIRD-PARTY.txt`
+/** Where players help each other. Reporting on GitHub needs an account there. */
+export const DISCORD_URL = 'https://discord.gg/GMqtfcDnms'

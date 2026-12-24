@@ -42,6 +42,7 @@ public final class Config {
     private static final Path PROFILES = ROOT.resolve("profiles");
     private static final Path CLIENT = ROOT.resolve("client.json");
     private static final String FIRST = "Default";
+    private static final int HINTS = 3;
     private static final String OLD_CODE = "gooseify1:";  // up to beta 8, with everything in it
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "Gooseify settings");
@@ -50,6 +51,7 @@ public final class Config {
     });
 
     private static String profile = FIRST;
+    private static int menuHints;
     private static boolean ready;
     private static long changedAt;
     private static int changes;
@@ -70,6 +72,17 @@ public final class Config {
     /** Goes up with every change, for things that are worked out from settings. */
     public static int changes() {
         return changes;
+    }
+
+    /** In how many more games to say which key opens the menu. */
+    public static int menuHints() {
+        return menuHints;
+    }
+
+    public static void menuHints(int left) {
+        if (left == menuHints) return;
+        menuHints = left;
+        changed();
     }
 
     /** Where the client keeps its files. */
@@ -124,6 +137,11 @@ public final class Config {
             JsonElement name = client.get("profile");
             if (name != null && name.isJsonPrimitive()) profile = name.getAsString();
             loadSettings(Modules.GENERAL, object(client, "settings"), false);
+            // Someone from before there were hints has found the menu by now.
+            JsonElement hints = client.get("menu-hints");
+            if (hints != null && hints.isJsonPrimitive() && hints.getAsJsonPrimitive().isNumber()) menuHints = Math.clamp(hints.getAsInt(), 0, HINTS);
+        } else {
+            menuHints = HINTS;
         }
         if (!valid(profile)) profile = FIRST;
         JsonObject modules = read(file(profile));
@@ -154,6 +172,7 @@ public final class Config {
         JsonObject json = new JsonObject();
         json.addProperty("version", VERSION);
         json.addProperty("profile", profile);
+        json.addProperty("menu-hints", menuHints);
         json.add("settings", saveSettings(Modules.GENERAL));
         return json;
     }

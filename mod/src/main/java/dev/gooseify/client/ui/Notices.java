@@ -25,13 +25,14 @@ public final class Notices {
         final int colour;
         final String title;
         final String[] detail;
-        final long since = System.currentTimeMillis();
+        final long since = System.currentTimeMillis(), stay;
         float y = Float.NaN;
 
-        Notice(char icon, int colour, String title, String detail) {
+        Notice(char icon, int colour, String title, String detail, long stay) {
             this.icon = icon;
             this.colour = colour;
             this.title = title;
+            this.stay = stay;
             this.detail = detail.isEmpty() ? new String[0] : detail.split("\n", 4);
         }
 
@@ -50,7 +51,7 @@ public final class Notices {
     }
 
     private static final List<Notice> SHOWN = new ArrayList<>();
-    private static final Notice SAMPLE = new Notice(Icons.SHIELD_ALERT, Theme.CAUTION, "VoidWaddler is tagged", "Alerts show here");
+    private static final Notice SAMPLE = new Notice(Icons.SHIELD_ALERT, Theme.CAUTION, "VoidWaddler is tagged", "Alerts show here", STAY);
 
     private Notices() {
     }
@@ -67,7 +68,12 @@ public final class Notices {
 
     /** From any thread. The detail may have a few lines. */
     public static void show(char icon, int colour, String title, String detail) {
-        Notice next = new Notice(icon, colour, title, detail);
+        show(icon, colour, title, detail, STAY);
+    }
+
+    /** The same, for as long as it takes to read in the middle of something else. */
+    public static void show(char icon, int colour, String title, String detail, long stay) {
+        Notice next = new Notice(icon, colour, title, detail, stay);
         synchronized (SHOWN) {
             SHOWN.removeIf(n -> n.title.equals(title) && Arrays.equals(n.detail, next.detail));
             SHOWN.add(next);
@@ -90,7 +96,7 @@ public final class Notices {
     public static void draw(Canvas c, Place place, float screenW, float screenH, float corner) {
         synchronized (SHOWN) {
             long now = System.currentTimeMillis();
-            SHOWN.removeIf(n -> now - n.since > STAY);
+            SHOWN.removeIf(n -> now - n.since > n.stay);
             if (SHOWN.isEmpty()) return;
             boolean still = Modules.GENERAL.reduceMotion.on(), up = place.row == 2;
             float total = -GAP;
@@ -106,7 +112,7 @@ public final class Notices {
             for (Notice n : SHOWN) {
                 long age = now - n.since;
                 float in = still ? 1 : Ui.easeOut(Math.min(1, age / (float) FADE));
-                float out = still ? 1 : Math.min(1, (STAY - age) / (float) FADE);
+                float out = still ? 1 : Math.min(1, (n.stay - age) / (float) FADE);
                 float target = up ? HEIGHT - used - n.height() : used;
                 n.y = Float.isNaN(n.y) || still ? target : n.y + (target - n.y) * 0.2f;
                 // In from the side it's on.

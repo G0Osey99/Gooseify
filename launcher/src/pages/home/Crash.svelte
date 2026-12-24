@@ -1,8 +1,10 @@
 <script lang="ts">
   import Copy from '@lucide/svelte/icons/copy'
+  import ExternalLink from '@lucide/svelte/icons/external-link'
   import X from '@lucide/svelte/icons/x'
   import { useStore } from '../../lib/context'
   import { copyText } from '../../lib/clipboard'
+  import { DISCORD_URL } from '../../lib/credits'
   import { formatWhen } from '../../lib/logic/format'
 
   const store = useStore()
@@ -21,6 +23,7 @@
       {#if store.crash.mod}<p class="desc">The report points at {store.crash.mod}</p>{/if}
     </div>
     <button type="button" class="btn" onclick={copy}><Copy size={16} aria-hidden="true" />Copy report</button>
+    <button type="button" class="btn" onclick={() => store.openUrl(DISCORD_URL)}><ExternalLink size={16} aria-hidden="true" />Get help</button>
     <button type="button" class="btn icon" aria-label="Dismiss crash" title="Dismiss" onclick={() => store.dismissCrash()}><X size={16} aria-hidden="true" /></button>
   </section>
 {/if}

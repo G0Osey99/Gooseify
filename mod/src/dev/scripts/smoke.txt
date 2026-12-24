@@ -10,6 +10,7 @@ sees Duck
 tap Duck
 wait 5
 sees Goose
+sees Help on Discord
 shot 1-accounts
 real-key ESCAPE
 wait 5
@@ -112,9 +113,12 @@ shot 3-new-world
 real-key ESCAPE
 wait 3
 screen WorldsScreen
+newcomer
 world flat
 inworld
 wait 40
+sees Right Shift opens the menu
+shot 4-newcomer
 real-key K
 wait 5
 screen OptionsWindow

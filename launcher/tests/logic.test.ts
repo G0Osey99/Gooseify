@@ -5,6 +5,7 @@ import { formatBytes, formatDuration, formatGb, formatWhen, pingTone } from '../
 import { memoryAdvice, memoryBounds, memoryMarks, recommendMemory } from '../src/lib/logic/memory'
 import { parseInline, parseMarkdown, safeUrl } from '../src/lib/logic/markdown'
 import { playView } from '../src/lib/logic/play'
+import { DISCORD_URL } from '../src/lib/credits'
 import { signInProblem } from '../src/lib/logic/signin'
 import { BUILT_IN, builtIn, formatDownloads, joined } from '../src/lib/logic/browse'
 import { groupMods, jarsOnly } from '../src/lib/logic/mods'
@@ -100,6 +101,7 @@ describe('sign-in problems', () => {
     expect(signInProblem(error).retry).toBeNull()
     expect(signInProblem({ ...error, code: 'auth-no-game' }).link?.label).toBe('Get Minecraft')
     expect(signInProblem({ ...error, code: 'never-heard-of' }).retry).toBe('Try again')
+    expect(signInProblem({ ...error, code: 'never-heard-of' }).link?.url).toBe(DISCORD_URL)
   })
 })
 

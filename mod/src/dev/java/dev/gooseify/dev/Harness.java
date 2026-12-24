@@ -199,6 +199,8 @@ public final class Harness {
                 if (a.length > 2) server.ping = Long.parseLong(a[2]);
                 mc.openScreen(new ConnectScreen(new TitleScreen(), mc, server));
             }
+            // As on a computer that never had Gooseify, where a world says which key opens the menu.
+            case "newcomer" -> Config.menuHints(1);
             case "inworld" -> {
                 if (mc.world == null || mc.player == null) return false;
                 if (mc.screen != null) mc.openScreen(null);

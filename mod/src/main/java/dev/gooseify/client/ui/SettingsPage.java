@@ -1,5 +1,6 @@
 package dev.gooseify.client.ui;
 
+import dev.gooseify.client.Gooseify;
 import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
@@ -45,6 +46,8 @@ final class SettingsPage implements Page {
             Card.Row all = Card.link(ui, "all-keys", "Every other key", "Minecraft's and the mods' keys are all in the options", () -> Menu.openOptions(OptionsWindow.Tab.CONTROLS, ""));
             at += Card.draw(ui, List.of(all), x, at, w) + 20;
         }
+        Card.Row help = Card.button(ui, "discord", "Help", "Ask us and other players on Discord, or tell us about a problem", "Open Discord", () -> GooseScreen.openLink(Gooseify.DISCORD));
+        at += Card.draw(ui, List.of(help), x, at, w) + 20;
         ui.endScroll("settings+" + group, x, top, w + 14, view, at - top);
     }
 }
