@@ -2,19 +2,24 @@ package dev.gooseify.client.ui;
 
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
+import org.taumc.celeritas.api.options.binding.OptionBinding;
 import org.taumc.celeritas.api.options.control.ControlValueFormatter;
 import org.taumc.celeritas.api.options.control.CyclingControl;
 import org.taumc.celeritas.api.options.control.SliderControl;
 import org.taumc.celeritas.api.options.structure.OptionFlag;
+import org.taumc.celeritas.api.options.structure.OptionImpl;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,6 +33,28 @@ class VideoSettingsTest {
         for (String name : new String[]{"min", "max", "interval"}) assertEquals(int.class, SliderControl.class.getDeclaredField(name).getType());
         assertEquals(ControlValueFormatter.class, SliderControl.class.getDeclaredField("mode").getType());
         assertTrue(CyclingControl.class.getDeclaredField("allowedValues").getType().isArray());
+        assertEquals(OptionBinding.class, OptionImpl.class.getDeclaredField("binding").getType());
+    }
+
+    /** "Back to default" is what a new install has, so another first setting there needs another line in VideoSettings.STARTS. */
+    @Test
+    void weKnowWhatTheLauncherSetsFirst() throws IOException {
+        Map<String, String> seeds = new HashMap<>();
+        for (var seed : new JsonParser().parse(Files.readString(Path.of("../channel/client.json"))).getAsJsonObject().getAsJsonArray("seeds")) {
+            var each = seed.getAsJsonObject();
+            seeds.put(each.get("path").getAsString(), each.get("text").getAsString().replaceAll("\\s+", " ").strip());
+        }
+        assertEquals(Map.of("options.txt", "maxFps:260 enableVsync:false", "config/cera.json", "{ \"optifine_cosmetics\": false }"), seeds);
+        assertEquals(List.of(Integer.MAX_VALUE, 0, 0), Stream.of("minecraft.max_frame_rate", "minecraft.vsync", "cera.optifine_cosmetics").map(VideoSettings.STARTS::get).toList());
+    }
+
+    @Test
+    void everyDefaultIsOfASettingWeHave() {
+        Set<String> ids = new HashSet<>();
+        for (VideoLayout.Page page : VideoLayout.load()) for (VideoLayout.Group group : page.groups()) group.lines().forEach(line -> ids.add(line.id()));
+        for (String id : VideoSettings.STARTS.keySet()) assertTrue(ids.contains(id), id);
+        // Brightness and the like are Minecraft's own, which can't be asked while it runs.
+        for (String id : ids) if (id.startsWith("minecraft.") && !id.equals("minecraft.biome_blend")) assertTrue(VideoSettings.STARTS.containsKey(id), id);
     }
 
     /** Otherwise the build checks our video settings against other mods than players get. */

@@ -30,7 +30,6 @@ import java.util.Map;
  */
 public final class Screens {
     private static final Map<Class<?>, OptionsWindow.Tab> OPTIONS = Map.of(
-            OptionsScreen.class, OptionsWindow.Tab.GAME,
             SnooperScreen.class, OptionsWindow.Tab.GAME,
             SoundsScreen.class, OptionsWindow.Tab.SOUNDS,
             ControlsOptionsScreen.class, OptionsWindow.Tab.CONTROLS,
@@ -51,6 +50,7 @@ public final class Screens {
         // Nothing opens in place of a dead player's empty screen: Minecraft shows the death screen then, too.
         if (screen == null) return playing && minecraft.player.getHealth() <= 0 ? DialogScreen.death() : null;
         Class<?> kind = screen.getClass();
+        if (kind == OptionsScreen.class) return new OptionsWindow(back, null);
         if (OPTIONS.containsKey(kind)) return new OptionsWindow(back, OPTIONS.get(kind));
         if (kind == ConfirmScreen.class || kind == ConfirmChatLinkScreen.class) return DialogScreen.confirm((ConfirmScreen) screen);
         if (kind == DisconnectedScreen.class) return DialogScreen.disconnected((DisconnectedScreen) screen);

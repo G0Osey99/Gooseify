@@ -41,6 +41,13 @@ final class VideoCheck {
                     compare(after);
                 }
                 case "same" -> compare(after);
+                // In a new install, nothing can say it was changed. Only before the first "change" in a folder.
+                case "fresh" -> {
+                    if (Files.exists(before)) return true;
+                    for (Row row : rows(settings)) {
+                        if (row.start() != row.at()) Harness.say("CHECK FAILED: " + row.id + " is " + row.at() + " in a new install, not " + row.start());
+                    }
+                }
                 case "back" -> {
                     Map<String, Integer> was = read(before);
                     for (Row row : rows(settings)) settings.set(row, was.get(row.id));

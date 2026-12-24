@@ -25,11 +25,14 @@ final class SoundsPage extends OptionPage {
     private Card.Row row(Ui ui, SoundCategory category) {
         float volume = options.getSoundCategoryVolume(category);
         String shown = volume == 0 ? Words.of("options.off") : Math.round(volume * 100) + "%";
-        return Card.slider(ui, "sound+" + category.getName(), Words.of("soundCategory." + category.getName()), "", volume, 100, shown, to -> {
-            options.setSoundCategoryVolume(category, to);
-            moved = true;
-            changed();
-        });
+        return Card.slider(ui, "sound+" + category.getName(), Words.of("soundCategory." + category.getName()), "", volume, 100, shown, i -> i, to -> set(category, to))
+                .reset(volume != 1, () -> set(category, 1));
+    }
+
+    private void set(SoundCategory category, float to) {
+        options.setSoundCategoryVolume(category, to);
+        moved = true;
+        changed();
     }
 
     /** A click at the new volume, once the slider is let go. */

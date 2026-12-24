@@ -48,7 +48,7 @@ public final class PauseScreen extends GooseScreen {
         if (ui.wideButton("back", Words.of("menu.returnToGame"), Icons.PLAY, PAD, y, w, ROW, true)) close();
         y += ROW + GAP;
         if (ui.wideButton("options", Words.of("menu.options"), Icons.SETTINGS, PAD, y, w, ROW, false)) {
-            minecraft.openScreen(new OptionsWindow(this, OptionsWindow.Tab.GAME));
+            minecraft.openScreen(new OptionsWindow(this, null));
         }
         y += ROW + GAP;
         if (ui.wideButton("mods", "Mods and HUDs", Icons.LAYOUT_GRID, PAD, y, w, ROW, false)) Menu.openMods(this);

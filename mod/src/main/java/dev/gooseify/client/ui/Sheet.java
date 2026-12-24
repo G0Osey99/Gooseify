@@ -109,7 +109,7 @@ final class Sheet {
             c.text(line, PAD, y + LINE / 2, Ui.BODY, Theme.SOFT);
             y += LINE;
         }
-        if (field != null) ui.focus(field);
+        if (field != null) ui.focusAll(field);
         field = null;
         if (body != null) body.draw(ui, PAD, y + 16, inside);
         y = h - PAD - BUTTON;

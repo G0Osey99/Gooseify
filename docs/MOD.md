@@ -96,6 +96,11 @@ ours, in [`video-settings.txt`](../mod/src/main/resources/assets/gooseify/video-
 side by side are hard to find anything in. If an update changes more than that, ours logs an error and Argentum's opens
 instead, so nobody is left without video settings. "Clean menus" off always opens Argentum's.
 
+"Back to default" means what a new install has. The mods' settings are asked of a new, untouched copy of their config.
+Minecraft's own can't be, since a second `GameOptions` would take the keys, so those are in `VideoSettings.STARTS`, with what
+the launcher sets first (`SEEDS` in `tools/channel.mjs`), and in `Defaults` for the other pages. A setting without a known
+default has no arrow.
+
 Shader packs are Cera's, and its "shader_packs" page only opens a screen of its own. `ShadersPage` stands in for that
 one, and for the key that opens it in the game. `Shaders` gets the packs, and the settings each pack brings, from Cera's
 classes. If those change, the page logs an error and shows a button that opens Cera's screen. Changing a pack's setting
@@ -108,7 +113,8 @@ When one of the four gets a new version in `tools/channel.mjs`:
    `celeritas_version` to the `celeritas-common` inside its jar, in `META-INF/jars`. For Cera, set the same
    `cera_version`.
 2. `./gradlew build`. It fails if a class we use changed, and `VideoSettingsTest` or `ShadersTest` if a hidden part of one did.
-3. Run the playtest below. It gives every setting another value and back, and fails if Argentum's screen opened.
+3. Run the playtest below. It gives every setting another value and back, and fails if Argentum's screen opened. In a new
+   folder (`GOOSEIFY_DATA`), as on CI, it also fails if a setting starts with something else than its default.
 4. Give every new setting a line in `video-settings.txt`. Until then it's at the end of its mod's page under "Other",
    and `video list` in a script, which the playtest has, fails and names it.
 5. For Cera, turn on a shader pack that has settings, change one and press Apply. CI only looks at that page, because its

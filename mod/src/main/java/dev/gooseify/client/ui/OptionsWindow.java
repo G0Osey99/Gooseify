@@ -11,6 +11,7 @@ import net.minecraft.client.gui.screen.Screen;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,10 @@ public final class OptionsWindow extends WindowScreen {
 
     private static final String SEARCH = "options+search";
 
+    /** The page that was open last, and how far down each of them is. Until the game closes. */
+    private static Tab last = Tab.GAME;
+    private static final Map<String, Ui.Scroll> PLACES = new HashMap<>();
+
     private final Screen back;
     /** Without video settings if they're only on a screen of their own, and without shaders if there are none. */
     private final Map<Tab, OptionPage> pages = new EnumMap<>(Tab.class);
@@ -33,6 +38,7 @@ public final class OptionsWindow extends WindowScreen {
     private Tab current;
     private String search = "";
 
+    /** At the page that was open last if {@code first} is null. */
     OptionsWindow(Screen back, Tab first) {
         this(back, first, "");
     }
@@ -42,7 +48,7 @@ public final class OptionsWindow extends WindowScreen {
         this.search = search;
         video = VideoPage.create(back);
         pages.put(Tab.GAME, new GamePage(this, video));
-        pages.put(Tab.CONTROLS, new ControlsPage(this));
+        pages.put(Tab.CONTROLS, new ControlsPage());
         if (video != null) pages.put(Tab.VIDEO, video);
         if (video != null && video.hasShaders()) pages.put(Tab.SHADERS, new ShadersPage(this, video));
         pages.put(Tab.PACKS, new PacksPage(this));
@@ -50,7 +56,13 @@ public final class OptionsWindow extends WindowScreen {
         pages.put(Tab.CHAT, new ChatOptionsPage(this));
         pages.put(Tab.SKIN, new SkinPage());
         pages.put(Tab.LANGUAGE, new LanguagePage(this));
-        current = has(first) ? first : Tab.GAME;
+        ui.keepScrolls(PLACES);
+        ui.scrollToTop(SEARCH);
+        show(first != null ? first : last);
+    }
+
+    private void show(Tab tab) {
+        current = last = has(tab) ? tab : Tab.GAME;
     }
 
     boolean has(Tab tab) {
@@ -85,7 +97,7 @@ public final class OptionsWindow extends WindowScreen {
     private void go(Tab tab, Runnable then) {
         leave(() -> {
             search = "";
-            current = tab;
+            show(tab);
             then.run();
         });
     }
@@ -205,7 +217,7 @@ public final class OptionsWindow extends WindowScreen {
     /** Opens this part of the video settings. */
     public void showVideo(String title) {
         search = "";
-        current = Tab.VIDEO;
+        show(Tab.VIDEO);
         video.show(title);
     }
 }

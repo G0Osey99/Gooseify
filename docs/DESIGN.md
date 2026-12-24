@@ -41,6 +41,10 @@ or two, in cards of a few settings that belong together under a heading. A setti
 one short line, and only if its name doesn't: the rest is in its tip. Plain switches that need no line go two beside each
 other. What nobody should have to touch comes last.
 
+A setting that was changed has a small arrow left of its control that puts it back, and its page or mod a button that puts
+all of them back. Neither is there while there's nothing to put back. One setting goes back at once, more than one only after
+a question that says how many. The number beside a slider is a field: click it and type.
+
 HUDs are one component: panel, optional header, rows. Every one of them, the scoreboard included, starts from the shared
 style in Settings: a 70% opaque panel, so none looks heavier than its neighbours. A HUD gets no colours of its own, only
 the switch to a style of its own. What covers the middle of the screen while a key is held, like the player list, is 94%

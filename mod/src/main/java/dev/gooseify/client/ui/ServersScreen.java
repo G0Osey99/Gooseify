@@ -166,10 +166,9 @@ public final class ServersScreen extends FullScreen {
         String handle = "move+" + System.identityHashCode(server);
         if (ui.drag(handle, x, y, bx - x, h)) {
             int to = Math.clamp((int) Math.floor((c.localY(ui.mouseY) - top) / ROW), 0, servers.size() - 1);
-            if (to != index) {
-                servers.swap(index, to);
-                chosen = to;
-            }
+            // One place at a time, or a quick drag would trade places with a server further on and leave that one here.
+            for (int at = index; at != to; at += Integer.signum(to - at)) servers.swap(at, at + Integer.signum(to - at));
+            if (to != index) chosen = to;
         }
 
         Thumbnail icon = icon(server);

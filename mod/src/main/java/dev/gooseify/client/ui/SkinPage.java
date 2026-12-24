@@ -22,7 +22,8 @@ final class SkinPage extends OptionPage {
     protected List<Card.Group> groups(Ui ui) {
         return List.of(new Card.Group("", false, Arrays.stream(PlayerModelPart.values()).map(part -> {
             String name = Words.plain(part.getName().getFormattedString());
-            return Card.toggle(ui, "skin+" + part.getKey(), name, "", options.getPlayerModelParts().contains(part), on -> options.setPlayerModelPart(part, on));
+            boolean shown = options.getPlayerModelParts().contains(part);
+            return Card.toggle(ui, "skin+" + part.getKey(), name, "", shown, on -> options.setPlayerModelPart(part, on)).reset(!shown, () -> options.setPlayerModelPart(part, true));
         }).toList()));
     }
 

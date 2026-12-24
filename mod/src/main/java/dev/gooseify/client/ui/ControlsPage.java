@@ -1,7 +1,6 @@
 package dev.gooseify.client.ui;
 
 import dev.gooseify.client.gfx.Icons;
-import dev.gooseify.client.gfx.Theme;
 import dev.gooseify.client.module.Module;
 import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.setting.Key;
@@ -19,23 +18,16 @@ import java.util.stream.Stream;
 
 /** The mouse and every key: Minecraft's, those of the mods around it, and our own. */
 final class ControlsPage extends OptionPage {
-    private static final float KEY_W = 130;
     /** The kinds of keys in the order they're looked for, with ours and the mods' before the last two. */
     private static final List<String> FIRST = Stream.of("movement", "gameplay", "inventory", "multiplayer", "ui").map(each -> "key.categories." + each).toList(),
             LAST = List.of("key.categories.misc", "key.categories.stream");
 
     /** One key that can be set. {@code used} is false for a mod that's off, whose key is free for something else. */
     private record Bound(String id, String category, String name, String about, int code, int initial, boolean used, Consumer<Integer> set) {
-        boolean changed() {
-            return code != initial;
-        }
     }
 
-    private final GooseScreen screen;
-
-    ControlsPage(GooseScreen screen) {
+    ControlsPage() {
         super("Controls", "options.controls", Icons.KEYBOARD);
-        this.screen = screen;
     }
 
     private List<Bound> keys() {
@@ -69,7 +61,7 @@ final class ControlsPage extends OptionPage {
     @Override
     protected List<Card.Group> groups(Ui ui) {
         List<Card.Group> groups = new ArrayList<>(List.of(new Card.Group("Mouse",
-                slider(ui, Option.SENSITIVITY, "", 200),
+                slider(ui, Option.SENSITIVITY, 0, 200, "%", 200),
                 toggle(ui, Option.INVERT_MOUSE, ""),
                 toggle(ui, Option.TOUCHSCREEN, ""))));
         List<Bound> keys = keys();
@@ -79,30 +71,16 @@ final class ControlsPage extends OptionPage {
         return groups;
     }
 
-    @Override
-    public void draw(Ui ui, float x, float y, float w, float h) {
-        super.draw(ui, x, y, w, h);
-        List<Bound> different = keys().stream().filter(Bound::changed).toList();
-        String reset = Words.of("controls.resetAll");
-        float resetW = ui.buttonWidth(reset, Icons.ROTATE_CCW);
-        if (!ui.button("reset", reset, Icons.ROTATE_CCW, x + w - resetW, y, resetW, 34, Ui.Style.PLAIN, !different.isEmpty())) return;
-        screen.ask(new Sheet("Put every key back?", "All keys on this page go back to how they were at first. Yours are lost.")
-                .answer(reset, Ui.Style.DANGER, () -> different.forEach(key -> key.set.accept(key.initial))).cancel());
-    }
-
     private static Card.Row row(Ui ui, Bound key, List<Bound> all) {
         String id = "key+" + key.id;
         List<String> same = new ArrayList<>();
         if (key.code != Key.NONE && key.used) {
             for (Bound other : all) if (other.used && other.code == key.code && !other.id.equals(key.id)) same.add(other.name);
         }
-        return new Card.Row(id, key.name, key.about, KEY_W + 36, (right, mid) -> {
+        return new Card.Row(id, key.name, key.about, SettingRows.KEY_W, (right, mid) -> {
             float top = mid - Ui.CONTROL / 2;
-            ui.keyBox(id, key.code, !same.isEmpty(), right - KEY_W, top, KEY_W, key.set);
-            if (!same.isEmpty() && ui.hit(right - KEY_W, top, KEY_W, Ui.CONTROL)) ui.tip(id, "Also: " + String.join(", ", same));
-            if (key.changed() && ui.iconButton(id + "+reset", Icons.ROTATE_CCW, "Put this key back", right - KEY_W - 34, top, Ui.CONTROL, Theme.MUTED)) {
-                key.set.accept(key.initial);
-            }
-        }).words(key.code == Key.NONE ? "" : Key.label(key.code) + " key");
+            ui.keyBox(id, key.code, !same.isEmpty(), right - SettingRows.KEY_W, top, SettingRows.KEY_W, key.set);
+            if (!same.isEmpty() && ui.hit(right - SettingRows.KEY_W, top, SettingRows.KEY_W, Ui.CONTROL)) ui.tip(id, "Also: " + String.join(", ", same));
+        }).words(key.code == Key.NONE ? "" : Key.label(key.code) + " key").reset(key.code != key.initial, () -> key.set.accept(key.initial));
     }
 }

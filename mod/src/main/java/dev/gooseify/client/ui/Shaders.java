@@ -7,6 +7,7 @@ import com.ventooth.swansong.shader.loader.config.ConfigProfile;
 import com.ventooth.swansong.shader.preprocessor.Option;
 import dev.gooseify.client.Gooseify;
 import dev.rdh.cera.Cera;
+import dev.rdh.cera.CeraConfig;
 import dev.rdh.cera.CeraConfig.OldLighting;
 import dev.rdh.cera.ext.CeraMinecraftExtension;
 import dev.rdh.cera.modules.shaders.CeraShaderEngine;
@@ -23,9 +24,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.DoubleConsumer;
-import java.util.function.DoubleSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
+import java.util.function.ToDoubleFunction;
+import java.util.function.ToIntFunction;
 
 /**
  * Cera's shader packs: which there are, which one is on, and what can be changed about them. Only for when Cera is
@@ -46,11 +48,13 @@ final class Shaders {
         /** Whether the shaders load again as soon as it's changed. */
         final boolean reloads;
         final PackPage opens;
+        /** Which value it has before anyone changes it. Below 0 if there's no such value. */
+        final int start;
         private final String[] labels;
         private final IntSupplier at;
         private final IntConsumer set;
 
-        private Entry(String id, String name, String about, String tip, Kind kind, boolean reloads, PackPage opens, String[] labels, IntSupplier at, IntConsumer set) {
+        private Entry(String id, String name, String about, String tip, Kind kind, boolean reloads, PackPage opens, String[] labels, int start, IntSupplier at, IntConsumer set) {
             this.id = id;
             this.name = name;
             this.about = about;
@@ -59,6 +63,7 @@ final class Shaders {
             this.reloads = reloads;
             this.opens = opens;
             this.labels = labels;
+            this.start = start;
             this.at = at;
             this.set = set;
             count = labels.length;
@@ -80,6 +85,11 @@ final class Shaders {
 
         String text() {
             return labels()[at()];
+        }
+
+        /** The number it has at one of its values. Not a number if it only says a word there. */
+        double number(int at) {
+            return Numbers.in(labels[at]);
         }
 
         void set(int to) {
@@ -110,18 +120,18 @@ final class Shaders {
         float[] qualities = (float[]) read(ShaderPacksScreen.class, null, "QUALITIES"), depths = (float[]) read(ShaderPacksScreen.class, null, "HAND_DEPTHS");
         OldLighting[] lightings = OldLighting.values();
         quality = List.of(
-                times("render_quality", "Less than 1x is faster, more is sharper", qualities, false, () -> Cera.CONFIG.renderQuality, to -> Cera.CONFIG.renderQuality = (float) to),
-                times("shadow_quality", "How sharp the shadows are", qualities, true, () -> Cera.CONFIG.shadowQuality, to -> Cera.CONFIG.shadowQuality = (float) to),
-                times("hand_depth", "For packs that blur what's close to you", depths, false, () -> Cera.CONFIG.handDepth, to -> Cera.CONFIG.handDepth = (float) to),
+                times("render_quality", "Less than 1x is faster, more is sharper", qualities, false, from -> from.renderQuality, to -> Cera.CONFIG.renderQuality = (float) to),
+                times("shadow_quality", "How sharp the shadows are", qualities, true, from -> from.shadowQuality, to -> Cera.CONFIG.shadowQuality = (float) to),
+                times("hand_depth", "For packs that blur what's close to you", depths, false, from -> from.handDepth, to -> Cera.CONFIG.handDepth = (float) to),
                 ofCera("old_lighting", "Darker sides on blocks, as without shaders. Default leaves it to the pack", true,
-                        Arrays.stream(lightings).map(each -> Words.of(each.key())).toArray(String[]::new), Cera.CONFIG.oldLighting::ordinal, to -> Cera.CONFIG.oldLighting = lightings[to]));
+                        Arrays.stream(lightings).map(each -> Words.of(each.key())).toArray(String[]::new), from -> from.oldLighting.ordinal(), to -> Cera.CONFIG.oldLighting = lightings[to]));
         refresh();
     }
 
-    private Entry times(String id, String about, float[] values, boolean reloads, DoubleSupplier get, DoubleConsumer set) {
+    private Entry times(String id, String about, float[] values, boolean reloads, ToDoubleFunction<CeraConfig> get, DoubleConsumer set) {
         String[] labels = new String[values.length];
         for (int i = 0; i < labels.length; i++) labels[i] = (values[i] == (int) values[i] ? String.valueOf((int) values[i]) : String.valueOf(values[i])) + "x";
-        return ofCera(id, about, reloads, labels, () -> nearest(values, get.getAsDouble()), to -> set.accept(values[to]));
+        return ofCera(id, about, reloads, labels, from -> nearest(values, get.applyAsDouble(from)), to -> set.accept(values[to]));
     }
 
     /** Its file can say anything. */
@@ -131,9 +141,9 @@ final class Shaders {
         return best;
     }
 
-    private Entry ofCera(String id, String about, boolean reloads, String[] labels, IntSupplier at, IntConsumer set) {
+    private Entry ofCera(String id, String about, boolean reloads, String[] labels, ToIntFunction<CeraConfig> at, IntConsumer set) {
         String shown = Words.english() ? about : "";
-        return new Entry("cera." + id, Words.of("cera.options." + id + ".name"), shown, shown, Kind.CHOICE, reloads, null, labels, at, to -> {
+        return new Entry("cera." + id, Words.of("cera.options." + id + ".name"), shown, shown, Kind.CHOICE, reloads, null, labels, at.applyAsInt(new CeraConfig()), () -> at.applyAsInt(Cera.CONFIG), to -> {
             set.accept(to);
             Cera.CONFIG_STORAGE.save();
             // With no pack on, that would only load the world's blocks again.
@@ -265,38 +275,43 @@ final class Shaders {
         switch (entry) {
             case ConfigEntry.Screen screen -> {
                 PackPage page = done.containsKey(screen) ? done.get(screen) : read(screen, way, screen::reset, done, pages);
-                return new Entry(way, name, about, tip, Kind.PAGE, false, page, new String[0], () -> 0, to -> {
+                return new Entry(way, name, about, tip, Kind.PAGE, false, page, new String[0], -1, () -> 0, to -> {
                 });
             }
             case ConfigChoice choice -> {
                 Option option = (Option) read(ConfigChoice.class, choice, "option");
                 String id = "pack." + option.name;
-                if (choice instanceof ConfigEntry.Toggleable toggle) {
-                    return new Entry(id, name, about, tip, Kind.TOGGLE, false, null, new String[2], () -> toggle.getValue() ? 1 : 0, to -> toggle.setValue(to == 1));
-                }
                 // They only say what they are now, so they're each of their values for a moment.
                 int now = option.getValueIndex();
+                if (choice instanceof ConfigEntry.Toggleable toggle) {
+                    option.setToDefault();
+                    int start = toggle.getValue() ? 1 : 0;
+                    option.setValueIndex(now);
+                    return new Entry(id, name, about, tip, Kind.TOGGLE, false, null, new String[2], start, () -> toggle.getValue() ? 1 : 0, to -> toggle.setValue(to == 1));
+                }
                 String[] labels = new String[option.getValueCount()];
                 for (int i = 0; i < labels.length; i++) {
                     option.setValueIndex(i);
                     labels[i] = Words.plain(choice.valueName()).strip();
                 }
+                option.setToDefault();
+                int start = option.getValueIndex();
                 option.setValueIndex(now);
                 boolean slides = labels.length > (choice instanceof ConfigEntry.Draggable ? FEW : MANY);
-                return new Entry(id, name, about, tip, slides ? Kind.SLIDER : Kind.CHOICE, false, null, labels, option::getValueIndex, option::setValueIndex);
+                return new Entry(id, name, about, tip, slides ? Kind.SLIDER : Kind.CHOICE, false, null, labels, start, option::getValueIndex, option::setValueIndex);
             }
             case ConfigProfile profile -> {
                 List<ConfigProfile.Profile> all = (List<ConfigProfile.Profile>) read(ConfigProfile.class, profile, "profiles");
                 ObjectList<Option> options = (ObjectList<Option>) read(ConfigProfile.class, profile, "allOptions");
                 String[] labels = all.stream().map(each -> Words.plain(each.localizedName()).strip()).toArray(String[]::new);
-                return new Entry("pack+profile", name, about, tip, labels.length > MANY ? Kind.SLIDER : Kind.CHOICE, false, null, labels, () -> {
+                return new Entry("pack+profile", name, about, tip, labels.length > MANY ? Kind.SLIDER : Kind.CHOICE, false, null, labels, -1, () -> {
                     // The last that fits, as Cera has it: the later ones usually say more.
                     for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).matches(options, false)) return i;
                     return -1;
                 }, to -> all.get(to).apply(options));
             }
             case ConfigEntry.Fixed fixed -> {
-                return new Entry(way, name, about, tip, Kind.FIXED, false, null, new String[]{Words.plain(fixed.valueName()).strip()}, () -> 0, to -> {
+                return new Entry(way, name, about, tip, Kind.FIXED, false, null, new String[]{Words.plain(fixed.valueName()).strip()}, -1, () -> 0, to -> {
                 });
             }
             default -> {

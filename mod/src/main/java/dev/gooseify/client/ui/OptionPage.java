@@ -1,12 +1,14 @@
 package dev.gooseify.client.ui;
 
 import dev.gooseify.client.gfx.Fonts.Weight;
+import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.options.GameOptions;
 import net.minecraft.client.options.GameOptions.Option;
 
 import java.util.List;
+import java.util.Objects;
 
 /** One page of {@link OptionsWindow}, with rows for Minecraft's own options. */
 abstract class OptionPage implements Page {
@@ -43,9 +45,22 @@ abstract class OptionPage implements Page {
     @Override
     public void draw(Ui ui, float x, float y, float w, float h) {
         ui.c.text(title(), x, y + 17, 20, Weight.STRONG, Theme.TEXT);
+        List<Card.Group> groups = groups(ui);
+        reset(ui, groups, x + w, y);
         float top = y + 48, view = h - 48 + WindowScreen.MARGIN;
         ui.beginScroll("page+" + title, x, top, w + 14, view);
-        ui.endScroll("page+" + title, x, top, w + 14, view, Card.groups(ui, groups(ui), x, top, w));
+        ui.endScroll("page+" + title, x, top, w + 14, view, Card.groups(ui, groups, x, top, w));
+    }
+
+    /** Puts all of these back to how a new install has them. Only there if something was changed. */
+    protected static void reset(Ui ui, List<Card.Group> groups, float right, float y) {
+        List<Runnable> resets = groups.stream().flatMap(group -> group.rows().stream()).map(Card.Row::reset).filter(Objects::nonNull).toList();
+        if (resets.isEmpty()) return;
+        String label = Words.english() ? "Reset page" : Words.of("controls.reset");
+        float w = ui.buttonWidth(label, Icons.ROTATE_CCW);
+        if (!ui.button("reset", label, Icons.ROTATE_CCW, right - w, y, w, 34, Ui.Style.PLAIN, true)) return;
+        String lost = resets.size() == 1 ? "The one setting you changed on it is lost." : "The " + resets.size() + " settings you changed on it are lost.";
+        GooseScreen.askNow(new Sheet("Put this page back to default?", lost).answer(label, Ui.Style.DANGER, () -> resets.forEach(Runnable::run)).cancel());
     }
 
     /** What's here that fits a search, in the tips too if {@code deep}. One without rows can still have a title that fits. */
@@ -93,19 +108,28 @@ abstract class OptionPage implements Page {
     }
 
     protected final Card.Row toggle(Ui ui, Option option, String about) {
-        return Card.toggle(ui, "mc+" + option.name(), Words.of(option.getName()), about, options.getBoolean(option), on -> options.set(option, 1));
+        boolean on = options.getBoolean(option);
+        return Card.toggle(ui, "mc+" + option.name(), Words.of(option.getName()), about, on, to -> options.set(option, 1))
+                .reset(on != Defaults.on(option), () -> options.set(option, 1));
     }
 
-    protected final Card.Row slider(Ui ui, Option option, String name, String about, int steps, String value) {
-        return Card.slider(ui, "mc+" + option.name(), name, about, option.normalize(options.getFloat(option)), steps, value, to -> {
-            options.set(option, option.denormalize(to));
-            changed();
-        });
+    /** From one number to another, with a unit after it. */
+    protected final Card.Row slider(Ui ui, Option option, String name, int from, int to, String unit, int steps) {
+        float at = option.normalize(options.getFloat(option)), start = option.normalize(Defaults.of(option));
+        // Rounded down, as Minecraft does. The bit extra is for what floats lose.
+        String theirs = options.getAsString(option), value = (int) (from + at * (to - from) + 0.01f) + unit;
+        // Minecraft has words for the ends of some. For the field of view, everyone knows the numbers.
+        if (option != Option.FOV && theirs.chars().noneMatch(Character::isDigit)) value = Words.label(theirs.substring(theirs.indexOf(": ") + 1), Words.english());
+        return Card.slider(ui, "mc+" + option.name(), name, "", at, steps, value, i -> from + (double) i * (to - from) / steps, next -> set(option, option.denormalize(next)))
+                .reset(Math.round(at * steps) != Math.round(start * steps), () -> set(option, Defaults.of(option)));
     }
 
-    /** With the value as Minecraft writes it after the option's name. */
-    protected final Card.Row slider(Ui ui, Option option, String about, int steps) {
-        String all = options.getAsString(option), value = all.substring(all.indexOf(": ") + 1).strip();
-        return slider(ui, option, Words.of(option.getName()), about, steps, value);
+    protected final Card.Row slider(Ui ui, Option option, int from, int to, String unit, int steps) {
+        return slider(ui, option, Words.of(option.getName()), from, to, unit, steps);
+    }
+
+    private void set(Option option, float to) {
+        options.set(option, to);
+        changed();
     }
 }

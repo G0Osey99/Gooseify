@@ -34,6 +34,12 @@ public final class Colour extends Setting<Integer> {
     }
 
     @Override
+    public void reset() {
+        chroma = false;
+        super.reset();
+    }
+
+    @Override
     public boolean isInitial() {
         return super.isInitial() && !chroma;
     }

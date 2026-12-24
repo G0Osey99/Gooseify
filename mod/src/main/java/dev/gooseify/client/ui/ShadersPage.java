@@ -263,14 +263,17 @@ final class ShadersPage extends OptionPage {
         String id = "shaders+" + entry.id;
         Card.Row row = switch (entry.kind) {
             case TOGGLE -> Card.toggle(ui, id, entry.name, entry.about, at == 1, on -> entry.set(on ? 1 : 0));
-            case CHOICE -> Card.choice(ui, id, entry.name, entry.about, entry.labels(), at, to -> {
-                if (entry.reloads) window.later(shaders.on() ? LOADING : null, () -> entry.set(to));
-                else entry.set(to);
-            });
-            case SLIDER -> Card.slider(ui, id, entry.name, entry.about, Math.min(1, (float) at / last), last, entry.text(), to -> entry.set(Math.round(to * last)));
+            case CHOICE -> Card.choice(ui, id, entry.name, entry.about, entry.labels(), at, to -> set(entry, to));
+            case SLIDER -> Card.slider(ui, id, entry.name, entry.about, Math.min(1, (float) at / last), last, entry.text(), entry::number, to -> entry.set(Math.round(to * last)));
             case PAGE -> Card.link(ui, id, entry.name, entry.about, () -> open(ui, entry.opens));
             case FIXED -> Card.fixed(ui, id, entry.name, entry.about, entry.text());
         };
-        return row.tip(entry.kind == Kind.SLIDER ? (entry.tip + "\nThe left and right arrow keys move it one step.").strip() : entry.tip);
+        return row.tip(entry.kind == Kind.SLIDER ? (entry.tip + "\nThe left and right arrow keys move it one step.").strip() : entry.tip)
+                .reset(entry.start >= 0 && entry.start != at, () -> set(entry, entry.start));
+    }
+
+    private void set(Entry entry, int to) {
+        if (entry.reloads) window.later(shaders.on() ? LOADING : null, () -> entry.set(to));
+        else entry.set(to);
     }
 }

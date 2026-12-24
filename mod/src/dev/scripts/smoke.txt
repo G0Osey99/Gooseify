@@ -20,14 +20,41 @@ shot 2-options
 tap Controls
 wait 3
 sees Sensitivity
+packs make Alder Birch
 tap Resource packs
 wait 3
-sees Default
+carry Birch to Default
+release
+carry Alder to Default
+release
+carry Alder to Birch
+shot 2-packs
+release
+tap Controls
+wait 40
+packs used Alder Birch
+packs update Alder
+tap Resource packs
+wait 3
+tap Controls
+wait 40
+packs used Alder Birch
+tap Resource packs
+wait 3
+carry Alder to Available
+release
+carry Birch to Available
+release
+tap Controls
+wait 40
+packs used
+packs gone
 tap Video settings
 wait 3
 sees Render distance
 shot 2-video
 video list
+video fresh
 video change
 wait 5
 video back
@@ -47,7 +74,22 @@ sees Render quality
 vanilla sounds
 wait 3
 sees Master volume
+tap 100%
+wait 3
+type 35
+real-key RETURN
+wait 3
+sees 35%
 shot 3-sounds
+tap Reset page
+wait 5
+sees Put this page back to default?
+tap Reset page
+wait 5
+lacks 35%
+vanilla options
+wait 3
+sees Master volume
 vanilla servers
 wait 5
 screen ServersScreen
@@ -63,6 +105,9 @@ shot 3-worlds
 tap New world
 wait 5
 screen NewWorldScreen
+type Goose pond
+wait 3
+sees Goose pond
 shot 3-new-world
 real-key ESCAPE
 wait 3
