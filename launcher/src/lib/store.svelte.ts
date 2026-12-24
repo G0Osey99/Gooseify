@@ -106,6 +106,7 @@ export class Store {
       this.packs = await this.backend.call('packs_list')
     })
     // The launcher is often left open for days, so each game is a chance to look again.
+    void this.loadNews()
     await this.checkUpdate()
     await this.updateItself()
   }
@@ -135,8 +136,11 @@ export class Store {
   }
 
   async loadNews(): Promise<void> {
-    this.news = { state: 'loading' }
-    this.news = await this.load(() => this.backend.call('news'))
+    // What's on the screen stays there until there is something newer.
+    const shown = this.news.state === 'ready' ? this.news : null
+    if (!shown) this.news = { state: 'loading' }
+    const loaded = await this.load(() => this.backend.call('news'))
+    this.news = loaded.state === 'failed' && shown ? shown : loaded
   }
 
   async checkUpdate(): Promise<void> {
