@@ -25,8 +25,9 @@ wait 3
 sees Default
 tap Video settings
 wait 3
-screen VideoScreen
+sees Render distance
 shot 2-video
+video list
 video change
 wait 5
 video back
@@ -35,6 +36,14 @@ tap Shaders
 wait 5
 sees Render quality
 shot 2-shaders
+type fog
+wait 5
+sees Fog shape
+shot 2-search
+real-key ESCAPE
+real-key ESCAPE
+wait 3
+sees Render quality
 vanilla sounds
 wait 3
 sees Master volume
@@ -63,7 +72,7 @@ inworld
 wait 40
 real-key K
 wait 5
-screen VideoScreen
+screen OptionsWindow
 sees Render quality
 close
 skin me marks

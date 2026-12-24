@@ -373,6 +373,10 @@ public final class Ui {
         return next;
     }
 
+    float chipWidth(String label) {
+        return c.width(label, 13) + 24;
+    }
+
     /** A pill used for filters. Returns true when clicked. */
     public boolean chip(String id, String label, boolean selected, float x, float y, float w, float h) {
         float on = ease(id + "+on", selected), over = ease(id, hit(x, y, w, h));

@@ -10,7 +10,7 @@
 | `setting` | `Toggle`, `Slider`, `Choice`, `Colour`, `Key`, `Text`, and `Picks` for several choices in an order. The menu draws a control for each by its type. |
 | `module` | `Module` is one feature. `Modules` holds them all and passes events on. |
 | `hud` | `HudModule` is a module with a movable box, `TextHud` one with a value and a label. |
-| `ui` | `Ui` is the toolkit (draw and handle in one call), `Menu` the window, `HudEditor`, `Notices`, `HomeScreen` the title screen, `VideoScreen` the video settings, with shader packs in `ShadersPage`. `CleanMenus` restyles the game's own buttons and backgrounds. |
+| `ui` | `Ui` is the toolkit (draw and handle in one call), `Menu` the window, `HudEditor`, `Notices`, `HomeScreen` the title screen, `OptionsWindow` the game's options with the video settings (`VideoPage`) and shader packs (`ShadersPage`). `CleanMenus` restyles the game's own buttons and backgrounds. |
 | `config` | Profiles and settings on disk. Every setting is saved by itself; a module does nothing for it. |
 | `hypixel` | Everything on `mod/core`, the stats engine: `StatsEngine` feeds it and shows what it finds, `HypixelMods` lists the modules, `StatsPage` is the menu's Stats page. |
 | `mixin` | Hooks into the game. They stay small: check `active()`, then call the module. |
@@ -71,7 +71,7 @@ knows Minecraft's exact classes, so a screen that another mod made from one stay
 | Ours | Instead of |
 |---|---|
 | `PauseScreen` | the pause screen |
-| `OptionsWindow`, with an `OptionPage` for each tab | options, sounds, controls, chat, skin, language, resource packs, snooper |
+| `OptionsWindow`, with an `OptionPage` for each tab | options, sounds, controls, chat, skin, language, resource packs, snooper, and the video settings and shader packs of the mods around it |
 | `ProgressWindow` | achievements and statistics |
 | `DialogScreen` | death, disconnected, and yes-or-no questions such as opening a link |
 | `ServersScreen`, `WorldsScreen`, `NewWorldScreen` | the server list with its three forms, the world list, creating a world |
@@ -90,10 +90,11 @@ the launcher didn't start, as with `runClient`, just says who is signed in.
 
 ## Video Settings, and when Argentum, Extras, Cera or Sarcio update
 
-`VideoScreen` opens in place of Argentum's own screen. The settings stay Argentum's: `VideoSettings` reads the same lists
-its screen is made from, so what those mods add, rename or remove shows up by itself. If an update changes more than that,
-ours logs an error and Argentum's opens instead, so nobody is left without video settings. "Clean menus" off always
-opens Argentum's.
+`VideoPage` opens in place of Argentum's own screen. The settings stay Argentum's: `VideoSettings` reads the same lists
+its screen is made from, so what those mods add or remove shows up by itself. Where a setting is and what it's called is
+ours, in [`video-settings.txt`](../mod/src/main/resources/assets/gooseify/video-settings.txt), because four mods' lists
+side by side are hard to find anything in. If an update changes more than that, ours logs an error and Argentum's opens
+instead, so nobody is left without video settings. "Clean menus" off always opens Argentum's.
 
 Shader packs are Cera's, and its "shader_packs" page only opens a screen of its own. `ShadersPage` stands in for that
 one, and for the key that opens it in the game. `Shaders` gets the packs, and the settings each pack brings, from Cera's
@@ -108,8 +109,8 @@ When one of the four gets a new version in `tools/channel.mjs`:
    `cera_version`.
 2. `./gradlew build`. It fails if a class we use changed, and `VideoSettingsTest` or `ShadersTest` if a hidden part of one did.
 3. Run the playtest below. It gives every setting another value and back, and fails if Argentum's screen opened.
-4. Look at the pages in the game. A new page lands at the end of the sidebar with a cog: give it a place in
-   `VideoSettings.ORDER` and an icon in `VideoScreen.ICONS`. `video list` in a script prints every page and setting.
+4. Give every new setting a line in `video-settings.txt`. Until then it's at the end of its mod's page under "Other",
+   and `video list` in a script, which the playtest has, fails and names it.
 5. For Cera, turn on a shader pack that has settings, change one and press Apply. CI only looks at that page, because its
    machines have no graphics card.
 

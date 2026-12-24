@@ -11,10 +11,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VideoSettingsTest {
@@ -49,5 +53,50 @@ class VideoSettingsTest {
     void nothingElseHasToHappenAfterAChange() {
         assertEquals(List.of("REQUIRES_RENDERER_RELOAD", "REQUIRES_RENDERER_UPDATE", "REQUIRES_ASSET_RELOAD", "REQUIRES_GAME_RESTART", "REQUIRES_SHADER_PIPELINE_RELOAD"),
                 Arrays.stream(OptionFlag.values()).map(Enum::name).toList());
+    }
+
+    @Test
+    void everySettingHasOnePlace() {
+        List<VideoLayout.Page> pages = VideoLayout.load();
+        Set<String> ids = new HashSet<>(), places = new HashSet<>();
+        for (VideoLayout.Page page : pages) {
+            assertFalse(page.title().isEmpty());
+            for (String id : page.also()) assertTrue(places.add(id), id);
+            for (VideoLayout.Group group : page.groups()) {
+                assertFalse(group.lines().isEmpty(), group.title());
+                for (VideoLayout.Line line : group.lines()) {
+                    assertTrue(line.id().matches("[a-z-]+\\.[a-z0-9_]+"), line.id());
+                    assertTrue(ids.add(line.id()), line.id());
+                    // Sentences without a full stop, like all our words, and short enough for one line.
+                    for (String words : List.of(line.name(), line.about())) {
+                        assertTrue(words.isEmpty() || !Character.isLowerCase(words.charAt(0)) && !words.endsWith("."), line.toString());
+                        assertTrue(words.length() <= 72, line.toString());
+                    }
+                    // Beside another one there's no room for it.
+                    if (group.pairs()) assertEquals("", line.about(), line.id());
+                }
+            }
+        }
+        assertEquals("general", pages.getFirst().id());
+        assertTrue(places.contains(VideoPage.SHADERS));
+        assertTrue(ids.size() > 100, "Only " + ids.size());
+    }
+
+    @Test
+    void readsPagesGroupsAndSettings() {
+        VideoLayout.Page page = VideoLayout.parse(List.of("# A note", "", "== sky environment | Sky | A hint", "++ Clouds", "cera.stars | Stars | | night", "cera.sun")).getFirst();
+        assertEquals("sky", page.id());
+        assertEquals(List.of("sky", "environment"), page.also());
+        assertEquals("A hint", page.note());
+        VideoLayout.Group group = page.groups().getFirst();
+        assertTrue(group.pairs());
+        assertEquals(List.of(new VideoLayout.Line("cera.stars", "Stars", "", "night"), new VideoLayout.Line("cera.sun", "", "", "")), group.lines());
+        assertThrows(IllegalArgumentException.class, () -> VideoLayout.parse(List.of("== a | A", "-- B", "c.d | 1 | 2 | 3 | 4")));
+    }
+
+    @Test
+    void aSearchNeedsEveryWord() {
+        assertTrue(Card.matching("Fog  shape", "The shape of the fog"));
+        assertFalse(Card.matching("fog colour", "The shape of the fog"));
     }
 }

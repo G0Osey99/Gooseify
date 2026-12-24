@@ -1,12 +1,12 @@
 package dev.gooseify.client.ui;
 
-import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
 import net.minecraft.client.options.GameOptions.Option;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.WorldData;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -15,23 +15,49 @@ final class GamePage extends OptionPage {
     private static final float DIFFICULTIES = 300;
 
     private final GooseScreen screen;
+    private final VideoPage video;
 
-    GamePage(GooseScreen screen) {
-        super("Game", "options.title", Icons.GAMEPAD_2);
+    /** {@code video} can be null. */
+    GamePage(GooseScreen screen, VideoPage video) {
+        super("Game", "key.categories.gameplay", Icons.GAMEPAD_2);
         this.screen = screen;
+        this.video = video;
     }
 
     @Override
-    public void draw(Ui ui, float x, float y, float w, float h) {
-        ui.c.text(title(), x, y + 17, 20, Weight.STRONG, Theme.TEXT);
-        float at = y + 48;
-        String fov = Words.english() ? "Field of view" : Words.of("options.fov");
-        at += Card.draw(ui, List.of(slider(ui, Option.FOV, fov, "", 80, String.valueOf(Math.round(options.fov)))), x, at, w) + 14;
-        if (mc.world != null) at += Card.draw(ui, List.of(difficulty(ui)), x, at, w) + 14;
+    protected List<Card.Group> groups(Ui ui) {
+        List<Card.Row> often = new ArrayList<>(List.of(fov(ui)));
+        if (video != null) often.addAll(video.rows(ui, "minecraft.render_distance", "minecraft.max_frame_rate", "minecraft.gui_scale", "minecraft.brightness"));
+        often.add(slider(ui, Option.SENSITIVITY, "", 200));
+        List<Card.Group> groups = new ArrayList<>(List.of(new Card.Group("Changed most often", false, often)));
+        groups.addAll(others(ui));
+        return groups;
+    }
+
+    /** Without what's on another page too. */
+    @Override
+    List<Found> find(Ui ui, String search, boolean deep) {
+        List<Card.Group> mine = new ArrayList<>(List.of(new Card.Group("", fov(ui))));
+        mine.addAll(others(ui));
+        return List.of(new Found(title(), matching(mine, search, deep), () -> {
+        }));
+    }
+
+    private Card.Row fov(Ui ui) {
+        String name = Words.english() ? "Field of view" : Words.of("options.fov");
+        return slider(ui, Option.FOV, name, "", 80, String.valueOf(Math.round(options.fov))).words("fov");
+    }
+
+    private List<Card.Group> others(Ui ui) {
+        List<Card.Group> groups = new ArrayList<>();
+        if (mc.world != null) groups.add(new Card.Group("World", difficulty(ui)));
         Card.Row effect = Card.button(ui, "effect", "Super secret settings", "A strange look for the world, another one each time", "Surprise me",
                 () -> screen.later(mc.gameRenderer::nextShader));
-        Card.draw(ui, List.of(effect.when(mc.world != null),
-                toggle(ui, Option.SNOOPER_ENABLED, "Lets Minecraft collect details about this computer")), x, at, w);
+        groups.add(new Card.Group("Other",
+                toggle(ui, Option.REDUCED_DEBUG_INFO, "Hides where you are from F3"),
+                effect.when(mc.world != null),
+                toggle(ui, Option.SNOOPER_ENABLED, "Lets Minecraft collect details about this computer")));
+        return groups;
     }
 
     private Card.Row difficulty(Ui ui) {

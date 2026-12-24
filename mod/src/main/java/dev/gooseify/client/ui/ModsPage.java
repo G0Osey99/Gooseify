@@ -36,6 +36,10 @@ final class ModsPage implements Page {
         open = module;
     }
 
+    boolean shows(Module module) {
+        return open == module;
+    }
+
     /** All of the mods, with no search or filter. */
     void home() {
         open = null;
@@ -72,25 +76,25 @@ final class ModsPage implements Page {
             ui.focus("mods+search");  // and the field takes it from here
             ui.scrollToTop("mods");
         }
-        search = ui.field("mods+search", search, "Search", Icons.SEARCH, x + w - 240, y, 240, 34, 40);
+        search = ui.field("mods+search", search, "Search mods", Icons.SEARCH, x + w - 240, y, 240, 34, 40);
 
         float cx = x, cy = y + 48;
         if (filter(ui, "All", category == null && !onlyOn, cx, cy)) {
             category = null;
             onlyOn = false;
         }
-        cx += chipWidth(ui, "All") + 4;
+        cx += ui.chipWidth("All") + 4;
         if (filter(ui, "On", onlyOn, cx, cy)) {
             onlyOn = true;
             category = null;
         }
-        cx += chipWidth(ui, "On") + 4;
+        cx += ui.chipWidth("On") + 4;
         for (Category each : Category.values()) {
             if (filter(ui, each.toString(), category == each, cx, cy)) {
                 category = each;
                 onlyOn = false;
             }
-            cx += chipWidth(ui, each.toString()) + 4;
+            cx += ui.chipWidth(each.toString()) + 4;
         }
 
         List<Module> shown = new ArrayList<>();
@@ -101,29 +105,44 @@ final class ModsPage implements Page {
         float top = y + 92, view = h - 92 + Menu.MARGIN, tileW = (w - GAP * (COLUMNS - 1)) / COLUMNS;
         if (shown.isEmpty()) {
             String nothing = search.isBlank() ? "Mods you switch on appear here" : "No mod matches \u201c" + search.strip() + "\u201d";
-            c.centred(nothing, x + w / 2, top + view / 2 - 40, 14, Weight.MEDIUM, Theme.MUTED);
+            c.centred(nothing, x + w / 2, top + view / 2 - 60, 14, Weight.MEDIUM, Theme.MUTED);
+            String label = "Search the options";
+            float labelW = ui.buttonWidth(label, Icons.SETTINGS);
+            if (!search.isBlank() && ui.button("options-search", label, Icons.SETTINGS, x + (w - labelW) / 2, top + view / 2 - 36, labelW, 34, Ui.Style.PLAIN, true)) {
+                Menu.openOptions(OptionsWindow.Tab.GAME, search.strip());
+            }
             return;
         }
-        int rows = (shown.size() + COLUMNS - 1) / COLUMNS;
-        float content = rows * (TILE_H + GAP) - GAP + Menu.MARGIN;
         ui.beginScroll("mods", x, top, w + 14, view);
-        for (int i = 0; i < shown.size(); i++) {
-            tile(ui, shown.get(i), x + i % COLUMNS * (tileW + GAP), top + i / COLUMNS * (TILE_H + GAP), tileW);
+        float at = top;
+        if (search.isBlank() && category == null) {
+            for (Category each : Category.values()) {
+                List<Module> mine = shown.stream().filter(module -> module.category == each).toList();
+                if (mine.isEmpty()) continue;
+                at += Card.heading(ui, each.toString(), x, at);
+                at += tiles(ui, mine, x, at, tileW) + 20 - GAP;
+            }
+        } else {
+            at += tiles(ui, shown, x, at, tileW) + 20 - GAP;
         }
-        ui.endScroll("mods", x, top, w + 14, view, content);
+        ui.endScroll("mods", x, top, w + 14, view, at - top);
+    }
+
+    /** Returns the height used, with a gap under the last row. */
+    private float tiles(Ui ui, List<Module> modules, float x, float y, float tileW) {
+        for (int i = 0; i < modules.size(); i++) {
+            tile(ui, modules.get(i), x + i % COLUMNS * (tileW + GAP), y + i / COLUMNS * (TILE_H + GAP), tileW);
+        }
+        return (modules.size() + COLUMNS - 1) / COLUMNS * (TILE_H + GAP);
     }
 
     private boolean filter(Ui ui, String label, boolean selected, float x, float y) {
-        boolean clicked = ui.chip("filter+" + label, label, selected && search.isBlank(), x, y, chipWidth(ui, label), 30);
+        boolean clicked = ui.chip("filter+" + label, label, selected && search.isBlank(), x, y, ui.chipWidth(label), 30);
         if (clicked) {
             search = "";
             ui.scrollToTop("mods");
         }
         return clicked;
-    }
-
-    private static float chipWidth(Ui ui, String label) {
-        return ui.c.width(label, 13) + 24;
     }
 
     private void tile(Ui ui, Module module, float x, float y, float w) {

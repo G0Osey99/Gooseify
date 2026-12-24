@@ -25,16 +25,21 @@ final class LanguagePage extends OptionPage {
     }
 
     @Override
+    protected List<Card.Group> groups(Ui ui) {
+        return List.of(new Card.Group("", toggle(ui, Option.FORCE_UNICODE_FONT, Words.english() ? "Minecraft's thinner font, in every language" : "")));
+    }
+
+    @Override
     public void draw(Ui ui, float x, float y, float w, float h) {
         Canvas c = ui.c;
         if (ui.startsTyping()) {
             ui.focus("language+search");
             ui.scrollToTop("languages");
         }
-        search = ui.field("language+search", search, "Search", Icons.SEARCH, x + w - 240, y, 240, 34, 40);
+        search = ui.field("language+search", search, "Search languages", Icons.SEARCH, x + w - 240, y, 240, 34, 40);
         c.text(title(), x, y + 17, 20, Weight.STRONG, Theme.TEXT);
         float top = y + 48;
-        top += Card.draw(ui, List.of(toggle(ui, Option.FORCE_UNICODE_FONT, Words.english() ? "Minecraft's thinner font, in every language" : "")), x, top, w) + 14;
+        top += Card.groups(ui, groups(ui), x, top, w);
         float view = y + h - top + Menu.MARGIN;
         String wanted = search.strip().toLowerCase(Locale.ROOT);
         List<Language> shown = all.stream().filter(each -> each.toString().toLowerCase(Locale.ROOT).contains(wanted)).toList();
@@ -69,7 +74,12 @@ final class LanguagePage extends OptionPage {
     }
 
     @Override
-    boolean clearSearch() {
+    boolean searches() {
+        return true;
+    }
+
+    @Override
+    boolean back() {
         boolean had = !search.isEmpty();
         search = "";
         return had;

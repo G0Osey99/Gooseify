@@ -38,24 +38,27 @@ public final class SettingRows {
         float at = y;
         for (var group : groups.entrySet()) {
             if (!group.getKey().isEmpty()) {
-                ui.c.text(group.getKey(), x + 2, at + 8, 13, Weight.STRONG, Theme.SOFT);
-                at += 24;
+                at += Card.heading(ui, group.getKey(), x, at);
             }
-            float h = 0;
-            for (Setting<?> setting : group.getValue()) h += rowHeight(ui, setting, w);
-            ui.c.rect(x, at, w, h, 10, Theme.CARD);
-            ui.c.border(x, at, w, h, 10, 1, Theme.HAIRLINE);
-            boolean first = true;
-            for (Setting<?> setting : group.getValue()) {
-                float rowH = rowHeight(ui, setting, w);
-                if (!first) ui.c.hairline(x + PAD, at, w - PAD * 2, Theme.HAIRLINE);
-                row(ui, owner + "." + setting.id, setting, x, at, w, rowH);
-                at += rowH;
-                first = false;
-            }
-            at += 20;
+            at += card(ui, owner, group.getValue(), x, at, w) + 20;
         }
         return at - y;
+    }
+
+    /** All of them in one card, without a title. Returns the height used. */
+    static float card(Ui ui, String owner, List<Setting<?>> settings, float x, float y, float w) {
+        List<Setting<?>> shown = settings.stream().<Setting<?>>map(each -> each).filter(Setting::shown).toList();
+        float h = 0, at = y;
+        for (Setting<?> setting : shown) h += rowHeight(ui, setting, w);
+        ui.c.rect(x, y, w, h, 10, Theme.CARD);
+        ui.c.border(x, y, w, h, 10, 1, Theme.HAIRLINE);
+        for (Setting<?> setting : shown) {
+            float rowH = rowHeight(ui, setting, w);
+            if (at > y) ui.c.hairline(x + PAD, at, w - PAD * 2, Theme.HAIRLINE);
+            row(ui, owner + "." + setting.id, setting, x, at, w, rowH);
+            at += rowH;
+        }
+        return h;
     }
 
     private static float rowHeight(Ui ui, Setting<?> setting, float w) {
@@ -123,11 +126,11 @@ public final class SettingRows {
         switch (setting) {
             case Toggle s -> s.set(ui.toggle(id, s.on(), right - Ui.SWITCH_W, mid - Ui.SWITCH_H / 2));
             case Slider s -> {
-                float valueW = 52, trackW = CONTROL_W - valueW - 14, trackX = right - CONTROL_W + 7;
+                float trackW = 124, trackX = right - trackW - 6;
                 float before = (float) ((s.get() - s.min) / (s.max - s.min));
                 float after = ui.slider(id, before, trackX, top, trackW);
                 if (after != before) s.set(s.min + after * (s.max - s.min));
-                c.right(s.text(), right, mid, 13, Weight.MEDIUM, Theme.SOFT);
+                c.right(s.text(), trackX - 14, mid, 13, Weight.MEDIUM, Theme.SOFT);
             }
             case Choice<?> s -> choice(ui, id, s, right, top);
             case Colour s -> colour(ui, id, s, right, mid, top);
@@ -144,7 +147,9 @@ public final class SettingRows {
         Canvas c = ui.c;
         float mid = y + h / 2;
         if (about.isEmpty()) {
-            c.text(c.fit(name, w, Ui.BODY, Weight.MEDIUM), x, mid, Ui.BODY, Theme.TEXT);
+            String shown = c.fit(name, w, Ui.BODY, Weight.MEDIUM);
+            c.text(shown, x, mid, Ui.BODY, Theme.TEXT);
+            if (ui.hit(x, y, w, h)) ui.tip(id + "?", !tip.isEmpty() ? tip : shown.equals(name) ? "" : name);
             return;
         }
         c.text(c.fit(name, w, Ui.BODY, Weight.MEDIUM), x, mid - 9, Ui.BODY, Theme.TEXT);

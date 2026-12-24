@@ -43,6 +43,10 @@ public abstract class Setting<T> {
         set(initial);
     }
 
+    public final T initial() {
+        return initial;
+    }
+
     public boolean isInitial() {
         return value.equals(initial);
     }

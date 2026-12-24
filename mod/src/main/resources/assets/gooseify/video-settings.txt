@@ -1,0 +1,186 @@
+# Where every video setting of Argentum, Extras, Cera and Sarcio is in our menu, in the menu's order.
+#
+#   == page others | title | note      a page. A setting that isn't here is on it too if its mod has it on this page, or on one of the others
+#   -- title                           a group on it
+#   ++ title                           a group of plain switches, two beside each other. What they do is in their tip
+#   id | name | about | other words to find it by
+#
+# Without a name it's called what its mod calls it. What its mod says about it is always in the tip. Minecraft's own
+# settings have their name from Minecraft in other languages. A setting that isn't here shows up at the end of its page,
+# and the playtest says so. docs/MOD.md has more.
+
+== general | General
+-- View
+minecraft.render_distance | Render distance | How far you see. Costs more speed than anything else | chunks view
+minecraft.brightness | Brightness | How much you see in the dark | gamma fullbright night
+minecraft.gui_scale | GUI scale | The size of the hotbar, chat and inventories | interface size hud
+-- Frame rate
+minecraft.max_frame_rate | Max framerate | | fps limit cap
+minecraft.vsync | VSync | Stops tearing, but your clicks show a little later | fps sync
+-- Window
+minecraft.fullscreen | Fullscreen
+argentum.fullscreen_mode | Fullscreen mode | Exclusive is for G-Sync and FreeSync
+argentum.fullscreen_resolution | Resolution | Only for exclusive fullscreen
+argentum-extras.high_dpi_screen | High-DPI screen | Sharper on a Retina or 4K screen, but slower
+
+== quality | Quality
+-- Blocks and light
+minecraft.graphics_mode | Graphics | Fast leaves out many effects at once
+minecraft.smooth_lighting | Smooth lighting | Soft shadows in corners. Doesn't cost frames
+cera.dynamic_lights | Dynamic lights | Torches you hold or drop light up what's around them
+argentum-extras.leaf_quality | Leaves | Fast is solid, Fancy you can see through
+cera.better_grass | Better grass | Grass on the sides of grass blocks too
+minecraft.alternate_blocks | Alternate blocks | Turns some blocks so they don't all look the same
+minecraft.biome_blend | Biome blend | How softly grass changes colour between biomes
+celeritas.chunk_fade_in_duration | Chunk fade-in | New land fades in instead of popping up
+-- Shadows
+minecraft.entity_shadows | Entity shadows | The round shadow under players and mobs
+argentum-extras.entity_shadow_distance | Entity shadow distance
+-- Smoothing
+argentum-extras.fxaa | FXAA | Smooths jagged edges on everything | antialiasing anti-aliasing
+minecraft.mipmap_levels | Mipmap levels | Less flicker on blocks far away
+celeritas.rgss_texture_filtering | RGSS texture filtering | Sharper blocks far away. Needs mipmaps
+-- Block outline
+argentum-extras.block_outline_width | Outline width
+argentum-extras.scaled_block_outline | Thicker outline in large windows | As in newer versions of Minecraft
+argentum-extras.smooth_block_outlines | Smooth outline
+
+== effects particles camera_effects | Effects
+-- Camera
+minecraft.view_bobbing | View bobbing | Your view sways as you walk
+argentum-extras.view_bobbing_strength | View bobbing strength
+argentum-extras.dynamic_fov_strength | FOV changes | How much sprinting and speed widen your view | field of view dynamic
+argentum-extras.hurt_camera_strength | Hurt camera | How far a hit tilts your view
+argentum-extras.portal_distortion_strength | Portal and nausea wobble
+argentum-extras.vignette_strength | Dark edges | At the edge of the screen | vignette
+-- Particles
+minecraft.particles | Particles | How many there are at once
+++ Which particles
+argentum-extras.explosion_particles | Explosions and fireworks
+argentum-extras.spell_particles | Potions, hearts and notes
+argentum-extras.smoke_and_flame_particles | Smoke and flames
+argentum-extras.portal_particles | Portals and enchanting
+argentum-extras.water_particles | Water
+argentum-extras.redstone_particles | Redstone
+argentum-extras.miscellaneous_particles | Blocks, hits and the rest
+
+== environment | Sky
+-- Clouds
+minecraft.clouds | Clouds
+argentum-extras.cloud_render_distance | Cloud distance
+argentum-extras.cloud_height_offset | Cloud height
+argentum-extras.cloud_speed | Cloud speed
+argentum-extras.cloud_fog | Cloud fog | Clouds far away fade
+++ Sky
+argentum-extras.sky | Sky and sunrise
+argentum-extras.sun_and_moon | Sun and moon
+argentum-extras.stars | Stars
+argentum-extras.force_sky | Sky at short distances
+argentum-extras.lower_sky | Dark sky below
+argentum.blend_lower_sky | Blend the dark sky into fog
+-- Fog
+argentum.fog_shape | Fog shape
+celeritas.sky_fog | Sky fog | Land far away fades into the sky behind it
+argentum-extras.terrain_fog_density | Fog in the distance
+argentum-extras.fluid_fog_density | Fog in water and lava
+-- Rain and snow
+argentum-extras.weather_density | Rain density | | snow weather
+argentum-extras.weather_render_distance | Rain distance | | snow weather
+
+== entities | Players and mobs
+++ On players and mobs
+argentum-extras.armor | Armour
+argentum-extras.armor_glint | Enchantment glint on armour
+argentum-extras.held_items | Held items
+argentum-extras.worn_heads | Worn heads
+argentum-extras.capes | Capes
+argentum-extras.player_ears | Deadmau5's ears
+argentum-extras.stuck_arrows | Stuck arrows
+argentum-extras.leashes | Leashes
+argentum-extras.name_tags | Name tags
+argentum-extras.second_name_tag_layer | Name tags through walls
+++ In the world
+argentum-extras.beacon_beam | Beacon beams
+argentum-extras.enchanting_table_book | Enchanting table books
+argentum-extras.pistons | Moving pistons
+argentum-extras.item_frames | Item frames
+argentum-extras.paintings | Paintings
+
+== world colors interfaces | Pack features | These do something only if your resource pack has them
+-- Blocks
+cera.connected_textures | Connected textures | Glass and other blocks without edges between them | optifine ctm
+++ Everything else
+cera.natural_textures | Natural textures
+cera.emissive_textures | Emissive textures
+cera.animated_textures | Animated textures
+cera.custom_block_layers | Custom block layers
+cera.custom_colors | Custom colours
+cera.custom_lightmaps | Custom light colours
+cera.custom_sky | Custom sky
+cera.custom_items | Custom items
+cera.random_entities | Random mobs
+cera.custom_entity_models | Custom mob models
+cera.custom_guis | Custom inventories | | gui
+cera.hd_fonts | HD fonts
+cera.custom_panorama | Custom title screen | | panorama
+cera.custom_loading_screens | Custom loading screens
+-- OptiFine
+cera.optifine_cosmetics | OptiFine capes | Asks OptiFine's servers who has one | cosmetics
+
+== performance advanced | Performance | Already set up for speed. Change one if something looks wrong
+-- Loading the world
+celeritas.chunk_update_threads | Chunk threads | More load the world faster, but can cost frames | update
+celeritas.defer_chunk_updates | Never wait for chunks | Smoother, but blocks can change a moment late | always defer updates
+argentum.safe_chunk_edges | Safe chunk edges | No gaps while loading, but you see a chunk less far
+argentum.vertex_format | Vertex format | Compact takes less memory
+-- What you can't see
+celeritas.block_face_culling | Skip the backs of blocks | Turn it off if blocks have holes with your resource pack | use face culling
+celeritas.async_graph_search | Find hidden chunks in the background | Land can show a moment late when you turn fast | async occlusion culling
+celeritas.raster_occlusion_culling | Find more hidden chunks | For a slow graphics card. Costs processor time | rasterized occlusion culling
+celeritas.fog_occlusion | Skip chunks behind fog | | use fog occlusion culling
+celeritas.entity_culling | Skip hidden players and mobs | | use entity culling
+argentum.entity_occlusion_interval | How often to check for hidden mobs | | entity occlusion interval
+argentum.particle_culling | Skip hidden particles | | culling
+celeritas.animate_only_visible_textures | Skip hidden animations | Turn it off if water or fire stands still | animate only visible textures
+++ Faster drawing
+argentum.entity_instancing | Faster mobs
+argentum.bake_block_entities | Faster chests and signs
+argentum.name_tag_batching | Faster name tags
+argentum.font_batching | Faster text
+argentum.gui_item_atlas | Faster item icons
+argentum.fast_particles | Faster particles
+argentum.faster_weather | Faster rain and snow
+argentum.faster_end_portals | Faster end portals
+celeritas.use_faster_clouds | Faster clouds
+celeritas.render_pass_optimization | Faster solid blocks
+-- Graphics card
+argentum.direct_rendering | Direct rendering | Can help a lot without a graphics card of its own | integrated
+celeritas.cpu_render_ahead_limit | Render-ahead limit | How many frames may wait for the graphics card | cpu latency
+argentum.greedy_render_thread | Greedy render thread | More frames, but some computers stutter
+celeritas.translucent_face_sorting | Sort see-through blocks | So water behind stained glass looks right | translucent face sorting
+
+== misc debug_hud options | More
+-- F3 screen
+argentum-extras.debug_hud_scale | F3 text size | | debug
+argentum-extras.steady_debug_hud | Steady F3 numbers | Most of them change less often, which is faster | debug
+argentum-extras.debug_hud_refresh_interval | How often F3 changes | | debug
+argentum-extras.fps_hud | FPS in the corner | Gooseify's FPS mod does this too, and you can move it | debug hud
+-- Menus and text
+argentum-extras.achievement_toasts | Achievement popups | | toasts
+argentum-extras.disable_text_shadows | No text shadows
+sarcio.disable_realms | No Realms button | On Minecraft's own title screen | hide
+sarcio.persistent_keybindings | Keep held keys | Keys you hold go on working when a menu closes | keybindings walk
+-- Mac
+argentum-extras.macos_smooth_scrolling | Smooth scrolling
+argentum-extras.macos_right_click_emulation | Control-click is a right click
+-- For finding problems
+minecraft.anaglyph | 3D anaglyph | For red and cyan 3D glasses
+sarcio.log_server_disconnect | Log why servers disconnect
+sarcio.release_crash_reserve | Release crash reserve | Frees 10 MB that Minecraft keeps for a crash
+argentum.check_gl_errors | OpenGL error checks | Slower. Only for finding bugs
+
+== shader_packs shader_options | Shaders
+-- Other
+cera.depth_of_field | Depth of field | Lets packs blur what's far away
+cera.reference_shader_pack | Built-in pack | Puts Cera's own example in the list
+cera.shader_error_reports | Report errors in chat | When a pack can't be loaded

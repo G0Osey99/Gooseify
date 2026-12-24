@@ -19,13 +19,18 @@ final class SkinPage extends OptionPage {
     }
 
     @Override
+    protected List<Card.Group> groups(Ui ui) {
+        return List.of(new Card.Group("", false, Arrays.stream(PlayerModelPart.values()).map(part -> {
+            String name = Words.plain(part.getName().getFormattedString());
+            return Card.toggle(ui, "skin+" + part.getKey(), name, "", options.getPlayerModelParts().contains(part), on -> options.setPlayerModelPart(part, on));
+        }).toList()));
+    }
+
+    @Override
     public void draw(Ui ui, float x, float y, float w, float h) {
         Canvas c = ui.c;
         c.text(title(), x, y + 17, 20, Weight.STRONG, Theme.TEXT);
-        List<Card.Row> parts = Arrays.stream(PlayerModelPart.values()).map(part -> {
-            String name = Words.plain(part.getName().getFormattedString());
-            return Card.toggle(ui, "skin+" + part.getKey(), name, "", options.getPlayerModelParts().contains(part), on -> options.setPlayerModelPart(part, on));
-        }).toList();
+        List<Card.Row> parts = groups(ui).getFirst().rows();
         float top = y + 48;
         if (mc.player == null) {
             Card.draw(ui, parts, x, top, w);
