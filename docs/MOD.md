@@ -10,7 +10,7 @@
 | `setting` | `Toggle`, `Slider`, `Choice`, `Colour`, `Key`, `Text`, and `Picks` for several choices in an order. The menu draws a control for each by its type. |
 | `module` | `Module` is one feature. `Modules` holds them all and passes events on. |
 | `hud` | `HudModule` is a module with a movable box, `TextHud` one with a value and a label. |
-| `ui` | `Ui` is the toolkit (draw and handle in one call), `Menu` the window, `HudEditor`, `Notices`, `HomeScreen` the title screen, `VideoScreen` the video settings. `CleanMenus` restyles the game's own buttons and backgrounds. |
+| `ui` | `Ui` is the toolkit (draw and handle in one call), `Menu` the window, `HudEditor`, `Notices`, `HomeScreen` the title screen, `VideoScreen` the video settings, with shader packs in `ShadersPage`. `CleanMenus` restyles the game's own buttons and backgrounds. |
 | `config` | Profiles and settings on disk. Every setting is saved by itself; a module does nothing for it. |
 | `hypixel` | Everything on `mod/core`, the stats engine: `StatsEngine` feeds it and shows what it finds, `HypixelMods` lists the modules, `StatsPage` is the menu's Stats page. |
 | `mixin` | Hooks into the game. They stay small: check `active()`, then call the module. |
@@ -95,14 +95,23 @@ its screen is made from, so what those mods add, rename or remove shows up by it
 ours logs an error and Argentum's opens instead, so nobody is left without video settings. "Clean menus" off always
 opens Argentum's.
 
+Shader packs are Cera's, and its "shader_packs" page only opens a screen of its own. `ShadersPage` stands in for that
+one, and for the key that opens it in the game. `Shaders` gets the packs, and the settings each pack brings, from Cera's
+classes. If those change, the page logs an error and shows a button that opens Cera's screen. Changing a pack's setting
+does nothing until the shaders load again, and that takes a while, so `ShadersPage` collects the changes until Apply or
+until the pack's settings close.
+
 When one of the four gets a new version in `tools/channel.mjs`:
 
 1. For Argentum, set the same `argentum_version` in `gradle.properties` (`VideoSettingsTest` compares them), and
-   `celeritas_version` to the `celeritas-common` inside its jar, in `META-INF/jars`.
-2. `./gradlew build`. It fails if a class we use changed, and `VideoSettingsTest` if a hidden part of one did.
+   `celeritas_version` to the `celeritas-common` inside its jar, in `META-INF/jars`. For Cera, set the same
+   `cera_version`.
+2. `./gradlew build`. It fails if a class we use changed, and `VideoSettingsTest` or `ShadersTest` if a hidden part of one did.
 3. Run the playtest below. It gives every setting another value and back, and fails if Argentum's screen opened.
 4. Look at the pages in the game. A new page lands at the end of the sidebar with a cog: give it a place in
    `VideoSettings.ORDER` and an icon in `VideoScreen.ICONS`. `video list` in a script prints every page and setting.
+5. For Cera, turn on a shader pack that has settings, change one and press Apply. CI only looks at that page, because its
+   machines have no graphics card.
 
 ## Checking a change in the real game
 

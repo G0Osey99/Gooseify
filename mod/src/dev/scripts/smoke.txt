@@ -31,6 +31,10 @@ video change
 wait 5
 video back
 wait 5
+tap Shaders
+wait 5
+sees Render quality
+shot 2-shaders
 vanilla sounds
 wait 3
 sees Master volume
@@ -57,6 +61,11 @@ screen WorldsScreen
 world flat
 inworld
 wait 40
+real-key K
+wait 5
+screen VideoScreen
+sees Render quality
+close
 vanilla pause
 wait 5
 screen PauseScreen

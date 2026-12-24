@@ -2,6 +2,7 @@ package dev.gooseify.client.ui;
 
 import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Fonts.Weight;
+import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
 import dev.gooseify.client.util.Keys;
 
@@ -17,18 +18,21 @@ final class Card {
         void draw(float right, float mid);
     }
 
-    /** One that isn't {@code available} is dim and can't be changed, but its tip still says what it is. */
-    record Row(String id, String name, String about, String tip, float controlW, boolean available, Control control) {
+    /**
+     * One that isn't {@code available} is dim and can't be changed, but its tip still says what it is. With {@code open},
+     * all of it is a button.
+     */
+    record Row(String id, String name, String about, String tip, float controlW, boolean available, Control control, Runnable open) {
         Row(String id, String name, String about, float controlW, Control control) {
-            this(id, name, about, about, controlW, true, control);
+            this(id, name, about, about, controlW, true, control, null);
         }
 
         Row when(boolean available) {
-            return new Row(id, name, about, tip, controlW, available, control);
+            return new Row(id, name, about, tip, controlW, available, control, open);
         }
 
         Row tip(String tip) {
-            return new Row(id, name, about, tip, controlW, available, control);
+            return new Row(id, name, about, tip, controlW, available, control, open);
         }
 
         float height() {
@@ -70,6 +74,16 @@ final class Card {
         });
     }
 
+    /** Leads to more settings. */
+    static Row link(Ui ui, String id, String name, String about, Runnable open) {
+        return new Row(id, name, about, about, 24, true, (right, mid) -> ui.c.icon(Icons.CHEVRON_RIGHT, right - 9, mid, 17, Theme.SOFT), open);
+    }
+
+    /** Only says something. */
+    static Row fixed(Ui ui, String id, String name, String about, String value) {
+        return new Row(id, name, about, SettingRows.CONTROL_W, (right, mid) -> ui.c.right(ui.c.fit(value, SettingRows.CONTROL_W, 13, Weight.MEDIUM), right, mid, 13, Weight.MEDIUM, Theme.SOFT));
+    }
+
     /** Returns the height used. */
     static float draw(Ui ui, List<Row> rows, float x, float y, float w) {
         Canvas c = ui.c;
@@ -80,12 +94,14 @@ final class Card {
         float at = y;
         for (Row row : rows) {
             if (at > y) c.hairline(x + SettingRows.PAD, at, w - SettingRows.PAD * 2, Theme.HAIRLINE);
+            if (row.open != null) c.rect(x + 4, at + 4, w - 8, row.height() - 8, 6, Theme.alpha(Theme.RAISED, ui.ease(row.id, ui.hit(x, at, w, row.height()))));
             c.push(0, 0, 1, row.available ? 1 : 0.45f);
             SettingRows.label(ui, row.id, row.name, row.about, row.tip, x + SettingRows.PAD, at, w - SettingRows.PAD * 2 - row.controlW - 16, row.height());
             c.pop();
             ui.enable(row.available);
             row.control.draw(x + w - SettingRows.PAD, at + row.height() / 2);
             ui.enable(true);
+            if (row.open != null && ui.clicked(x, at, w, row.height())) row.open.run();
             at += row.height();
         }
         return h;

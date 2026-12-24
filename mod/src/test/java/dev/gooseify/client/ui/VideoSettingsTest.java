@@ -26,17 +26,22 @@ class VideoSettingsTest {
         assertTrue(CyclingControl.class.getDeclaredField("allowedValues").getType().isArray());
     }
 
-    /** Otherwise the build checks our video settings against another Argentum than players get. */
+    /** Otherwise the build checks our video settings against other mods than players get. */
     @Test
-    void weBuildAgainstTheArgentumPlayersGet() throws IOException {
+    void weBuildAgainstTheModsPlayersGet() throws IOException {
         Properties ours = new Properties();
         try (var in = Files.newBufferedReader(Path.of("gradle.properties"))) {
             ours.load(in);
         }
+        int found = 0;
         for (var mod : new JsonParser().parse(Files.readString(Path.of("../channel/client.json"))).getAsJsonObject().getAsJsonArray("mods")) {
             var each = mod.getAsJsonObject();
-            if (each.get("id").getAsString().equals("argentum")) assertEquals(each.get("version").getAsString(), ours.getProperty("argentum_version"));
+            String id = each.get("id").getAsString();
+            if (!id.equals("argentum") && !id.equals("cera")) continue;
+            assertEquals(each.get("version").getAsString(), ours.getProperty(id + "_version"));
+            found++;
         }
+        assertEquals(2, found);
     }
 
     /** A new one would need its own line in VideoSettings.settle. */

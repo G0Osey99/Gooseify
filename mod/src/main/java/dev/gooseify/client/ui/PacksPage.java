@@ -9,7 +9,6 @@ import dev.gooseify.client.gfx.Thumbnail;
 import dev.gooseify.client.mixin.hud.UnopenedPackAccessor;
 import net.minecraft.client.resource.pack.ResourcePacks;
 import net.minecraft.client.resource.pack.ResourcePacks.UnopenedPack;
-import net.minecraft.util.Utils;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -75,7 +74,7 @@ final class PacksPage extends OptionPage {
         c.text(title(), x, y + 17, 20, Weight.STRONG, Theme.TEXT);
         String folder = Words.english() ? "Open folder" : Words.of("resourcePack.openFolder");
         float folderW = ui.buttonWidth(folder, Icons.FOLDER);
-        if (ui.button("folder", folder, Icons.FOLDER, x + w - 208 - folderW, y, folderW, 34, Ui.Style.PLAIN, true)) openFolder();
+        if (ui.button("folder", folder, Icons.FOLDER, x + w - 208 - folderW, y, folderW, 34, Ui.Style.PLAIN, true)) GooseScreen.openFolder(packs.getDirectory().toPath());
 
         float top = y + 48, each = (w - 14) / 2, right = x + each + 14, view = h - 72 + Menu.MARGIN;
         String wanted = search.strip().toLowerCase(Locale.ROOT);
@@ -159,21 +158,6 @@ final class PacksPage extends OptionPage {
         String age = pack.getFormat() > OURS ? "new" : "old";
         screen.ask(new Sheet(Words.say("resourcePack.incompatible.confirm.title"), Words.say("resourcePack.incompatible.confirm." + age))
                 .answer(Words.english() ? "Use it" : Words.of("gui.yes"), Ui.Style.ACCENT, () -> used.addFirst(pack)).cancel());
-    }
-
-    private void openFolder() {
-        String path = packs.getDirectory().getAbsolutePath();
-        String program = switch (Utils.getOS()) {
-            case MACOS -> "/usr/bin/open";
-            case WINDOWS -> "explorer.exe";
-            default -> "xdg-open";
-        };
-        try {
-            new ProcessBuilder(program, path).start();
-        } catch (IOException e) {
-            Gooseify.LOG.warn("Can't open {}", path, e);
-            Notices.show(Notices.Kind.BAD, "Can't open the folder", path);
-        }
     }
 
     @Override

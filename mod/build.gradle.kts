@@ -39,6 +39,9 @@ val dev = sourceSets.create("dev") {
     runtimeClasspath += sourceSets.main.get().output + sourceSets.main.get().runtimeClasspath
 }
 
+// For modTestImplementation.
+loom.createRemapConfigurations(sourceSets.test.get())
+
 dependencies {
     minecraft("com.mojang:minecraft:${prop("minecraft_version")}")
     mappings(ploceus.featherMappings(prop("feather_build")))
@@ -52,6 +55,13 @@ dependencies {
     // Netty the same way; it's tested in a real install by the launcher instead.
     implementation("org.embeddedt.celeritas:celeritas-common:${prop("celeritas_version")}")
     runtimeOnly("org.joml:joml:1.10.8")
+    // Shader packs are Cera's, on a page of ours (ui/Shaders). Without it, that page isn't there.
+    val cera = "maven.modrinth:cera:${prop("cera_version")}"
+    modCompileOnly(cera)
+    "modTestImplementation"(cera)
+    val inCera = zipTree(configurations.detachedConfiguration(create(cera)).elements.map { it.single() }).matching { include("META-INF/jars/*.jar") }
+    compileOnly(inCera)
+    testImplementation(inCera)
 
     // The stats engine: packed into the released jar as it is.
     implementation(project(":core"))
