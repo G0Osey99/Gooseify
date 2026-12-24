@@ -1,8 +1,6 @@
 package dev.gooseify.client.ui;
 
-import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Icons;
-import dev.gooseify.client.gfx.Theme;
 import net.minecraft.client.sound.SoundCategory;
 import net.minecraft.client.sound.instance.SimpleSoundInstance;
 import net.minecraft.resource.Identifier;
@@ -18,13 +16,10 @@ final class SoundsPage extends OptionPage {
     }
 
     @Override
-    public void draw(Ui ui, float x, float y, float w, float h) {
-        ui.c.text(title(), x, y + 17, 20, Weight.STRONG, Theme.TEXT);
+    protected List<Card.Group> groups(Ui ui) {
         List<Card.Row> others = new ArrayList<>();
         for (SoundCategory category : SoundCategory.values()) if (category != SoundCategory.MASTER) others.add(row(ui, category));
-        float at = y + 48;
-        at += Card.draw(ui, List.of(row(ui, SoundCategory.MASTER)), x, at, w) + 14;
-        Card.draw(ui, others, x, at, w);
+        return List.of(new Card.Group("", row(ui, SoundCategory.MASTER)), new Card.Group("One by one", false, others));
     }
 
     private Card.Row row(Ui ui, SoundCategory category) {

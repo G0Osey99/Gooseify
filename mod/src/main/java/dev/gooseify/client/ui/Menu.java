@@ -20,6 +20,8 @@ public final class Menu extends WindowScreen {
     private static Page current = MODS;
 
     private final Screen back;
+    /** The mod another screen sent you to. Escape goes straight back there, not to the other mods. */
+    private Module only;
 
     public Menu(Screen back) {
         this.back = back;
@@ -50,7 +52,15 @@ public final class Menu extends WindowScreen {
     public static void openAt(Module module, Screen back) {
         current = MODS;
         MODS.show(module);
-        Minecraft.getInstance().openScreen(new Menu(back));
+        Menu menu = new Menu(back);
+        menu.only = back == null ? null : module;
+        Minecraft.getInstance().openScreen(menu);
+    }
+
+    /** The game's options in place of this menu. */
+    static void openOptions(OptionsWindow.Tab tab, String search) {
+        Minecraft minecraft = Minecraft.getInstance();
+        minecraft.openScreen(new OptionsWindow(minecraft.screen instanceof Menu menu ? menu.back : minecraft.screen, tab, search));
     }
 
     /** For the harness: the page with this title. */
@@ -77,6 +87,7 @@ public final class Menu extends WindowScreen {
             }
             y += 40;
         }
+        if (ui.button("options", "Game options", Icons.GAMEPAD_2, 12, H - 122, SIDEBAR - 24, 36, Ui.Style.PLAIN, true)) openOptions(OptionsWindow.Tab.GAME, "");
         boolean inWorld = minecraft.world != null;
         if (ui.button("edit-hud", "Move HUDs", Icons.MOVE, 12, H - 80, SIDEBAR - 24, 36, Ui.Style.PLAIN, inWorld)) {
             minecraft.openScreen(new HudEditor(this));
@@ -87,7 +98,8 @@ public final class Menu extends WindowScreen {
 
     @Override
     protected void keyPressed(char character, int key) {
-        if (key == Keys.ESCAPE && !ui.typing() && !ui.popupOpen() && current == MODS && MODS.back()) return;
+        boolean done = only != null && MODS.shows(only);
+        if (key == Keys.ESCAPE && !ui.typing() && !ui.popupOpen() && current == MODS && !done && MODS.back()) return;
         if (Modules.GENERAL.menuKey.matches(key) && !ui.typing()) {
             close();
             return;

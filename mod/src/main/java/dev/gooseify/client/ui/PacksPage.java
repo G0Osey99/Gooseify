@@ -70,7 +70,7 @@ final class PacksPage extends OptionPage {
             ui.focus("packs+search");
             ui.scrollToTop("packs");
         }
-        search = ui.field("packs+search", search, "Search", Icons.SEARCH, x + w - 200, y, 200, 34, 40);
+        search = ui.field("packs+search", search, "Search packs", Icons.SEARCH, x + w - 200, y, 200, 34, 40);
         c.text(title(), x, y + 17, 20, Weight.STRONG, Theme.TEXT);
         String folder = Words.english() ? "Open folder" : Words.of("resourcePack.openFolder");
         float folderW = ui.buttonWidth(folder, Icons.FOLDER);
@@ -168,6 +168,7 @@ final class PacksPage extends OptionPage {
     @Override
     void leave() {
         super.leave();
+        if (!open) return;
         if (leaving() != null) use();
         icons.values().forEach(Thumbnail::close);
         icons.clear();
@@ -190,8 +191,19 @@ final class PacksPage extends OptionPage {
         for (UnopenedPack pack : before) if (!used.contains(pack)) pack.close();
     }
 
+    /** They're a list to pick from, not settings. */
     @Override
-    boolean clearSearch() {
+    protected List<Card.Group> groups(Ui ui) {
+        return List.of();
+    }
+
+    @Override
+    boolean searches() {
+        return true;
+    }
+
+    @Override
+    boolean back() {
         boolean had = !search.isEmpty();
         search = "";
         return had;

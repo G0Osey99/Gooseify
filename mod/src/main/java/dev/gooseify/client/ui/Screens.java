@@ -65,6 +65,6 @@ public final class Screens {
             if (kind == SelectWorldScreen.class) return new WorldsScreen();
             if (kind == CreateWorldScreen.class) return new NewWorldScreen(null);
         }
-        return VideoScreen.inPlaceOf(screen);
+        return VideoPage.inPlaceOf(screen);
     }
 }

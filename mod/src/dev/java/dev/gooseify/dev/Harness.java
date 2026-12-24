@@ -24,7 +24,7 @@ import dev.gooseify.client.ui.HomeScreen;
 import dev.gooseify.client.ui.HudEditor;
 import dev.gooseify.client.ui.Menu;
 import dev.gooseify.client.ui.Notices;
-import dev.gooseify.client.ui.VideoScreen;
+import dev.gooseify.client.ui.OptionsWindow;
 import dev.gooseify.client.util.Pointer;
 import dev.gooseify.dev.mixin.MinecraftInvoker;
 import dev.gooseify.dev.mixin.ScreenInvoker;
@@ -369,8 +369,8 @@ public final class Harness {
             }
             // video <list, change, same or back>, or video <page>: see VideoCheck. Open the screen first.
             case "video" -> {
-                if (!(mc.screen instanceof VideoScreen screen)) say("CHECK FAILED: our video settings aren't open, but " + mc.screen);
-                else if (!VideoCheck.run(mc, screen, a[1])) screen.show(line.substring(6));
+                if (!(mc.screen instanceof OptionsWindow window) || window.videoSettings() == null) say("CHECK FAILED: our video settings aren't open, but " + mc.screen);
+                else if (!VideoCheck.run(mc, window.videoSettings(), a[1])) window.showVideo(line.substring(6));
                 wait = 8;
             }
             case "menu" -> {

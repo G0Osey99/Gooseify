@@ -35,6 +35,12 @@ An error says what happened and what to do next, in that order.
 
 The menu holds far more than the overlay's did, so it opens on a grid of mods with a search field and a few
 categories, not a long list. A mod is a small tile: icon, name, a switch. Its settings open in the same window.
+
+The game's options are one window too, with one search over all of them that also finds mods. A page has at most a screen
+or two, in cards of a few settings that belong together under a heading. A setting says what it does for the player in
+one short line, and only if its name doesn't: the rest is in its tip. Plain switches that need no line go two beside each
+other. What nobody should have to touch comes last.
+
 HUDs are one component: panel, optional header, rows. Every one of them, the scoreboard included, starts from the shared
 style in Settings: a 70% opaque panel, so none looks heavier than its neighbours. A HUD gets no colours of its own, only
 the switch to a style of its own. What covers the middle of the screen while a key is held, like the player list, is 94%

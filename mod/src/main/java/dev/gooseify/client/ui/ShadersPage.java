@@ -1,5 +1,6 @@
 package dev.gooseify.client.ui;
 
+import dev.gooseify.client.Gooseify;
 import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Icons;
@@ -14,69 +15,146 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 
-/** Shader packs in {@link VideoScreen}: one to pick, and behind it that pack's own settings, which can go many pages deep. */
-final class ShadersPage {
+/** Shader packs: one to pick, and behind it that pack's own settings, which can go many pages deep. In place of Cera's own screen. */
+final class ShadersPage extends OptionPage {
     private static final float ROW = 44;
-    static final String LOADING = "Loading shaders";
+    private static final String LOADING = "Loading shaders", SEARCH = "pack+search";
 
-    private final GooseScreen screen;
-    private final Shaders shaders = new Shaders();
+    private static boolean broken;
+
+    private final OptionsWindow window;
+    private final VideoPage video;
+    /** Null if ours doesn't work with this Cera. */
+    private Shaders shaders;
+    private String search = "";
     /** The pages of the pack's settings that are open, the last one on top. Empty while picking a pack. */
     private final Deque<String> way = new ArrayDeque<>();
     private int ticks, frames;
     /** What was picked, until it's known whether it works. */
     private String picked;
 
-    ShadersPage(GooseScreen screen) throws ReflectiveOperationException {
-        this.screen = screen;
+    ShadersPage(OptionsWindow window, VideoPage video) {
+        super("Shaders", "", Icons.SUN);
+        this.window = window;
+        this.video = video;
+        if (broken) return;
+        try {
+            shaders = new Shaders();
+        } catch (Exception | LinkageError e) {
+            giveUp(e);
+        }
+    }
+
+    /** Whether Cera's own screen is the one to open. */
+    static boolean broken() {
+        return broken;
+    }
+
+    private void giveUp(Throwable why) {
+        broken = true;
+        shaders = null;
+        way.clear();
+        Gooseify.LOG.error("Our shaders page doesn't work with this Cera, so its own opens from now on", why);
     }
 
     /** Whether a pack's own settings are open. */
-    boolean inside() {
+    private boolean inside() {
         return !way.isEmpty();
     }
 
-    void tick(boolean shown) throws ReflectiveOperationException {
+    @Override
+    void tick(Ui ui) {
+        super.tick(ui);
+        if (shaders == null) return;
+        try {
+            look();
+        } catch (Exception | LinkageError e) {
+            giveUp(e);
+        }
+    }
+
+    private void look() throws ReflectiveOperationException {
         shaders.refresh();
         way.removeIf(id -> shaders.page(id) == null);
-        if (shown && ticks++ % 40 == 0) shaders.look();
+        if (ticks++ % 40 == 0) shaders.look();
         // Cera loads it at the start of the next frame, and turns shaders off if it can't.
         if (picked == null || frames < 2) return;
         if (!shaders.current().equals(picked)) Notices.show(Notices.Kind.BAD, "This shader pack doesn't work", shaders.title(picked));
         picked = null;
     }
 
-    /** What to say while {@link #leave} works. */
+    @Override
     String leaving() {
-        return shaders.changed() ? LOADING : null;
+        return shaders != null && shaders.changed() ? LOADING : null;
     }
 
     /** Back to the packs. */
+    @Override
     void leave() {
-        shaders.finish();
+        super.leave();
+        if (shaders != null) shaders.finish();
         way.clear();
+        search = "";
     }
 
-    /** One page back. */
-    void back() {
-        if (way.size() > 1) way.removeLast();
-        else screen.later(leaving(), this::leave);
+    @Override
+    boolean searches() {
+        return inside();
     }
 
-    /** After something changed that can add a pack or take one away. */
-    void lookNow() {
+    /** Out of the search, or one page back. */
+    @Override
+    boolean back() {
+        if (!inside()) return false;
+        if (!search.isEmpty()) search = "";
+        else if (way.size() > 1) way.removeLast();
+        else window.later(leaving(), this::leave);
+        return true;
+    }
+
+    @Override
+    protected List<Card.Group> groups(Ui ui) {
+        List<Card.Group> groups = new ArrayList<>();
+        VideoSettings.Page theirs = video.shaders();
+        if (shaders != null) groups.add(new Card.Group("For every pack", false, rows(ui, shaders.quality)));
+        else if (theirs.opens() != null) groups.add(new Card.Group("", Card.button(ui, "opens", "Shader packs", "", "Open", () -> window.leave(theirs.opens()))));
+        for (VideoSettings.Group group : theirs.groups()) {
+            groups.add(new Card.Group(group.title(), group.pairs(), group.rows().stream().map(row -> VideoPage.row(ui, row, to -> set(row, to))).toList()));
+        }
+        return groups;
+    }
+
+    private void set(VideoSettings.Row row, int to) {
+        // Some of them add a pack or take one away.
         ticks = 0;
-    }
-
-    /** Whether the shaders load again when this setting among Cera's others changes. */
-    boolean reloads(VideoSettings.Row row) {
-        return shaders.on() && row.id.equals("cera.depth_of_field");
+        // The shaders load again for this one.
+        if (shaders != null && shaders.on() && row.id.equals("cera.depth_of_field")) window.later(LOADING, () -> video.settings().set(row, to));
+        else video.settings().set(row, to);
     }
 
     // --- Drawing ---
 
-    /** The packs, and what's the same for all of them. Returns the height used. */
-    float packs(Ui ui, float x, float y, float w) {
+    @Override
+    public void draw(Ui ui, float x, float y, float w, float h) {
+        if (inside()) {
+            settings(ui, x, y, w, h);
+            return;
+        }
+        ui.c.text(title(), x, y + 17, 20, Weight.STRONG, Theme.TEXT);
+        if (shaders != null) {
+            String label = "Open folder";
+            float folderW = ui.buttonWidth(label, Icons.FOLDER);
+            if (ui.button("folder", label, Icons.FOLDER, x + w - folderW, y, folderW, 34, Ui.Style.PLAIN, true)) GooseScreen.openFolder(shaders.folder());
+        }
+        float top = y + 48, view = h - 48 + WindowScreen.MARGIN, at = top;
+        ui.beginScroll("shaders", x, top, w + 14, view);
+        if (shaders != null) at += packs(ui, x, at, w);
+        at += Card.groups(ui, groups(ui), x, at, w);
+        ui.endScroll("shaders", x, top, w + 14, view, at - top);
+    }
+
+    /** Returns the height used. */
+    private float packs(Ui ui, float x, float y, float w) {
         frames++;
         Canvas c = ui.c;
         List<String> names = shaders.names();
@@ -98,7 +176,7 @@ final class ShadersPage {
             c.text(c.fit(shaders.title(name), right - x - SettingRows.PAD - 8, Ui.BODY, Weight.MEDIUM), x + SettingRows.PAD, mid, Ui.BODY, mine ? Theme.TEXT : Theme.SOFT);
             if (mine) c.icon(Icons.CHECK, x + w - 26, mid, 16, Theme.accent());
             if (!mine && ui.clicked(x + 4, at, w - 8, ROW)) {
-                screen.later(name.equals(Shaders.OFF) ? null : LOADING, () -> {
+                window.later(name.equals(Shaders.OFF) ? null : LOADING, () -> {
                     shaders.use(name);
                     picked = name;
                     frames = 0;
@@ -110,31 +188,25 @@ final class ShadersPage {
             c.text("Put shader packs into the folder, and they show up here", x + SettingRows.PAD, at + ROW / 2, Ui.BODY, Theme.MUTED);
             at += ROW;
         }
-        at += 4 + 20;
-        at += Card.heading(ui, "All packs", x, at);
-        return at + Card.draw(ui, rows(ui, shaders.quality), x, at, w) + 14 - y;
+        return at + 4 + 20 - y;
     }
 
-    /** Beside the search, and only while picking a pack. */
-    void folder(Ui ui, float right, float y) {
-        String label = "Open folder";
-        float w = ui.buttonWidth(label, Icons.FOLDER);
-        if (ui.button("folder", label, Icons.FOLDER, right - w, y, w, 34, Ui.Style.PLAIN, true)) GooseScreen.openFolder(shaders.folder());
-    }
-
-    /** The settings for every pack that match. */
-    List<Card.Row> find(Ui ui, String search) {
-        return rows(ui, shaders.quality.stream().filter(each -> each.matches(search)).toList());
-    }
-
-    /** The open page of the pack's own settings, under and beside the search. */
-    void settings(Ui ui, String search, float x, float y, float w, float h) {
+    /** The open page of the pack's own settings. */
+    private void settings(Ui ui, float x, float y, float w, float h) {
         frames++;
         Canvas c = ui.c;
+        if (ui.startsTyping()) {
+            ui.focus(SEARCH);
+            ui.scrollToTop(SEARCH);
+        }
+        search = ui.field(SEARCH, search, "Search this pack", Icons.SEARCH, x + w - 240, y, 240, 34, 40);
         PackPage page = shaders.page(way.getLast());
         if (page == null) return;
         boolean first = page == shaders.first();
-        if (ui.iconButton("back", Icons.CHEVRON_LEFT, "Back", x - 6, y + 1, 32, Theme.SOFT)) back();
+        if (ui.iconButton("back", Icons.CHEVRON_LEFT, "Back", x - 6, y + 1, 32, Theme.SOFT)) {
+            search = "";
+            back();
+        }
         String reset = first ? "Reset all" : "Reset page";
         float resetW = ui.buttonWidth(reset, Icons.ROTATE_CCW), resetX = x + w - 248 - resetW;
         if (ui.button("reset", reset, Icons.ROTATE_CCW, resetX, y, resetW, 34, Ui.Style.PLAIN, true)) page.reset().run();
@@ -142,7 +214,7 @@ final class ShadersPage {
 
         boolean changed = shaders.changed();
         float top = y + 48, view = h - 48 + (changed ? -56 : WindowScreen.MARGIN), at = top;
-        String id = search.isBlank() ? scroll(page) : "video";
+        String id = search.isBlank() ? scroll(page) : SEARCH;
         ui.beginScroll(id, x, top, w + 14, view);
         if (search.isBlank()) {
             for (List<Entry> group : page.groups()) at += Card.draw(ui, rows(ui, group), x, at, w) + 14;
@@ -165,7 +237,7 @@ final class ShadersPage {
         c.icon(Icons.INFO, x + 22, y + 24, 15, Theme.accent());
         c.text("Changes show once the shaders load again", x + 40, y + 24, 13, Theme.TEXT);
         float applyW = ui.buttonWidth("Apply", (char) 0), undoW = ui.buttonWidth("Undo", (char) 0), right = x + w - 9;
-        if (ui.button("apply", "Apply", right - applyW, y + 9, applyW, 30, Ui.Style.ACCENT)) screen.later(LOADING, shaders::finish);
+        if (ui.button("apply", "Apply", right - applyW, y + 9, applyW, 30, Ui.Style.ACCENT)) window.later(LOADING, shaders::finish);
         if (ui.button("undo", "Undo", right - applyW - 8 - undoW, y + 9, undoW, 30, Ui.Style.PLAIN)) shaders.undo();
     }
 
@@ -192,7 +264,7 @@ final class ShadersPage {
         Card.Row row = switch (entry.kind) {
             case TOGGLE -> Card.toggle(ui, id, entry.name, entry.about, at == 1, on -> entry.set(on ? 1 : 0));
             case CHOICE -> Card.choice(ui, id, entry.name, entry.about, entry.labels(), at, to -> {
-                if (entry.reloads) screen.later(shaders.on() ? LOADING : null, () -> entry.set(to));
+                if (entry.reloads) window.later(shaders.on() ? LOADING : null, () -> entry.set(to));
                 else entry.set(to);
             });
             case SLIDER -> Card.slider(ui, id, entry.name, entry.about, Math.min(1, (float) at / last), last, entry.text(), to -> entry.set(Math.round(to * last)));

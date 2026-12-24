@@ -129,8 +129,12 @@ public abstract class Module {
     }
 
     public void reset() {
-        settings.forEach(Setting::reset);
-        for (Setting<?> setting : settings) if (setting instanceof Colour colour) colour.setChroma(false);
+        reset(settings);
+    }
+
+    public final void reset(List<Setting<?>> some) {
+        some.forEach(Setting::reset);
+        for (Setting<?> setting : some) if (setting instanceof Colour colour) colour.setChroma(false);
         Config.changed();
     }
 
