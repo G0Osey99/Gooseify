@@ -14,13 +14,13 @@ import java.util.Locale;
 final class LanguagePage extends OptionPage {
     private static final float ROW = 40;
 
-    private final GooseScreen screen;
+    private final OptionsWindow window;
     private final List<Language> all;
     private String search = "";
 
-    LanguagePage(GooseScreen screen) {
+    LanguagePage(OptionsWindow window) {
         super("Language", "options.language", Icons.GLOBE);
-        this.screen = screen;
+        this.window = window;
         all = List.copyOf(mc.getLanguageManager().getLanguages());
     }
 
@@ -56,7 +56,10 @@ final class LanguagePage extends OptionPage {
             if (ui.hit(x + 4, at, w - 8, ROW)) c.rect(x + 4, at, w - 8, ROW, 6, Theme.RAISED);
             c.text(c.fit(each.toString(), w - 64, Ui.BODY, Weight.MEDIUM), x + SettingRows.PAD, at + ROW / 2, Ui.BODY, mine ? Theme.TEXT : Theme.SOFT);
             if (mine) c.icon(Icons.CHECK, x + w - 26, at + ROW / 2, 16, Theme.accent());
-            if (ui.clicked(x + 4, at, w - 8, ROW) && !mine) screen.later("Loading language", () -> use(each));
+            if (ui.clicked(x + 4, at, w - 8, ROW) && !mine) {
+                // What was changed from the search first: the video settings are read again in the new language.
+                window.leave(() -> window.later("Loading language", () -> use(each)));
+            }
             at += ROW;
         }
         ui.endScroll("languages", x, top, w + 14, view, listH + 8);
