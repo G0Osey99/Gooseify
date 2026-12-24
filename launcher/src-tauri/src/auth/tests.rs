@@ -139,16 +139,16 @@ async fn a_dead_refresh_token_marks_the_account_expired() {
     answer(&server, "/token", 400, json!({"error": "invalid_grant"})).await;
     let dir = tempfile::tempdir().unwrap();
     let auth = auth(&server, dir.path(), "app");
-    auth.write(&[Account {
+    let goose = Account {
         uuid: "abc".into(),
         name: "Goose".into(),
         active: true,
         expired: false,
-    }])
-    .unwrap();
+    };
+    auth.change(|accounts| accounts.push(goose)).unwrap();
     auth.store.set("abc", "old").unwrap();
     assert_eq!(auth.session().await.unwrap_err().code, "auth-expired");
-    assert!(auth.saved()[0].expired);
+    assert!(auth.accounts()[0].expired);
 }
 
 #[tokio::test]

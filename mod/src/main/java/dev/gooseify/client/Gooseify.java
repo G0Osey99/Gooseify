@@ -1,5 +1,6 @@
 package dev.gooseify.client;
 
+import dev.gooseify.client.account.Accounts;
 import dev.gooseify.client.config.Config;
 import dev.gooseify.client.hypixel.StatsEngine;
 import dev.gooseify.client.module.Modules;
@@ -30,6 +31,7 @@ public final class Gooseify implements ClientModInitializer {
     public static void ready() {
         Config.load();
         StatsEngine.start();
+        Accounts.start();
     }
 
     public static void tick() {

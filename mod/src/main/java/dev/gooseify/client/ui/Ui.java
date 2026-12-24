@@ -174,6 +174,10 @@ public final class Ui {
         return popup != null;
     }
 
+    boolean popupOpen(String id) {
+        return popup != null && popup.id.equals(id);
+    }
+
     public void closePopup() {
         popup = null;
     }

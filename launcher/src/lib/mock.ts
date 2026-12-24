@@ -11,6 +11,10 @@ type Scene = (typeof SCENES)[number]
 const MB = 1024 * 1024
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const account: Account = { uuid: '5d0c', name: 'Gooseling', active: true, expired: false }
+const MORE: Account[] = [
+  { uuid: '71ab', name: 'PondPatrol', active: false, expired: false },
+  { uuid: '90fe', name: 'MotherGoose', active: false, expired: true },
+]
 
 function mod(id: string, name: string, kind: Mod['kind'], version: string, author: string, license: string, description: string): Mod {
   const url = kind === 'user' ? null : `https://modrinth.com/mod/${id}`
@@ -96,7 +100,7 @@ function gameFor(scene: Scene): GameState {
 function worldFor(scene: Scene): World {
   return {
     scene,
-    accounts: scene === 'signed-out' || scene === 'fresh' ? [] : [{ ...account }],
+    accounts: scene === 'signed-out' || scene === 'fresh' ? [] : [{ ...account }, ...(scene === 'running' ? MORE : [])],
     settings: {
       memoryMb: 3072, width: 1280, height: 720, fullscreen: false, jvmArgs: '', afterLaunch: 'keep',
       autoUpdate: true, channel: 'stable', reduceMotion: false, onboarded: scene !== 'fresh',
@@ -112,7 +116,7 @@ type Handlers = { [K in keyof Events]: ((payload: Events[K]) => void)[] }
 export function createMock(params: URLSearchParams): Backend {
   const scene = SCENES.find((s) => s === params.get('scene')) ?? 'ready'
   const world = worldFor(scene)
-  const handlers: Handlers = { 'game-state': [], 'game-log': [], 'game-warning': [], 'add-progress': [], 'update-progress': [] }
+  const handlers: Handlers = { 'game-state': [], 'game-log': [], accounts: [], 'game-warning': [], 'add-progress': [], 'update-progress': [] }
   let timer: ReturnType<typeof setInterval> | undefined
   let updating = false
   let cancelLogin: (() => void) | undefined
@@ -169,7 +173,10 @@ export function createMock(params: URLSearchParams): Backend {
     account_login: login,
     account_login_cancel: () => cancelLogin?.(),
     account_select: ({ uuid }: { uuid: string }) => (world.accounts = world.accounts.map((a) => ({ ...a, active: a.uuid === uuid }))),
-    account_remove: ({ uuid }: { uuid: string }) => (world.accounts = world.accounts.filter((a) => a.uuid !== uuid)),
+    account_remove: ({ uuid }: { uuid: string }) => {
+      const left = world.accounts.filter((a) => a.uuid !== uuid)
+      return (world.accounts = left.some((a) => a.active) ? left : left.map((a, i) => ({ ...a, active: i === 0 })))
+    },
     game_state: () => world.game,
     game_play: () => void play(),
     game_stop: () => {

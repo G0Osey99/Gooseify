@@ -66,6 +66,7 @@ export class Store {
   private async listen(): Promise<void> {
     await this.backend.on('game-state', (game) => void this.gameChanged(game))
     await this.backend.on('game-log', (lines) => (this.log = appendLog(this.log, lines)))
+    await this.backend.on('accounts', (accounts) => (this.accounts = accounts))
     await this.backend.on('add-progress', ({ id, done, total }) => {
       if (id in this.adding && total > 0) this.adding[id] = done / total
     })

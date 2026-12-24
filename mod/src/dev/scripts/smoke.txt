@@ -1,5 +1,18 @@
 title
 shot 1-home
+tap Goose
+wait 5
+tap Add account
+wait 5
+sees Sign in with your browser
+wait 80
+sees Duck
+tap Duck
+wait 5
+sees Goose
+shot 1-accounts
+real-key ESCAPE
+wait 5
 vanilla options
 wait 3
 screen OptionsWindow

@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
 use crate::args::{server_address, Launch, Session};
-use crate::auth::Auth;
+use crate::auth::{Account, Auth};
 use crate::channel::{self, Source};
+use crate::commands;
 use crate::crash::{self, Private, Summary};
 use crate::ending;
 use crate::error::{AppError, Result};
@@ -17,6 +18,7 @@ use crate::fsx;
 use crate::gamelog::{redact, Level, LogBuffer, LogLine};
 use crate::hash::VerifiedCache;
 use crate::install::{Installed, Installer, Progress};
+use crate::link::Link;
 use crate::manifest::Manifest;
 use crate::paths::Paths;
 use crate::platform::Platform;
@@ -65,6 +67,8 @@ pub trait Host: Send + Sync + 'static {
     fn log(&self, lines: &[LogLine]);
     /// Something the player should know, though the game goes on.
     fn warning(&self, _warning: &Warning) {}
+    /// They changed from inside the game.
+    fn accounts(&self, _accounts: &[Account]) {}
     fn game_opened(&self, _after: AfterLaunch) {}
     fn game_closed(&self, _after: AfterLaunch, _failed: bool) {}
 }
@@ -118,6 +122,8 @@ pub struct Game {
     /// Set while something is running; sending `true` ends it.
     stop: Mutex<Option<watch::Sender<bool>>>,
     log: Mutex<LogBuffer>,
+    /// Everyone the last game was played as. Their tokens stay out of its log, their names out of its crash report.
+    played: Mutex<Vec<Session>>,
     reported: Mutex<Instant>,
 }
 
@@ -156,6 +162,7 @@ impl Game {
             state: Mutex::new(state),
             stop: Mutex::default(),
             log: Mutex::default(),
+            played: Mutex::default(),
             reported: Mutex::new(Instant::now()),
             paths,
             http,
@@ -323,6 +330,20 @@ impl Game {
         Ok(installed)
     }
 
+    /// The game goes on as this player.
+    pub(crate) fn plays_as(&self, session: Session) {
+        lock(&self.played).push(session);
+    }
+
+    fn tokens(&self) -> Vec<String> {
+        lock(&self.played).iter().map(|s| s.token.clone()).collect()
+    }
+
+    /// Tells the window what the game may have changed.
+    pub(crate) fn accounts_changed(&self, accounts: &[Account]) {
+        self.host.accounts(accounts);
+    }
+
     async fn prepare(&self, server: Option<String>) -> Result<Ready> {
         let server = server.as_deref().map(server_address).transpose()?;
         let settings = Settings::load(&self.paths);
@@ -339,7 +360,13 @@ impl Game {
             server,
         }
         .arguments()?;
+        // Without it the game is as good as ever, but keeps its account until it's closed.
+        let link = Link::open()
+            .await
+            .inspect_err(|error| eprintln!("link: {error}"))
+            .ok();
         Ok(Ready {
+            link,
             installed,
             settings,
             session,
@@ -375,16 +402,18 @@ impl Game {
         std::fs::create_dir_all(self.paths.logs())?;
         let file = std::fs::File::create(self.paths.logs().join("game.log"))?;
         lock(&self.log).clear();
+        lock(&self.played).clear();
+        let name = ready.session.name.clone();
+        self.plays_as(ready.session);
         let mut output = Output {
             game: self.clone(),
             file: std::io::LineWriter::new(file),
-            secrets: vec![ready.session.token.clone()],
             level: Level::Info,
             opened: false,
             after: ready.settings.after_launch,
         };
         let mut notes = ready.installed.warnings.clone();
-        notes.push(format!("Starting Minecraft as {}", ready.session.name));
+        notes.push(format!("Starting Minecraft as {}", name));
         output.take(
             notes
                 .into_iter()
@@ -392,11 +421,19 @@ impl Game {
                 .collect(),
         );
         let started = SystemTime::now();
-        let child = process::spawn(&ready.installed.java, &ready.args, &game)?;
+        let mut child = process::spawn(&ready.installed.java, &ready.args, &game)?;
         let this = self.clone();
         tokio::spawn(async move {
+            let invitation = ready.link.as_ref().and_then(|l| l.invitation().ok());
+            process::tell(&mut child, &invitation.unwrap_or_default()).await;
+            let serving = ready
+                .link
+                .map(|l| tokio::spawn(l.serve(this.clone(), commands::browse)));
             let exit = process::watch(child, stop, |lines| output.take(lines)).await;
-            crash::scrub(&this.paths.game(), &output.secrets);
+            if let Some(serving) = serving {
+                serving.abort();
+            }
+            crash::scrub(&this.paths.game(), &this.tokens());
             let error = match exit {
                 Ok(exit) => this.judge(&exit, started),
                 Err(error) => Some(error),
@@ -502,6 +539,7 @@ impl Game {
         }
         text += &format!("\n--- game log ---\n{}", record.log);
         let mut names: Vec<String> = self.auth.accounts().into_iter().map(|a| a.name).collect();
+        names.extend(lock(&self.played).iter().map(|s| s.name.clone()));
         names.extend(
             std::env::var("USER")
                 .or_else(|_| std::env::var("USERNAME"))
@@ -541,6 +579,7 @@ impl Game {
 mod tests;
 
 struct Ready {
+    link: Option<Link>,
     installed: Installed,
     settings: Settings,
     session: Session,
@@ -551,7 +590,6 @@ struct Ready {
 struct Output {
     game: Arc<Game>,
     file: std::io::LineWriter<std::fs::File>,
-    secrets: Vec<String>,
     level: Level,
     opened: bool,
     after: AfterLaunch,
@@ -560,10 +598,11 @@ struct Output {
 impl Output {
     fn take(&mut self, raw: Vec<String>) {
         let mut opened = false;
+        let secrets = self.game.tokens();
         let lines: Vec<LogLine> = raw
             .iter()
             .map(|text| {
-                let line = LogLine::new(redact(text, &self.secrets), self.level);
+                let line = LogLine::new(redact(text, &secrets), self.level);
                 self.level = line.level;
                 opened |= OPENED.iter().any(|mark| line.text.contains(mark));
                 line
