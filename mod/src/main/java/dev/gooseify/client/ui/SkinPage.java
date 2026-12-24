@@ -6,6 +6,7 @@ import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
 import net.minecraft.client.gui.screen.game.inventory.SurvivalInventoryScreen;
 import net.minecraft.client.render.model.PlayerModelPart;
+import net.minecraft.client.render.platform.GlStateManager;
 
 import java.util.Arrays;
 import java.util.List;
@@ -37,6 +38,11 @@ final class SkinPage extends OptionPage {
         float s = c.scale(), localX = c.localX(ui.mouseX), localY = c.localY(ui.mouseY);
         int feetX = Math.round(ui.mouseX - (localX - px - PREVIEW / 2) * s), feetY = Math.round(ui.mouseY - (localY - top - used + 28) * s);
         float eyesY = feetY - 220 * s;
-        c.raw(() -> SurvivalInventoryScreen.renderEntity(feetX, feetY, Math.round(130 * s), (feetX - ui.mouseX) / 4, (eyesY - ui.mouseY) / 4, mc.player));
+        c.raw(() -> {
+            // It leaves both to the screen it's on, and the canvas has them off: the player's back would show over the front.
+            GlStateManager.enableDepthTest();
+            GlStateManager.enableAlphaTest();
+            SurvivalInventoryScreen.renderEntity(feetX, feetY, Math.round(130 * s), (feetX - ui.mouseX) / 4, (eyesY - ui.mouseY) / 4, mc.player);
+        });
     }
 }
