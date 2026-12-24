@@ -108,6 +108,7 @@ jobs:
           npm test
           npm run build
           node --test ../tools/test/golive.test.mjs
+          node ../tools/licences.mjs --check
       - name: Check the launcher
         if: ${{ !matrix.target }}
         working-directory: launcher/src-tauri
