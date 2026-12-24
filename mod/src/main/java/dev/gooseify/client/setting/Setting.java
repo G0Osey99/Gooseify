@@ -39,7 +39,7 @@ public abstract class Setting<T> {
         return next;
     }
 
-    public final void reset() {
+    public void reset() {
         set(initial);
     }
 

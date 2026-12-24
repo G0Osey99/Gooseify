@@ -46,8 +46,9 @@ public final class Ui {
         }
     }
 
-    private static final class Scroll {
-        float at, target, content, view;
+    /** How far down one list is. */
+    static final class Scroll {
+        private float at, target, content, view;
     }
 
     public final Canvas c = Canvas.get();
@@ -57,12 +58,20 @@ public final class Ui {
     private int wheel;
     private final List<Typed> typed = new ArrayList<>();
     private final Map<String, Float> moving = new HashMap<>();
-    private final Map<String, Scroll> scrolls = new HashMap<>();
+    private Map<String, Scroll> scrolls = new HashMap<>();
     private long lastFrame = System.nanoTime();
     private float dt;
     private String dragging, focused, capturing;
     private Consumer<Integer> captured;
     private int caret, anchor;
+    /** How far the text in the focused field is moved left, so its end can be seen too. */
+    private float shift;
+    /** The fields drawn in this frame, for Tab, and which way it goes. */
+    private final List<String> fields = new ArrayList<>();
+    private int tab;
+    /** A slider's number while it's typed, what it was before, and who wants it. */
+    private String number, numberBefore;
+    private Consumer<String> numberTyped;
     private Popup popup;
     private boolean inPopup;
     private boolean enabled = true, covered, entered;
@@ -97,8 +106,15 @@ public final class Ui {
             if (!p.fresh && pressed[0] && outside && popup == p && dragging == null) popup = null;
             p.fresh = false;
         } else if (pressed[0] && focused != null && !focusClicked) {
-            focused = null;
+            blur();
         }
+        if (tab != 0 && focused != null) {
+            int at = fields.indexOf(focused);
+            if (at < 0) blur();
+            else if (fields.size() > 1) focusAll(fields.get(Math.floorMod(at + tab, fields.size())));
+        }
+        tab = 0;
+        fields.clear();
         focusClicked = false;
         entered = false;
         if (tip != null) drawTip(scale);
@@ -138,6 +154,7 @@ public final class Ui {
         }
         if (focused != null && key == Keys.ESCAPE) {
             focused = null;
+            numberTyped = null;
             return true;
         }
         typed.add(new Typed(character, key));
@@ -165,9 +182,33 @@ public final class Ui {
         return focused != null || capturing != null;
     }
 
+    /** Typing goes to the end of what this field has. */
     public void focus(String id) {
+        blur();
         focused = id;
         caret = anchor = Integer.MAX_VALUE;
+        shift = 0;
+    }
+
+    /** Typing replaces what this field has. */
+    public void focusAll(String id) {
+        focus(id);
+        anchor = 0;
+    }
+
+    /** Leaves the field. A number that was typed counts, as with Enter. */
+    private void blur() {
+        focused = null;
+        Consumer<String> then = numberTyped;
+        numberTyped = null;
+        if (then != null && !number.equals(numberBefore)) then.accept(number);
+    }
+
+    /** Forgets the number that's typed next to this slider: it's set in another way now. */
+    void dropNumber(String id) {
+        if (!(id + "+number").equals(focused)) return;
+        focused = null;
+        numberTyped = null;
     }
 
     public boolean popupOpen() {
@@ -206,7 +247,8 @@ public final class Ui {
 
     /** Takes the caret out of any field. */
     void unfocus() {
-        focused = capturing = null;
+        blur();
+        capturing = null;
         popup = null;
     }
 
@@ -346,7 +388,10 @@ public final class Ui {
     public float slider(String id, float at, float x, float y, float w) {
         float h = CONTROL;
         boolean held = drag(id, x - 6, y, w + 12, h);
-        if (held) at = Math.clamp((c.localX(mouseX) - x) / w, 0f, 1f);
+        if (held) {
+            at = Math.clamp((c.localX(mouseX) - x) / w, 0f, 1f);
+            dropNumber(id);
+        }
         float t = ease(id, held || hit(x - 6, y, w + 12, h));
         float mid = y + h / 2;
         c.rect(x, mid - 2, w, 4, 2, 0xFF38383C);
@@ -418,7 +463,7 @@ public final class Ui {
         float below = py + h * scale + gap, above = py - popH * scale - gap;
         float top = below + popH * scale <= c.height() - 8 ? below : above >= 8 ? above : Math.max(8, c.height() - popH * scale - 8);
         popup = new Popup(id, left, top, popW, popH, scale, draw);
-        focused = null;
+        blur();
     }
 
     // --- Text field ---
@@ -428,38 +473,78 @@ public final class Ui {
     }
 
     public String field(String id, String text, String placeholder, char icon, float x, float y, float w, float h, int maxLength, boolean secret) {
+        if (enabled && !covered && (popup == null || inPopup)) fields.add(id);
+        return box(id, text, placeholder, icon, x, y, w, h, maxLength, secret);
+    }
+
+    private String box(String id, String text, String placeholder, char icon, float x, float y, float w, float h, int maxLength, boolean secret) {
+        float left = icon != 0 ? x + 32 : x + 10, room = x + w - 10 - left;
+        boolean pressed = clicked(x, y, w, h);
+        if (pressed && !id.equals(focused)) focus(id);
+        focusClicked |= pressed;
         boolean mine = id.equals(focused);
-        if (clicked(x, y, w, h)) {
-            if (!mine) focus(id);
-            focusClicked = true;
-            mine = true;
+        if (drag(id, x, y, w, h) && mine) {
+            // The caret goes where the mouse is, and takes what it passes with it.
+            caret = under(secret ? "\u2022".repeat(text.length()) : text, c.localX(mouseX) - left + shift);
+            if (pressed && !Screen.isShiftDown()) anchor = caret;
         }
         if (mine) text = edit(text, maxLength);
         float t = ease(id, mine);
         c.rect(x, y, w, h, 8, Theme.RAISED);
         c.border(x, y, w, h, 8, 1, Theme.mix(Theme.HAIRLINE, Theme.accent(), t));
-        float left = x + 10;
-        if (icon != 0) {
-            c.icon(icon, x + 17, y + h / 2, 15, Theme.MUTED);
-            left = x + 32;
-        }
-        float room = x + w - 10 - left;
+        if (icon != 0) c.icon(icon, x + 17, y + h / 2, 15, Theme.MUTED);
         String shown = secret ? "\u2022".repeat(text.length()) : text;
         if (shown.isEmpty()) {
             c.text(c.fit(placeholder, room, BODY, Weight.MEDIUM), left, y + h / 2, BODY, Theme.MUTED);
         }
         c.clip(left - 1, y, room + 2, h);
         float caretX = mine ? c.width(shown.substring(0, Math.min(caret, shown.length())), BODY) : 0;
-        float shift = Math.max(0, caretX - room);
+        if (mine) shift = Math.min(Math.clamp(shift, Math.max(0, caretX - room), caretX), Math.max(0, c.width(shown, BODY) - room));
+        float by = mine ? shift : 0;
         if (mine && anchor != caret) {
             int from = Math.min(Math.min(caret, anchor), shown.length()), to = Math.min(Math.max(caret, anchor), shown.length());
             float a = c.width(shown.substring(0, from), BODY), b = c.width(shown.substring(0, to), BODY);
-            c.rect(left - shift + a, y + h / 2 - 9, b - a, 18, 2, Theme.alpha(Theme.accent(), 0.35f));
+            c.rect(left - by + a, y + h / 2 - 9, b - a, 18, 2, Theme.alpha(Theme.accent(), 0.35f));
         }
-        c.text(shown, left - shift, y + h / 2, BODY, Theme.TEXT);
-        if (mine && System.currentTimeMillis() / 530 % 2 == 0) c.rect(left - shift + caretX, y + h / 2 - 8, 1.5f, 16, Theme.TEXT);
+        c.text(shown, left - by, y + h / 2, BODY, Theme.TEXT);
+        if (mine && System.currentTimeMillis() / 530 % 2 == 0) c.rect(left - by + caretX, y + h / 2 - 8, 1.5f, 16, Theme.TEXT);
         c.unclip();
         return text;
+    }
+
+    /** Between which of these characters this is. */
+    private int under(String text, float x) {
+        int at = 0;
+        float before = 0;
+        while (at < text.length()) {
+            float next = c.width(text.substring(0, at + 1), BODY);
+            if (x < (before + next) / 2) break;
+            before = next;
+            at++;
+        }
+        return at;
+    }
+
+    /**
+     * What a slider is set to, to click and type over. {@code plain} is only the number of it, or nothing if it's a word.
+     * Enter, or a click somewhere else, gives {@code typed} what was typed. Escape doesn't.
+     */
+    public void number(String id, String shown, String plain, float x, float y, float w, Consumer<String> typed) {
+        String mine = id + "+number";
+        if (!mine.equals(focused)) {
+            boolean over = hit(x, y, w, CONTROL);
+            c.rect(x, y, w, CONTROL, 8, Theme.mix(Theme.RAISED, Theme.RAISED_HOVER, ease(mine + "+over", over)));
+            c.centred(c.fit(shown, w - 10, 13, Weight.MEDIUM), x + w / 2, y + CONTROL / 2, 13, Weight.MEDIUM, over ? Theme.TEXT : Theme.SOFT);
+            if (over) tip(mine, "Click to type it");
+            if (!clicked(x, y, w, CONTROL)) return;
+            focusAll(mine);
+            focusClicked = true;
+            number = numberBefore = plain;
+            pressed[0] = false;
+        }
+        numberTyped = typed;
+        number = box(mine, number, shown, (char) 0, x, y, w, CONTROL, 8, false);
+        if (focused == null) blur();
     }
 
     private String edit(String text, int maxLength) {
@@ -500,9 +585,10 @@ public final class Ui {
                     }
                     case Keys.RETURN, Keys.NUMPADENTER -> {
                         focused = null;
-                        entered = true;
+                        entered = numberTyped == null;
                         return text;
                     }
+                    case Keys.TAB -> tab = shift ? -1 : 1;
                     default -> {
                         if (t.character >= ' ' && t.character != 127 && t.character != '\u00a7' && !command) insert = String.valueOf(t.character);
                     }
@@ -560,6 +646,11 @@ public final class Ui {
 
     // --- Scrolling ---
 
+    /** Keeps how far down everything is in here, for the next time it's drawn by another of these. */
+    void keepScrolls(Map<String, Scroll> places) {
+        scrolls = places;
+    }
+
     /** Clips to the area and moves what's drawn until {@link #endScroll}, which wants to know how tall it all was. */
     public void beginScroll(String id, float x, float y, float w, float h) {
         Scroll s = scrolls.computeIfAbsent(id, k -> new Scroll());
@@ -590,6 +681,15 @@ public final class Ui {
     void scrollTo(String id, float y, float h) {
         Scroll s = scrolls.get(id);
         if (s != null) s.target = Math.clamp(s.target, y + h - s.view, Math.max(y + h - s.view, y));
+    }
+
+    /** Scrolls while the mouse is near the top or the bottom, for something being dragged. Call outside the scrolled content. */
+    void scrollAtEdges(String id, float y, float h) {
+        Scroll s = scrolls.get(id);
+        if (s == null) return;
+        float at = c.localY(mouseY) - y, edge = 40;
+        float into = at < edge ? at - edge : at > h - edge ? at - h + edge : 0;
+        s.target += Math.clamp(into / edge, -1f, 1f) * 700 * dt;
     }
 
     public void scrollToTop(String id) {

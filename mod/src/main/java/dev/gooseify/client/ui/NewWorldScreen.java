@@ -72,7 +72,7 @@ public final class NewWorldScreen extends FullScreen {
     protected void content(Ui ui, float x, float y, float w, float h) {
         if (!shown) {
             shown = true;
-            ui.focus("new+name");
+            ui.focusAll("new+name");
         }
         boolean debug = type == WorldGeneratorType.DEBUG_ALL_BLOCK_STATES, hardcore = mode == 2;
         ui.beginScroll("new", x, y, w + 14, h);

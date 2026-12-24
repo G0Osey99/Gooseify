@@ -11,7 +11,9 @@ import dev.gooseify.client.util.Keys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** The client's one window: a sidebar of pages and the page itself. */
 public final class Menu extends WindowScreen {
@@ -19,12 +21,16 @@ public final class Menu extends WindowScreen {
     private static final List<Page> PAGES = new java.util.ArrayList<>(List.of(MODS, new ProfilesPage(), new SettingsPage()));
     private static Page current = MODS;
 
+    /** How far down each page is, for the next time it opens. */
+    private static final Map<String, Ui.Scroll> PLACES = new HashMap<>();
+
     private final Screen back;
     /** The mod another screen sent you to. Escape goes straight back there, not to the other mods. */
     private Module only;
 
     public Menu(Screen back) {
         this.back = back;
+        ui.keepScrolls(PLACES);
     }
 
     /** Adds a page after Mods. */
@@ -45,6 +51,7 @@ public final class Menu extends WindowScreen {
     public static void openMods(Screen back) {
         current = MODS;
         MODS.home();
+        PLACES.clear();
         Minecraft.getInstance().openScreen(new Menu(back));
     }
 
@@ -52,6 +59,7 @@ public final class Menu extends WindowScreen {
     public static void openAt(Module module, Screen back) {
         current = MODS;
         MODS.show(module);
+        PLACES.remove("detail");
         Menu menu = new Menu(back);
         menu.only = back == null ? null : module;
         Minecraft.getInstance().openScreen(menu);
@@ -87,7 +95,7 @@ public final class Menu extends WindowScreen {
             }
             y += 40;
         }
-        if (ui.button("options", "Game options", Icons.GAMEPAD_2, 12, H - 122, SIDEBAR - 24, 36, Ui.Style.PLAIN, true)) openOptions(OptionsWindow.Tab.GAME, "");
+        if (ui.button("options", "Game options", Icons.GAMEPAD_2, 12, H - 122, SIDEBAR - 24, 36, Ui.Style.PLAIN, true)) openOptions(null, "");
         boolean inWorld = minecraft.world != null;
         if (ui.button("edit-hud", "Move HUDs", Icons.MOVE, 12, H - 80, SIDEBAR - 24, 36, Ui.Style.PLAIN, inWorld)) {
             minecraft.openScreen(new HudEditor(this));
@@ -99,7 +107,7 @@ public final class Menu extends WindowScreen {
     @Override
     protected void keyPressed(char character, int key) {
         boolean done = only != null && MODS.shows(only);
-        if (key == Keys.ESCAPE && !ui.typing() && !ui.popupOpen() && current == MODS && !done && MODS.back()) return;
+        if (key == Keys.ESCAPE && !asking() && !ui.typing() && !ui.popupOpen() && current == MODS && !done && MODS.back()) return;
         if (Modules.GENERAL.menuKey.matches(key) && !ui.typing()) {
             close();
             return;

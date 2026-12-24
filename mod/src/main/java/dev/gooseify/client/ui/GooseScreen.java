@@ -6,6 +6,7 @@ import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Theme;
 import dev.gooseify.client.util.Keys;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.Utils;
 import org.lwjgl.input.Keyboard;
@@ -40,6 +41,11 @@ public abstract class GooseScreen extends Screen {
     final void ask(Sheet question) {
         sheet = question;
         ui.unfocus();
+    }
+
+    /** The same, over the screen that's open now. For what's drawn on more than one. */
+    static void askNow(Sheet question) {
+        if (Minecraft.getInstance().screen instanceof GooseScreen screen) screen.ask(question);
     }
 
     final boolean asking() {

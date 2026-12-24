@@ -1,7 +1,9 @@
 package dev.gooseify.client.ui;
 
+import dev.gooseify.client.Gooseify;
 import dev.rdh.argentum.impl.gui.ArgentumOptionPages;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.options.GameOptions;
 import net.minecraft.client.resource.language.I18n;
 import org.embeddedt.embeddium.impl.gui.CeleritasVideoOptionsController;
 import org.embeddedt.embeddium.impl.gui.frame.tab.Tab;
@@ -12,10 +14,12 @@ import org.taumc.celeritas.api.options.control.Control;
 import org.taumc.celeritas.api.options.control.ControlValueFormatter;
 import org.taumc.celeritas.api.options.control.CyclingControl;
 import org.taumc.celeritas.api.options.control.SliderControl;
+import org.taumc.celeritas.api.options.binding.OptionBinding;
 import org.taumc.celeritas.api.options.control.TickBoxControl;
 import org.taumc.celeritas.api.options.structure.Option;
 import org.taumc.celeritas.api.options.structure.OptionFlag;
 import org.taumc.celeritas.api.options.structure.OptionGroup;
+import org.taumc.celeritas.api.options.structure.OptionImpl;
 import org.taumc.celeritas.api.options.structure.OptionPage;
 import org.taumc.celeritas.api.options.structure.OptionStorage;
 
@@ -50,6 +54,24 @@ public final class VideoSettings {
     /** A slider with no more values than this is a choice between them. */
     private static final int FEW = 5;
 
+    /** Sliders that go in big steps, but whose mod takes everything between them too: 144 frames for a screen of 144 Hz. */
+    private static final Set<String> EXACT = Set.of("minecraft.max_frame_rate");
+
+    private static final int LAST = Integer.MAX_VALUE;
+    /**
+     * Which value Minecraft's own have in a new install, and the others that the launcher sets there (SEEDS in
+     * tools/channel.mjs). What the rest have is asked of their mods.
+     */
+    static final Map<String, Integer> STARTS = Map.ofEntries(
+            Map.entry("minecraft.render_distance", 10), Map.entry("minecraft.brightness", 0), Map.entry("minecraft.gui_scale", 0),
+            Map.entry("minecraft.max_frame_rate", LAST), Map.entry("minecraft.vsync", 0), Map.entry("minecraft.fullscreen", 0),
+            Map.entry("minecraft.graphics_mode", 1), Map.entry("minecraft.smooth_lighting", 2), Map.entry("minecraft.alternate_blocks", 1),
+            Map.entry("minecraft.entity_shadows", 1), Map.entry("minecraft.mipmap_levels", 4), Map.entry("minecraft.view_bobbing", 1),
+            Map.entry("minecraft.particles", 0), Map.entry("minecraft.clouds", 3), Map.entry("minecraft.anaglyph", 0),
+            Map.entry("cera.optifine_cosmetics", 0));
+    /** Settings of the mods that nobody has touched, by their class. */
+    private static final Map<Class<?>, Object> FRESH = new HashMap<>();
+
     public enum Kind { TOGGLE, CHOICE, SLIDER }
 
     /** One setting. */
@@ -59,7 +81,9 @@ public final class VideoSettings {
         /** What a choice can be. */
         public final String[] labels;
         private final Object[] values;
-        private final int min, step, count;
+        /** How many of its values a slider takes in one step. The ones between can be typed. */
+        final int together;
+        private final int min, step, count, start;
         private final ControlValueFormatter format;
         private final Option<Object> option;
 
@@ -84,6 +108,7 @@ public final class VideoSettings {
                     count = 2;
                     labels = null;
                     min = step = 0;
+                    together = 1;
                     format = null;
                 }
                 case CyclingControl<?> cycling -> {
@@ -92,11 +117,14 @@ public final class VideoSettings {
                     labels = Arrays.stream(cycling.getNames()).map(each -> Words.label(text(each), Words.english())).toArray(String[]::new);
                     count = values.length;
                     min = step = 0;
+                    together = 1;
                     format = null;
                 }
                 case SliderControl slider -> {
                     min = (int) read(SliderControl.class, slider, "min");
-                    step = (int) read(SliderControl.class, slider, "interval");
+                    int interval = (int) read(SliderControl.class, slider, "interval");
+                    together = EXACT.contains(id) ? interval : 1;
+                    step = interval / together;
                     count = ((int) read(SliderControl.class, slider, "max") - min) / step + 1;
                     format = (ControlValueFormatter) read(SliderControl.class, slider, "mode");
                     kind = count > FEW ? Kind.SLIDER : Kind.CHOICE;
@@ -115,6 +143,23 @@ public final class VideoSettings {
             option.hasChanged();
             at();
             if (kind == Kind.SLIDER) valueText();
+            start = Math.min(STARTS.containsKey(id) ? STARTS.get(id) : at(untouched(this.option)), count - 1);
+        }
+
+        /** Its value in a new install. Null if its mod can't say. */
+        private static Object untouched(Option<Object> option) {
+            Object now = option.getStorage().getData();
+            // New ones of Minecraft's would come with every key a second time.
+            if (now instanceof GameOptions || !(option instanceof OptionImpl)) return null;
+            try {
+                if (!FRESH.containsKey(now.getClass())) FRESH.put(now.getClass(), now.getClass().getConstructor().newInstance());
+                @SuppressWarnings("unchecked")
+                OptionBinding<Object, Object> binding = (OptionBinding<Object, Object>) read(OptionImpl.class, option, "binding");
+                return binding.getValue(FRESH.get(now.getClass()));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                Gooseify.LOG.warn("No default for {}", option.getId(), e);
+                return null;
+            }
         }
 
         public boolean available() {
@@ -128,14 +173,28 @@ public final class VideoSettings {
 
         /** Which of them it has now, from 0. A switch has off and on. */
         public int at() {
-            Object value = option.getValue();
-            int at = values == null ? Math.round(((Integer) value - min) / (float) step) : Arrays.asList(values).indexOf(value);
-            return Math.clamp(at, 0, count - 1);
+            return Math.clamp(at(option.getValue()), 0, count - 1);
+        }
+
+        /** Below 0 if it's none of them. */
+        private int at(Object value) {
+            if (value == null) return -1;
+            return values == null ? Math.round(((Integer) value - min) / (float) step) : Arrays.asList(values).indexOf(value);
+        }
+
+        /** Which of them it has in a new install. Below 0 if there's no knowing. */
+        public int start() {
+            return start;
         }
 
         /** What a slider says next to it. */
         public String valueText() {
             return words((Integer) option.getValue());
+        }
+
+        /** The number a slider has at one of its values. Not a number if it only says a word there. */
+        double number(int at) {
+            return Numbers.in(words(min + at * step));
         }
 
         private String words(int value) {

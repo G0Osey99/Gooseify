@@ -152,9 +152,9 @@ final class VideoPage extends OptionPage {
         Card.Row shown = switch (row.kind) {
             case TOGGLE -> Card.toggle(ui, id, row.name, row.about, at == 1, on -> set.accept(on ? 1 : 0));
             case CHOICE -> Card.choice(ui, id, row.name, row.about, row.labels, at, set::accept);
-            case SLIDER -> Card.slider(ui, id, row.name, row.about, (float) at / last, last, row.valueText(), to -> set.accept(Math.round(to * last)));
+            case SLIDER -> Card.slider(ui, id, row.name, row.about, (float) at / last, last / row.together, row.valueText(), at, row.count(), row::number, set, to -> set.accept(Math.round(to * last)));
         };
-        return shown.tip(row.tip).words(row.words).when(row.available());
+        return shown.tip(row.tip).words(row.words).when(row.available()).reset(row.start() >= 0 && row.start() != at, () -> set.accept(row.start()));
     }
 
     private List<Card.Group> groups(Ui ui, VideoSettings.Page page) {
@@ -183,6 +183,8 @@ final class VideoPage extends OptionPage {
     public void draw(Ui ui, float x, float y, float w, float h) {
         Canvas c = ui.c;
         c.text(title(), x, y + 17, 20, Weight.STRONG, Theme.TEXT);
+        List<Card.Group> groups = groups(ui);
+        reset(ui, groups, x + w, y);
         // They share what's left of the line, so none has to go on another one just because of a few pixels.
         float cx = x, cy = y + 48, over = -4 - w;
         for (VideoSettings.Page page : parts) over += ui.chipWidth(page.title()) + 4;
@@ -214,7 +216,7 @@ final class VideoPage extends OptionPage {
             at += 32;
         }
         if (open.opens() != null) at += Card.draw(ui, List.of(Card.button(ui, "opens", open.title(), "", "Open", open.opens())), x, at, w) + 20;
-        at += Card.groups(ui, groups(ui, open), x, at, w);
+        at += Card.groups(ui, groups, x, at, w);
         ui.endScroll(id, x, top, w + 14, view, at - top);
     }
 

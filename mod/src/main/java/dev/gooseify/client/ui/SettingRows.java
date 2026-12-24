@@ -1,9 +1,12 @@
 package dev.gooseify.client.ui;
 
+import dev.gooseify.client.config.Config;
 import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
+import dev.gooseify.client.hud.HudModule;
+import dev.gooseify.client.module.Module;
 import dev.gooseify.client.setting.Choice;
 import dev.gooseify.client.setting.Colour;
 import dev.gooseify.client.setting.Key;
@@ -23,7 +26,8 @@ import java.util.function.Consumer;
 
 /** Draws a list of settings as grouped cards, one control for each type. */
 public final class SettingRows {
-    static final float PAD = 14, CONTROL_W = 190;
+    static final float PAD = 14, CONTROL_W = 190, KEY_W = 130;
+    private static final float TRACK_W = 124, VALUE_W = 70;
     private static final int[] PRESETS = {0xFFEDEDED, 0xFFA1A1A6, 0xFF6CB4FF, 0xFF7C8CFF, 0xFFB57BFF, 0xFFFF7BC0, 0xFFF0625F, 0xFFF5943B, 0xFFF2D14A, 0xFF4CC38A, 0xFF3CC8C8, 0xFF141415};
 
     private SettingRows() {
@@ -59,6 +63,31 @@ public final class SettingRows {
             at += rowH;
         }
         return h;
+    }
+
+    /** Whether there's something to put back. Words that were typed only go when they're deleted by hand. */
+    private static boolean changed(Setting<?> setting) {
+        return !setting.isInitial() && !(setting instanceof Text text && text.initial().isEmpty());
+    }
+
+    /**
+     * A button at the right that puts all of a mod's settings back, or those of a page of ours. It asks first, and is only
+     * there if there's something to put back. {@code hud} goes back to its place too, unless it's null.
+     */
+    static void reset(Ui ui, String title, Module module, List<Setting<?>> settings, HudModule hud, float right, float y) {
+        List<Setting<?>> changed = settings.stream().<Setting<?>>map(each -> each).filter(SettingRows::changed).toList();
+        boolean moved = hud != null && hud.isMoved();
+        if (changed.isEmpty() && !moved) return;
+        String label = "Reset all";
+        float w = ui.buttonWidth(label, Icons.ROTATE_CCW);
+        if (!ui.button("reset", label, Icons.ROTATE_CCW, right - w, y, w, 34, Ui.Style.PLAIN, true)) return;
+        String lost = changed.isEmpty() ? "It goes back to where it was on the screen, in the size it had."
+                : (changed.size() == 1 ? "The one setting you changed is lost" : "The " + changed.size() + " settings you changed are lost")
+                + (moved ? ", and it goes back to its place on the screen." : ".");
+        GooseScreen.askNow(new Sheet("Put " + title + " back to default?", lost).answer(label, Ui.Style.DANGER, () -> {
+            module.reset(changed);
+            if (moved) hud.resetPlace();
+        }).cancel());
     }
 
     private static float rowHeight(Ui ui, Setting<?> setting, float w) {
@@ -118,23 +147,38 @@ public final class SettingRows {
             h = labelH - 4;
         }
         float mid = y + h / 2, right = x + w - PAD;
-        float labelW = w - PAD * 2 - (setting instanceof Picks ? 0 : setting instanceof Toggle ? Ui.SWITCH_W : CONTROL_W) - 16;
-        label(ui, id, setting.name, setting.about(), setting.about(), x + PAD, y, labelW, h);
-        // A right click puts one setting back.
-        if (ui.rightClicked(x, y, w, h)) setting.reset();
+        float controlW = switch (setting) {
+            case Picks ignored -> 0;
+            case Toggle ignored -> Ui.SWITCH_W;
+            case Slider ignored -> 6 + TRACK_W + 14 + VALUE_W;
+            case Choice<?> s -> choiceWidth(ui, labels(s));
+            case Colour s -> 54 + ui.c.width(colourLabel(s), 13);
+            case Key ignored -> KEY_W;
+            default -> CONTROL_W;
+        };
+        boolean changed = changed(setting);
+        label(ui, id, setting.name, setting.about(), setting.about(), x + PAD, y, w - PAD * 2 - 16 - controlW - (changed ? Card.RESET : 0), h);
+        // A right click anywhere on it does the same.
+        if (changed && (Card.back(ui, id, right - controlW + (setting instanceof Picks ? 6 : 0), mid) || ui.rightClicked(x, y, w, h))) {
+            setting.reset();
+            Config.changed();
+        }
         float top = mid - Ui.CONTROL / 2;
         switch (setting) {
             case Toggle s -> s.set(ui.toggle(id, s.on(), right - Ui.SWITCH_W, mid - Ui.SWITCH_H / 2));
             case Slider s -> {
-                float trackW = 124, trackX = right - trackW - 6;
+                float trackX = right - TRACK_W - 6;
                 float before = (float) ((s.get() - s.min) / (s.max - s.min));
-                float after = ui.slider(id, before, trackX, top, trackW);
+                float after = ui.slider(id, before, trackX, top, TRACK_W);
                 if (after != before) s.set(s.min + after * (s.max - s.min));
-                c.right(s.text(), trackX - 14, mid, 13, Weight.MEDIUM, Theme.SOFT);
+                ui.number(id, s.text(), Numbers.plain(s.get()), trackX - 14 - VALUE_W, top, VALUE_W, typed -> {
+                    double wanted = Numbers.in(typed);
+                    if (!Double.isNaN(wanted)) s.set(wanted);
+                });
             }
-            case Choice<?> s -> choice(ui, id, s, right, top);
+            case Choice<?> s -> choice(ui, id, labels(s), s.get().ordinal(), right, top, s::setIndex);
             case Colour s -> colour(ui, id, s, right, mid, top);
-            case Key s -> ui.keyBox(id, s.get(), right - 130, top, 130, s::set);
+            case Key s -> ui.keyBox(id, s.get(), right - KEY_W, top, KEY_W, s::set);
             case Text s -> s.set(ui.field(id, s.get(), s.placeholder(), (char) 0, right - CONTROL_W, top, CONTROL_W, Ui.CONTROL, s.maxLength, s.isSecret()));
             case Picks s -> {
             }
@@ -158,23 +202,34 @@ public final class SettingRows {
         if (!shown.equals(tip) && ui.hit(x, y, w, h)) ui.tip(id + "?", tip);
     }
 
-    private static void choice(Ui ui, String id, Choice<?> s, float right, float top) {
+    private static String[] labels(Choice<?> s) {
         String[] labels = new String[s.options.length];
         for (int i = 0; i < labels.length; i++) labels[i] = s.options[i].toString();
-        choice(ui, id, labels, s.get().ordinal(), right, top, s::setIndex);
+        return labels;
     }
 
     /** All of them side by side if they fit, otherwise a list to open. */
     static void choice(Ui ui, String id, String[] labels, int selected, float right, float top, Consumer<Integer> pick) {
-        float widest = 0;
-        for (String label : labels) widest = Math.max(widest, ui.c.width(label, Ui.SMALL));
-        float segmentsW = Math.max(CONTROL_W * 0.7f, (widest + 20) * labels.length);
-        if (labels.length <= 3 && segmentsW <= CONTROL_W + 40) {
-            int next = ui.segments(id, labels, selected, right - segmentsW, top, segmentsW);
+        float w = segments(ui, labels);
+        if (w > 0) {
+            int next = ui.segments(id, labels, selected, right - w, top, w);
             if (next != selected) pick.accept(next);
         } else {
             ui.dropdown(id, labels, selected, right - CONTROL_W, top, CONTROL_W, pick);
         }
+    }
+
+    static float choiceWidth(Ui ui, String[] labels) {
+        float w = segments(ui, labels);
+        return w > 0 ? w : CONTROL_W;
+    }
+
+    /** How wide they are side by side. 0 if they don't fit. */
+    private static float segments(Ui ui, String[] labels) {
+        float widest = 0;
+        for (String label : labels) widest = Math.max(widest, ui.c.width(label, Ui.SMALL));
+        float w = Math.max(CONTROL_W * 0.7f, (widest + 20) * labels.length);
+        return labels.length <= 3 && w <= CONTROL_W + 40 ? w : 0;
     }
 
     // --- Colour ---
@@ -188,8 +243,7 @@ public final class SettingRows {
         checks(c, x, y, w, h, 7);
         c.rect(x, y, w, h, 7, s.argb());
         c.border(x, y, w, h, 7, 1, ui.hit(x, y, w, h) ? Theme.SOFT : Theme.HAIRLINE_STRONG);
-        String label = s.chroma() ? "Chroma" : hex(s);
-        c.right(label, x - 10, mid, 13, Weight.MEDIUM, Theme.MUTED);
+        c.right(colourLabel(s), x - 10, mid, 13, Weight.MEDIUM, Theme.MUTED);
         if (ui.clicked(x, y, w, h)) {
             int argb = s.get();
             Color.RGBtoHSB(argb >> 16 & 255, argb >> 8 & 255, argb & 255, HSB);
@@ -197,6 +251,10 @@ public final class SettingRows {
             float popH = s.hasOpacity() ? 306 : 284;
             ui.openPopup(id, x, y, w, h, 232, popH, () -> picker(ui, id, s));
         }
+    }
+
+    private static String colourLabel(Colour s) {
+        return s.chroma() ? "Chroma" : hex(s);
     }
 
     private static String hex(Colour s) {
@@ -273,7 +331,7 @@ public final class SettingRows {
         boolean chroma = ui.toggle(id + "+chroma", s.chroma(), x + w - Ui.SWITCH_W, y);
         if (chroma != s.chroma()) {
             s.setChroma(chroma);
-            dev.gooseify.client.config.Config.changed();
+            Config.changed();
         }
     }
 

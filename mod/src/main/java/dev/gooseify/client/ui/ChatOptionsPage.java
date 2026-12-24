@@ -22,16 +22,21 @@ final class ChatOptionsPage extends OptionPage {
         int now = options.chatVisibility.getIndex();
         return List.of(
                 new Card.Group("Messages",
-                        Card.choice(ui, "visibility", Words.of("options.chat.visibility"), "", shown, now, i -> options.set(Option.CHAT_VISIBILITY, i - now + shown.length)),
+                        Card.choice(ui, "visibility", Words.of("options.chat.visibility"), "", shown, now, i -> show(i - now + shown.length)).reset(now != 0, () -> show(shown.length - now)),
                         toggle(ui, Option.CHAT_COLOR, ""),
                         toggle(ui, Option.CHAT_LINKS, ""),
                         toggle(ui, Option.CHAT_LINKS_PROMPT, "").when(options.chatLinks)),
                 new Card.Group("Size and look",
-                        slider(ui, Option.CHAT_OPACITY, "", 100),
-                        slider(ui, Option.CHAT_SCALE, "", 100),
-                        slider(ui, Option.CHAT_WIDTH, "", 56),
-                        slider(ui, Option.CHAT_HEIGHT_FOCUSED, "", 32),
-                        slider(ui, Option.CHAT_HEIGHT_UNFOCUSED, "", 32)),
+                        slider(ui, Option.CHAT_OPACITY, 10, 100, "%", 90),
+                        slider(ui, Option.CHAT_SCALE, 0, 100, "%", 100),
+                        slider(ui, Option.CHAT_WIDTH, 40, 320, " px", 56),
+                        slider(ui, Option.CHAT_HEIGHT_FOCUSED, 20, 180, " px", 32),
+                        slider(ui, Option.CHAT_HEIGHT_UNFOCUSED, 20, 180, " px", 32)),
                 new Card.Group("More", Card.link(ui, "chat-mod", "The " + PvpMods.CHAT.name + " mod", PvpMods.CHAT.about, () -> window.leave(() -> Menu.openAt(PvpMods.CHAT, window)))));
+    }
+
+    /** Minecraft only knows how many further, and starts again after the last. */
+    private void show(int further) {
+        options.set(Option.CHAT_VISIBILITY, further);
     }
 }

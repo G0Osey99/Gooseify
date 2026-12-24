@@ -109,7 +109,7 @@ final class ModsPage implements Page {
             String label = "Search the options";
             float labelW = ui.buttonWidth(label, Icons.SETTINGS);
             if (!search.isBlank() && ui.button("options-search", label, Icons.SETTINGS, x + (w - labelW) / 2, top + view / 2 - 36, labelW, 34, Ui.Style.PLAIN, true)) {
-                Menu.openOptions(OptionsWindow.Tab.GAME, search.strip());
+                Menu.openOptions(null, search.strip());
             }
             return;
         }
@@ -180,11 +180,7 @@ final class ModsPage implements Page {
         c.text(module.name, x + 66, y + 17, 20, Weight.STRONG, Theme.TEXT);
         boolean on = ui.toggle("switch+" + module.id, module.isOn(), x + w - Ui.SWITCH_W, y + 7);
         if (on != module.isOn()) module.setOn(on);
-        if (!module.settings().isEmpty()
-                && ui.iconButton("reset", Icons.ROTATE_CCW, "Put these settings back", x + w - Ui.SWITCH_W - 46, y, 34, Theme.MUTED)) {
-            module.reset();
-            if (module instanceof HudModule hud) hud.resetPlace();
-        }
+        SettingRows.reset(ui, module.name, module, module.settings(), module instanceof HudModule hud ? hud : null, x + w - Ui.SWITCH_W - 24, y);
 
         float top = y + 46, view = h - 46 + Menu.MARGIN, at = top + 2;
         ui.beginScroll("detail", x, top, w + 14, view);

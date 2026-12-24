@@ -361,13 +361,27 @@ public final class Harness {
                 SCRIPT.poll();
                 for (String next : List.of("release", "wait 1", "press " + at[0] + " " + at[1], "wait 2", "point " + at[0] + " " + at[1], "")) SCRIPT.addFirst(next);
             }
+            // carry <what it says> to <what it says>: takes one thing on our own screens to where another is. Then release it.
+            case "carry" -> {
+                String[] labels = line.substring(6).split(" to ");
+                float[] from = Labels.find(labels[0]), to = Labels.find(labels[1]);
+                if (from == null || to == null) {
+                    say("CHECK FAILED: can't carry " + line.substring(6) + " on " + mc.screen);
+                    return true;
+                }
+                SCRIPT.poll();
+                String half = (from[0] + to[0]) / 2 + " " + (from[1] + to[1]) / 2;
+                for (String next : List.of("wait 8", "drag " + to[0] + " " + to[1], "wait 1", "drag " + half, "press " + from[0] + " " + from[1], "wait 2", "point " + from[0] + " " + from[1], "")) SCRIPT.addFirst(next);
+            }
+            // packs make <names>, update <names>, used <names, the one on top first>, or gone. One that starts with New is for a newer Minecraft.
+            case "packs" -> Packs.run(mc, a);
             case "sees" -> {
                 if (Labels.find(line.substring(5)) == null) say("CHECK FAILED: nothing on " + mc.screen + " says " + line.substring(5));
             }
             case "lacks" -> {
                 if (Labels.find(line.substring(6)) != null) say("CHECK FAILED: something on " + mc.screen + " says " + line.substring(6));
             }
-            // video <list, change, same or back>, or video <page>: see VideoCheck. Open the screen first.
+            // video <list, change, same, back or fresh>, or video <page>: see VideoCheck. Open the screen first.
             case "video" -> {
                 if (!(mc.screen instanceof OptionsWindow window) || window.videoSettings() == null) say("CHECK FAILED: our video settings aren't open, but " + mc.screen);
                 else if (!VideoCheck.run(mc, window.videoSettings(), a[1])) window.showVideo(line.substring(6));

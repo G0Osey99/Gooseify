@@ -36,7 +36,7 @@ final class SettingsPage implements Page {
             cx += chipW + 4;
         }
         List<Setting<?>> shown = Modules.GENERAL.settings().stream().<Setting<?>>map(each -> each).filter(each -> each.group().equals(group)).toList();
-        if (ui.iconButton("reset", Icons.ROTATE_CCW, "Put these settings back", x + w - 34, y, 34, Theme.MUTED)) Modules.GENERAL.reset(shown);
+        SettingRows.reset(ui, "\u201c" + group + "\u201d", Modules.GENERAL, shown, null, x + w, y);
 
         float top = y + 92, view = h - 92 + Menu.MARGIN, at = top;
         ui.beginScroll("settings+" + group, x, top, w + 14, view);

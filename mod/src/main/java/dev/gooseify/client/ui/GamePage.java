@@ -28,7 +28,7 @@ final class GamePage extends OptionPage {
     protected List<Card.Group> groups(Ui ui) {
         List<Card.Row> often = new ArrayList<>(List.of(fov(ui)));
         if (video != null) often.addAll(video.rows(ui, "minecraft.render_distance", "minecraft.max_frame_rate", "minecraft.gui_scale", "minecraft.brightness"));
-        often.add(slider(ui, Option.SENSITIVITY, "", 200));
+        often.add(slider(ui, Option.SENSITIVITY, 0, 200, "%", 200));
         List<Card.Group> groups = new ArrayList<>(List.of(new Card.Group("Changed most often", false, often)));
         groups.addAll(others(ui));
         return groups;
@@ -45,7 +45,7 @@ final class GamePage extends OptionPage {
 
     private Card.Row fov(Ui ui) {
         String name = Words.english() ? "Field of view" : Words.of("options.fov");
-        return slider(ui, Option.FOV, name, "", 80, String.valueOf(Math.round(options.fov))).words("fov");
+        return slider(ui, Option.FOV, name, 30, 110, "", 80).words("fov");
     }
 
     private List<Card.Group> others(Ui ui) {
@@ -56,7 +56,8 @@ final class GamePage extends OptionPage {
         groups.add(new Card.Group("Other",
                 toggle(ui, Option.REDUCED_DEBUG_INFO, "Hides where you are from F3"),
                 effect.when(mc.world != null),
-                toggle(ui, Option.SNOOPER_ENABLED, "Lets Minecraft collect details about this computer")));
+                // On in a new install, but nobody wants that back.
+                toggle(ui, Option.SNOOPER_ENABLED, "Lets Minecraft collect details about this computer").reset(false, null)));
         return groups;
     }
 
