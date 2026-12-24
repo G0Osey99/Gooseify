@@ -90,8 +90,8 @@ public final class Harness {
     private static final List<Thread> WRITERS = new ArrayList<>();
     private static boolean loaded;
     private static int wait;
-    /** Frames drawn since the last command. */
-    private static int drawn;
+    /** Frames drawn since the last command, and how many it takes before the next one. */
+    private static int drawn, needed;
     private static String shot;
     private static Text screenshot;
     private static String fpsLabel;
@@ -136,7 +136,7 @@ public final class Harness {
         }
         if (wait > 0) {
             // A wait ends after a frame: on a slow machine all its ticks can pass between two, and a screen needs one to take keys.
-            if (wait > 1 || drawn > 0) wait--;
+            if (wait > 1 || drawn >= needed) wait--;
             return;
         }
         if (shot != null || fpsLabel != null) return;
@@ -145,6 +145,7 @@ public final class Harness {
         do {
             line = SCRIPT.peek();
             drawn = 0;
+            needed = 1;
             if (run(mc, line.split(" "), line)) SCRIPT.poll();
         } while (line.startsWith("server ") && !SCRIPT.isEmpty());
     }
@@ -205,7 +206,11 @@ public final class Harness {
             }
             case "" -> {
             }
-            case "wait" -> wait = Integer.parseInt(a[1]);
+            // What a key or a click changed is drawn in the frame after the one that took it.
+            case "wait" -> {
+                wait = Integer.parseInt(a[1]);
+                needed = 2;
+            }
             case "shot" -> shot = a[1];
             // fps <label> <seconds> [degrees to turn each second]
             case "fps" -> {
