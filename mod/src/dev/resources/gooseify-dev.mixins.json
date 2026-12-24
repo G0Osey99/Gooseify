@@ -3,6 +3,6 @@
   "package": "dev.gooseify.dev.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": ["HarnessCanvasMixin", "HarnessGameRendererMixin", "HarnessMinecraftMixin", "HarnessMouseMixin",
-    "MinecraftInvoker", "PlayerInfoInvoker", "PlayNetworkHandlerAccessor", "ScreenInvoker"],
+    "ClientPlayerInvoker", "MinecraftInvoker", "PlayerInfoInvoker", "PlayNetworkHandlerAccessor", "ScreenInvoker"],
   "injectors": { "defaultRequire": 1 }
 }

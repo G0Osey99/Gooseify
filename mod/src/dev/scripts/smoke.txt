@@ -66,6 +66,16 @@ wait 5
 screen VideoScreen
 sees Render quality
 close
+skin me marks
+vanilla options
+wait 3
+tap Skin
+wait 5
+sees Left sleeve
+point 500 200
+wait 5
+shot 4-skin
+close
 vanilla pause
 wait 5
 screen PauseScreen

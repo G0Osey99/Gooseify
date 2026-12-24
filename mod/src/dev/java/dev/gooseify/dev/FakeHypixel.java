@@ -7,6 +7,7 @@ import dev.gooseify.client.util.Server;
 import dev.gooseify.core.Clock;
 import dev.gooseify.core.game.GooseifyCore;
 import dev.gooseify.core.net.Http;
+import dev.gooseify.dev.mixin.ClientPlayerInvoker;
 import dev.gooseify.dev.mixin.PlayNetworkHandlerAccessor;
 import dev.gooseify.dev.mixin.PlayerInfoInvoker;
 import net.minecraft.client.Minecraft;
@@ -212,7 +213,10 @@ final class FakeHypixel {
         texture.setImage(image);
         GameProfile who = new GameProfile(name.equals("me") ? mc.player.getUuid() : uuid(name), name);
         Map<UUID, PlayerInfo> online = ((PlayNetworkHandlerAccessor) mc.getNetworkHandler()).dev$onlinePlayers();
-        PlayerInfoInvoker info = (PlayerInfoInvoker) online.computeIfAbsent(who.getId(), missing -> new PlayerInfo(who));
+        PlayerInfo listed = online.computeIfAbsent(who.getId(), missing -> new PlayerInfo(who));
+        // You keep the first one you were given, which in singleplayer isn't the one in the list any more.
+        PlayerInfo own = name.equals("me") ? ((ClientPlayerInvoker) mc.player).dev$info() : null;
+        PlayerInfoInvoker info = (PlayerInfoInvoker) (own == null ? listed : own);
         info.dev$setSkin(id);
         info.dev$setModel(slim ? "slim" : "default");
     }
