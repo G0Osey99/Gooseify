@@ -45,6 +45,17 @@ describe('store', () => {
     expect(store.play.primary?.action).toBe('play')
   })
 
+  it('follows a switch made inside the game', async () => {
+    const { store, backend } = fakeBackend({
+      accounts_list: () => [{ uuid: 'u', name: 'Goose', active: true, expired: false }], settings_get: () => settings,
+      game_state: () => ({ phase: 'running' }), mods_list: () => [], import_sources: () => [], game_log: () => [], update_check: () => null,
+    })
+    await store.start()
+    const heard = backend.on.mock.calls.find(([event]) => event === 'accounts')![1]
+    heard([{ uuid: 'u', name: 'Goose', active: false, expired: false }, { uuid: 'd', name: 'Duck', active: true, expired: false }])
+    expect(store.account?.name).toBe('Duck')
+  })
+
   it('does not hang when there turns out to be no launcher update', async () => {
     const { store, call } = fakeBackend({ update_check: () => null })
     store.update = { version: '9', notes: '' }

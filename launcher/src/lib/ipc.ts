@@ -173,6 +173,7 @@ export interface Commands {
   /** Opens the browser; resolves once the player has signed in there. */
   account_login(): Account
   account_login_cancel(): void
+  /** For the next game. One that's open changes its account by itself, from its main menu. */
   account_select(args: { uuid: string }): Account[]
   account_remove(args: { uuid: string }): Account[]
 
@@ -234,6 +235,8 @@ export interface Commands {
 export interface Events {
   'game-state': GameState
   'game-log': LogLine[]
+  /** They changed from inside the game. */
+  accounts: Account[]
   /** Something the player should know, though the game goes on. */
   'game-warning': { title: string; detail: string }
   /** While `browse_add` downloads. Bytes. */

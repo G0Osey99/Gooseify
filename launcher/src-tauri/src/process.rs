@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
-use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, watch};
 
@@ -20,7 +20,7 @@ pub fn spawn(java: &Path, args: &[OsString], folder: &Path) -> Result<Child> {
     command
         .args(args)
         .current_dir(folder)
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     // Set for other programs; they can stop this one from starting.
@@ -34,6 +34,14 @@ pub fn spawn(java: &Path, args: &[OsString], folder: &Path) -> Result<Child> {
             format!("{e}. Use Repair in settings"),
         )
     })
+}
+
+/// The only thing the game ever reads there. Closed afterwards, so nothing in it can wait for more.
+pub async fn tell(child: &mut Child, line: &str) {
+    if let Some(mut input) = child.stdin.take() {
+        // A game that ended at once is reported by `watch`.
+        let _ = input.write_all(line.as_bytes()).await;
+    }
 }
 
 fn forward(from: impl AsyncRead + Unpin + Send + 'static, to: mpsc::Sender<String>) {

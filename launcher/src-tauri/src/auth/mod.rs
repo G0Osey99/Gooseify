@@ -48,26 +48,53 @@ pub struct Account {
     pub expired: bool,
 }
 
-/// An offline player for developing without a Microsoft app id. Not in release builds.
-#[cfg(debug_assertions)]
-pub fn dev_session() -> Option<Session> {
-    let name = std::env::var("GOOSEIFY_DEV_OFFLINE").ok()?;
-    let valid = (3..=16).contains(&name.len())
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    valid.then(|| Session {
-        uuid: crate::hash::to_hex(&Sha256::digest(format!("offline:{name}"))[..16]),
-        name,
-        token: "0".into(),
-        user_type: "legacy",
-    })
+/// Offline players for developing without a Microsoft app id, such as `Goose,Duck`. The first is signed in, and every
+/// sign-in brings the next. They're never saved, so they can't replace real accounts. Not in release builds.
+struct Pretend {
+    names: Vec<String>,
+    accounts: Mutex<Vec<Account>>,
 }
 
-#[cfg(not(debug_assertions))]
-pub fn dev_session() -> Option<Session> {
-    None
+impl Pretend {
+    #[cfg(debug_assertions)]
+    fn from_env() -> Option<Self> {
+        let valid = |name: &&str| {
+            (3..=16).contains(&name.len())
+                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        };
+        let names = std::env::var("GOOSEIFY_DEV_OFFLINE").ok()?;
+        let names: Vec<String> = names.split(',').filter(valid).map(str::to_owned).collect();
+        let first = Self::account(names.first()?);
+        Some(Self {
+            names,
+            accounts: Mutex::new(vec![first]),
+        })
+    }
+
+    #[cfg(not(debug_assertions))]
+    fn from_env() -> Option<Self> {
+        None
+    }
+
+    fn account(name: &str) -> Account {
+        Account {
+            uuid: crate::hash::to_hex(&Sha256::digest(format!("offline:{name}"))[..16]),
+            name: name.to_owned(),
+            active: true,
+            expired: false,
+        }
+    }
+
+    async fn next(&self) -> Option<Account> {
+        // About as long as it takes to look at what's on the screen meanwhile.
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let accounts = lock(&self.accounts);
+        let new = |name: &&String| !accounts.iter().any(|a| a.name == **name);
+        self.names.iter().find(new).map(|name| Self::account(name))
+    }
 }
 
-fn random_text() -> String {
+pub(crate) fn random_text() -> String {
     let mut bytes = [0u8; 32];
     rand::thread_rng().fill_bytes(&mut bytes);
     URL_SAFE_NO_PAD.encode(bytes)
@@ -89,6 +116,9 @@ pub struct Auth {
     client_id: String,
     /// Minecraft tokens, kept only while the launcher runs.
     tokens: Mutex<HashMap<String, (String, Instant)>>,
+    /// Held while the list is read and written again: the window and the open game can both ask for changes.
+    changing: Mutex<()>,
+    pretend: Option<Pretend>,
     pending: Mutex<Option<oneshot::Sender<()>>>,
     /// Held by the one attempt that's running, so the last one has let go of its port.
     turn: tokio::sync::Mutex<()>,
@@ -109,54 +139,51 @@ impl Auth {
             endpoints,
             client_id,
             tokens: Mutex::default(),
+            changing: Mutex::default(),
+            pretend: Pretend::from_env(),
             pending: Mutex::default(),
             turn: tokio::sync::Mutex::default(),
         }
     }
 
-    fn saved(&self) -> Vec<Account> {
-        fsx::read_json_or_default(&self.paths.accounts())
-    }
-
-    fn write(&self, accounts: &[Account]) -> Result<()> {
-        fsx::write_json(&self.paths.accounts(), &accounts)
-    }
-
     pub fn accounts(&self) -> Vec<Account> {
-        let mut accounts = self.saved();
-        if accounts.is_empty() {
-            accounts.extend(dev_session().map(|s| Account {
-                uuid: s.uuid,
-                name: s.name,
-                active: true,
-                expired: false,
-            }));
+        match &self.pretend {
+            Some(pretend) => lock(&pretend.accounts).clone(),
+            None => fsx::read_json_or_default(&self.paths.accounts()),
         }
-        accounts
+    }
+
+    fn change(&self, edit: impl FnOnce(&mut Vec<Account>)) -> Result<Vec<Account>> {
+        let _one = lock(&self.changing);
+        let mut accounts = self.accounts();
+        edit(&mut accounts);
+        match &self.pretend {
+            Some(pretend) => lock(&pretend.accounts).clone_from(&accounts),
+            None => fsx::write_json(&self.paths.accounts(), &accounts)?,
+        }
+        Ok(accounts)
     }
 
     pub fn select(&self, uuid: &str) -> Result<Vec<Account>> {
-        let mut accounts = self.saved();
-        if accounts.iter().any(|a| a.uuid == uuid) {
-            accounts.iter_mut().for_each(|a| a.active = a.uuid == uuid);
-            self.write(&accounts)?;
-        }
-        Ok(self.accounts())
+        self.change(|accounts| {
+            if accounts.iter().any(|a| a.uuid == uuid) {
+                accounts.iter_mut().for_each(|a| a.active = a.uuid == uuid);
+            }
+        })
     }
 
     pub async fn remove(&self, uuid: &str) -> Result<Vec<Account>> {
         let (store, id) = (self.store.clone(), uuid.to_owned());
         blocking(move || store.delete(&id)).await?;
         lock(&self.tokens).remove(uuid);
-        let mut accounts = self.saved();
-        accounts.retain(|a| a.uuid != uuid);
-        if !accounts.iter().any(|a| a.active) {
-            if let Some(first) = accounts.first_mut() {
-                first.active = true;
+        self.change(|accounts| {
+            accounts.retain(|a| a.uuid != uuid);
+            if !accounts.iter().any(|a| a.active) {
+                if let Some(first) = accounts.first_mut() {
+                    first.active = true;
+                }
             }
-        }
-        self.write(&accounts)?;
-        Ok(self.accounts())
+        })
     }
 
     pub fn cancel_login(&self) {
@@ -167,6 +194,11 @@ impl Auth {
 
     /// Opens the browser through `open` and waits for the player to finish there.
     pub async fn login(&self, open: impl Fn(&str) -> Result<()>) -> Result<Account> {
+        if let Some(pretend) = &self.pretend {
+            if let Some(account) = pretend.next().await {
+                return self.remember(account);
+            }
+        }
         if self.client_id.is_empty() {
             return Err(AppError::new(
                 "auth-not-configured",
@@ -220,7 +252,12 @@ impl Auth {
             ])
             .await?;
         let profile = self.profile(&tokens).await?;
-        self.remember(&profile)
+        self.remember(Account {
+            uuid: profile.uuid,
+            name: profile.name,
+            active: true,
+            expired: false,
+        })
     }
 
     fn chain(&self) -> Chain<'_> {
@@ -247,43 +284,55 @@ impl Auth {
         Ok(profile)
     }
 
-    fn remember(&self, profile: &Profile) -> Result<Account> {
-        let account = Account {
-            uuid: profile.uuid.clone(),
-            name: profile.name.clone(),
-            active: true,
-            expired: false,
-        };
-        let mut accounts = self.saved();
-        accounts.iter_mut().for_each(|a| a.active = false);
-        match accounts.iter_mut().find(|a| a.uuid == account.uuid) {
-            Some(known) => *known = account.clone(),
-            None => accounts.push(account.clone()),
-        }
-        self.write(&accounts)?;
+    /// The account that just signed in becomes the active one.
+    fn remember(&self, account: Account) -> Result<Account> {
+        self.change(|accounts| {
+            accounts.iter_mut().for_each(|a| a.active = false);
+            match accounts.iter_mut().find(|a| a.uuid == account.uuid) {
+                Some(known) => *known = account.clone(),
+                None => accounts.push(account.clone()),
+            }
+        })?;
         Ok(account)
-    }
-
-    fn mark_expired(&self, uuid: &str) -> Result<()> {
-        let mut accounts = self.saved();
-        for account in accounts.iter_mut().filter(|a| a.uuid == uuid) {
-            account.expired = true;
-        }
-        self.write(&accounts)
     }
 
     /// The active player, refreshed silently when needed.
     pub async fn session(&self) -> Result<Session> {
-        if let Some(session) = dev_session() {
-            return Ok(session);
-        }
-        let account = self.saved().into_iter().find(|a| a.active).ok_or_else(|| {
+        let active = self.accounts().into_iter().find(|a| a.active);
+        let account = active.ok_or_else(|| {
             AppError::new(
                 "auth-expired",
                 "You aren't signed in",
                 "Sign in with Microsoft, then press Play",
             )
         })?;
+        self.session_of(account).await
+    }
+
+    /// Makes another account the active one, but only if its sign-in still works.
+    pub async fn switch(&self, uuid: &str) -> Result<Session> {
+        let known = self.accounts().into_iter().find(|a| a.uuid == uuid);
+        let account = known.ok_or_else(|| {
+            AppError::new(
+                "auth-expired",
+                "That account isn't signed in any more",
+                "Add it again to use it",
+            )
+        })?;
+        let session = self.session_of(account).await?;
+        self.select(uuid)?;
+        Ok(session)
+    }
+
+    async fn session_of(&self, account: Account) -> Result<Session> {
+        if self.pretend.is_some() {
+            return Ok(Session {
+                name: account.name,
+                uuid: account.uuid,
+                token: "0".into(),
+                user_type: "legacy",
+            });
+        }
         let cached = lock(&self.tokens)
             .get(&account.uuid)
             .filter(|(_, until)| *until > Instant::now())
@@ -323,17 +372,21 @@ impl Auth {
         match outcome {
             Ok(profile) => {
                 // The name may have changed since the last sign-in.
-                let mut accounts = self.saved();
-                for account in accounts.iter_mut().filter(|a| a.uuid == profile.uuid) {
-                    account.name.clone_from(&profile.name);
-                    account.expired = false;
-                }
-                self.write(&accounts)?;
+                self.change(|accounts| {
+                    for account in accounts.iter_mut().filter(|a| a.uuid == profile.uuid) {
+                        account.name.clone_from(&profile.name);
+                        account.expired = false;
+                    }
+                })?;
                 Ok(profile)
             }
             Err(error) => {
                 if error.code == "auth-expired" {
-                    self.mark_expired(uuid)?;
+                    self.change(|accounts| {
+                        for account in accounts.iter_mut().filter(|a| a.uuid == uuid) {
+                            account.expired = true;
+                        }
+                    })?;
                 }
                 Err(error)
             }

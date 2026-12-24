@@ -26,6 +26,19 @@ launcher downloads them, unmodified, from Modrinth. They are never copied into t
 
 Game names in our code are Ornithe's *feather* names. Our mod targets Java 25.
 
+## Accounts, and how the game asks for another
+
+Only the launcher signs in and keeps accounts. The switcher on the game's main menu asks it over a connection inside the
+computer: when the launcher starts the game it opens a port on 127.0.0.1 and writes that port and a random secret to the
+game's standard input. Each question is one line of JSON with the secret, each answer another, and then it's closed.
+`link.rs` in the launcher and `LauncherLink` in the mod are the two ends: change both or neither. Anyone without the
+secret gets no answer.
+
+So the launcher has to stay open as long as the game. Closing its window while a game runs only hides it: it quits with the
+game, or comes back if the game crashed.
+
+Switching in the launcher sets who the next game starts as. The open game keeps its account until it's switched there.
+
 ## Rules
 
 - MIT licence. OneLauncher and OneClient are GPL-3.0: never copy their code. Reading them to learn what an API expects is fine.
@@ -36,6 +49,6 @@ Game names in our code are Ornithe's *feather* names. Our mod targets Java 25.
   and the stats services a player turns on. Discord status, off until a player wants it, talks to the Discord app on
   their computer and to nothing else. A new address goes in `site/data/hosts.json` too, which the website shows.
 - Sign-in tokens go in the system's keychain. API keys are encrypted by Windows, and on macOS sit in a file only the
-  player's account can read. None of them is ever logged.
+  player's account can read. None of them is ever logged. The game gets the token of the account it plays as and no other.
 - Every download is checked against a hash before it's used. That includes the mods and packs a player adds from Modrinth.
 - Files are written to a temporary file, then swapped in.

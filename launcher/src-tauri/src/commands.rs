@@ -59,9 +59,13 @@ fn open_in_system(target: impl AsRef<std::ffi::OsStr>) -> Result<()> {
         .map_err(|e| AppError::unknown("It couldn't be opened", format!("{e}. Open it by hand")))
 }
 
+pub(crate) fn browse(url: &str) -> Result<()> {
+    open_in_system(url)
+}
+
 #[tauri::command]
 pub async fn account_login(game: App<'_>) -> Result<Account> {
-    game.auth.login(|url| open_in_system(url)).await
+    game.auth.login(browse).await
 }
 
 #[tauri::command]

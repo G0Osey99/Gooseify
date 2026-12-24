@@ -56,7 +56,12 @@ public final class StatsEngine {
     public static void start(GooseifyCore engine) {
         if (core != null) core.close();
         core = engine;
-        core.setSelf(MC.getSession().getUsername());
+        playerChanged();
+    }
+
+    /** Another account plays from here on. */
+    public static void playerChanged() {
+        if (core != null) core.setSelf(MC.getSession().getUsername());
     }
 
     public static Settings settings() {

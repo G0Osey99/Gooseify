@@ -1,6 +1,7 @@
 package dev.gooseify.client.ui;
 
 import dev.gooseify.client.Gooseify;
+import dev.gooseify.client.account.Accounts;
 import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Icons;
@@ -15,6 +16,8 @@ import net.minecraft.client.options.ServerListEntry;
 /** What opens instead of Minecraft's title screen: Hypixel is one click away. */
 public final class HomeScreen extends GooseScreen {
     private static final float LEFT = FullScreen.LEFT, W = 300;
+
+    private final AccountMenu account = new AccountMenu(this);
 
     @Override
     protected float scale() {
@@ -39,7 +42,8 @@ public final class HomeScreen extends GooseScreen {
         c.text("Minecraft 1.8.9", x + 65, y + 41, 13, Theme.SOFT);
         y += 84;
         if (ui.wideButton("hypixel", "Play Hypixel", Icons.PLAY, x, y, W, 48, true)) {
-            minecraft.openScreen(new ConnectScreen(this, minecraft, new ServerListEntry("Hypixel", "mc.hypixel.net", false)));
+            if (Accounts.signedOut()) account.add();
+            else minecraft.openScreen(new ConnectScreen(this, minecraft, new ServerListEntry("Hypixel", "mc.hypixel.net", false)));
         }
         y += 60;
         if (ui.wideButton("servers", "Multiplayer", Icons.GLOBE, x, y, W, 42, false)) minecraft.openScreen(new MultiplayerScreen(this));
@@ -53,8 +57,14 @@ public final class HomeScreen extends GooseScreen {
 
         c.text("Version " + Gooseify.version(), x, height - 28, 12, Theme.MUTED);
         PvpMods.NICK_HIDER.refresh();
-        String name = minecraft.getSession().getUsername();
-        c.right("Signed in as " + name, width - 28, height - 28, 12, Weight.MEDIUM, Theme.MUTED);
+        account.draw(ui, width - 28, height - 20);
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        // Nobody else shows how it ends, and an account mustn't change on the way into a server.
+        Accounts.cancel();
     }
 
     @Override

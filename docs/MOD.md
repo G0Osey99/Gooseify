@@ -84,6 +84,10 @@ Minecraft's.
 Words that Minecraft has come from its own language files through `Words`, in our writing. Only what it has no words for
 is English.
 
+`AccountMenu` in the corner of `HomeScreen` switches, adds and removes accounts, through `Accounts` and the launcher (see
+[ARCHITECTURE.md](ARCHITECTURE.md)). It's only there, because a server knows you by the account you joined with. A game
+the launcher didn't start, as with `runClient`, just says who is signed in.
+
 ## Video Settings, and when Argentum, Extras, Cera or Sarcio update
 
 `VideoScreen` opens in place of Argentum's own screen. The settings stay Argentum's: `VideoSettings` reads the same lists
@@ -139,3 +143,5 @@ what the build does on macOS and Windows:
 ```
 ./gradlew remapJar remapDevJar && node ../tools/playtest.mjs [script] [folder for pictures]
 ```
+
+It plays as Goose, without Microsoft. Each account added in the game is the next of Duck and Swan, after two seconds.

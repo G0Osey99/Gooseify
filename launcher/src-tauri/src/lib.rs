@@ -16,6 +16,7 @@ pub mod hash;
 pub mod import;
 pub mod install;
 pub mod java;
+mod link;
 pub mod manifest;
 pub mod modrinth;
 pub mod mods;
@@ -28,14 +29,16 @@ pub mod platform;
 pub mod process;
 pub mod settings;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
+use crate::auth::Account;
 use crate::error::Result;
-use crate::game::{Game, GameState, Host, Warning};
+use crate::game::{Game, GameState, Host, Phase, Warning};
 use crate::gamelog::LogLine;
 use crate::paths::Paths;
 use crate::settings::AfterLaunch;
@@ -57,7 +60,12 @@ pub fn build_game(paths: Paths, host: Arc<dyn Host>) -> Result<Arc<Game>> {
     Game::new(paths, http, auth, channel::Source::default(), host)
 }
 
+/// The window was closed while the game was open. The game still needs the launcher, so that leaves with it.
+#[derive(Default)]
+struct Leaving(AtomicBool);
+
 fn show(app: &AppHandle) {
+    app.state::<Leaving>().0.store(false, Ordering::Relaxed);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -80,6 +88,10 @@ impl Host for Window {
         let _ = self.0.emit("game-warning", warning);
     }
 
+    fn accounts(&self, accounts: &[Account]) {
+        let _ = self.0.emit("accounts", accounts);
+    }
+
     // "Quit" hides until the game closes: leaving at once would lose the log and crash report.
     fn game_opened(&self, after: AfterLaunch) {
         if after != AfterLaunch::Keep {
@@ -90,10 +102,11 @@ impl Host for Window {
     }
 
     fn game_closed(&self, after: AfterLaunch, failed: bool) {
-        match after {
-            AfterLaunch::Quit if !failed => self.0.exit(0),
-            AfterLaunch::Keep => {}
-            _ => show(&self.0),
+        let leaving = self.0.state::<Leaving>().0.load(Ordering::Relaxed);
+        if !failed && (leaving || after == AfterLaunch::Quit) {
+            self.0.exit(0);
+        } else if leaving || after != AfterLaunch::Keep {
+            show(&self.0);
         }
     }
 }
@@ -103,6 +116,7 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(Leaving::default())
         .setup(|app| {
             let host = Arc::new(Window(app.handle().clone()));
             app.manage(build_game(Paths::from_env()?, host)?);
@@ -117,6 +131,16 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 }
             });
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                let phase = app.state::<Arc<Game>>().state().phase;
+                if matches!(phase, Phase::Launching | Phase::Running) && window.hide().is_ok() {
+                    app.state::<Leaving>().0.store(true, Ordering::Relaxed);
+                    api.prevent_close();
+                }
+            }
         })
         .on_page_load(|webview, payload| {
             if payload.event() == PageLoadEvent::Finished {
