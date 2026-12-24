@@ -15,6 +15,8 @@ import org.apache.logging.log4j.Logger;
 
 public final class Gooseify implements ClientModInitializer {
     public static final Logger LOG = LogManager.getLogger("Gooseify");
+    /** Where players get help. */
+    public static final String DISCORD = "https://discord.gg/GMqtfcDnms";
     private static String version = "";
 
     @Override
@@ -36,6 +38,7 @@ public final class Gooseify implements ClientModInitializer {
 
     public static void tick() {
         Modules.tick();
+        Menu.hint();
         StatsEngine.tick();
         PvpMods.DISCORD_STATUS.update();
         Config.tick();
@@ -43,7 +46,10 @@ public final class Gooseify implements ClientModInitializer {
 
     /** A key or mouse button went down with no screen open. */
     public static void keyPressed(int code) {
-        if (Modules.GENERAL.menuKey.matches(code)) Menu.open();
+        if (Modules.GENERAL.menuKey.matches(code)) {
+            Config.menuHints(0);
+            Menu.open();
+        }
         else if (Modules.GENERAL.editKey.matches(code)) Minecraft.getInstance().openScreen(new HudEditor(null));
         else Modules.keyPressed(code);
     }

@@ -55,7 +55,10 @@ public final class HomeScreen extends GooseScreen {
         if (ui.button("options", "Options", x + each + 8, y, each, 38, Ui.Style.PLAIN)) minecraft.openScreen(new OptionsScreen(this, minecraft.options));
         if (ui.button("quit", "Quit", x + (each + 8) * 2, y, each, 38, Ui.Style.PLAIN)) minecraft.stop();
 
-        c.text("Version " + Gooseify.version(), x, height - 28, 12, Theme.MUTED);
+        String version = "Version " + Gooseify.version(), help = "Help on Discord";
+        c.text(version, x, height - 28, 12, Theme.MUTED);
+        float after = x + c.width(version, 12, Weight.MEDIUM) + 12;
+        if (ui.button("discord", help, Icons.EXTERNAL_LINK, after, height - 44, ui.buttonWidth(help, Icons.EXTERNAL_LINK), 32, Ui.Style.QUIET, true)) openLink(Gooseify.DISCORD);
         PvpMods.NICK_HIDER.refresh();
         account.draw(ui, width - 28, height - 20);
     }

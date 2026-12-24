@@ -5,7 +5,9 @@
   import Puzzle from '@lucide/svelte/icons/puzzle'
   import Settings from '@lucide/svelte/icons/settings'
   import Download from '@lucide/svelte/icons/download'
+  import MessageCircle from '@lucide/svelte/icons/message-circle'
   import { useStore } from '../lib/context'
+  import { DISCORD_URL } from '../lib/credits'
   import type { Page } from '../lib/store.svelte'
   import AccountMenu from './AccountMenu.svelte'
 
@@ -39,6 +41,10 @@
         Update available
       </button>
     {/if}
+    <button type="button" onclick={() => store.openUrl(DISCORD_URL)}>
+      <MessageCircle size={16} aria-hidden="true" />
+      Help on Discord
+    </button>
     <AccountMenu />
   </div>
 </div>

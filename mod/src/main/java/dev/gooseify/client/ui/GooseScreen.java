@@ -14,6 +14,8 @@ import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /** A Minecraft screen drawn with our controls. Input is read every frame, not every tick, so nothing feels late. */
 public abstract class GooseScreen extends Screen {
@@ -173,16 +175,27 @@ public abstract class GooseScreen extends Screen {
     /** In Finder, Explorer or whatever there is. */
     static void openFolder(Path folder) {
         String path = folder.toAbsolutePath().toString();
-        String program = switch (Utils.getOS()) {
-            case MACOS -> "/usr/bin/open";
-            case WINDOWS -> "explorer.exe";
-            default -> "xdg-open";
-        };
+        if (!open(path, "explorer.exe")) Notices.show(Notices.Kind.BAD, "Can't open the folder", path);
+    }
+
+    /** In the browser. Only for our own addresses: one from a server has to be shown to the player first. */
+    static void openLink(String address) {
+        if (!open(address, "rundll32.exe", "url.dll,FileProtocolHandler")) Notices.show(Notices.Kind.BAD, "Can't open your browser", address);
+    }
+
+    private static boolean open(String what, String... onWindows) {
+        List<String> command = new ArrayList<>(switch (Utils.getOS()) {
+            case MACOS -> List.of("/usr/bin/open");
+            case WINDOWS -> List.of(onWindows);
+            default -> List.of("xdg-open");
+        });
+        command.add(what);
         try {
-            new ProcessBuilder(program, path).start();
+            new ProcessBuilder(command).start();
+            return true;
         } catch (IOException e) {
-            Gooseify.LOG.warn("Can't open {}", path, e);
-            Notices.show(Notices.Kind.BAD, "Can't open the folder", path);
+            Gooseify.LOG.warn("Can't open {}", what, e);
+            return false;
         }
     }
 }

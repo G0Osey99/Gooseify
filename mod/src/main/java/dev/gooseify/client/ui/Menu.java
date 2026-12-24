@@ -1,12 +1,14 @@
 package dev.gooseify.client.ui;
 
 import dev.gooseify.client.Gooseify;
+import dev.gooseify.client.config.Config;
 import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
 import dev.gooseify.client.module.Module;
 import dev.gooseify.client.module.Modules;
+import dev.gooseify.client.setting.Key;
 import dev.gooseify.client.util.Keys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
@@ -23,6 +25,10 @@ public final class Menu extends WindowScreen {
 
     /** How far down each page is, for the next time it opens. */
     private static final Map<String, Ui.Scroll> PLACES = new HashMap<>();
+
+    private static final int SETTLED = 60;
+    /** How long the player has been looking at a world in this game, up to when the hint shows. */
+    private static int looking;
 
     private final Screen back;
     /** The mod another screen sent you to. Escape goes straight back there, not to the other mods. */
@@ -45,6 +51,16 @@ public final class Menu extends WindowScreen {
     public static void open(Page page) {
         current = page;
         open();
+    }
+
+    /** Nothing in a world says how to get here. So a new player's first few games do, until they use the key. */
+    public static void hint() {
+        Minecraft minecraft = Minecraft.getInstance();
+        int key = Modules.GENERAL.menuKey.get(), left = Config.menuHints();
+        if (left == 0 || looking >= SETTLED || key == Key.NONE || minecraft.world == null || minecraft.player == null || minecraft.screen != null) return;
+        if (++looking < SETTLED) return;
+        Config.menuHints(left - 1);
+        Notices.show(Icons.LAYOUT_GRID, Theme.accent(), Key.label(key) + " opens the menu", "Every mod, HUD and setting is in there", 10_000);
     }
 
     /** Opens at the grid of mods, wherever it was last. For buttons that say so; its key goes back to where it was. */

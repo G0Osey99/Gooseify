@@ -1,7 +1,7 @@
 <script lang="ts">
   import ExternalLink from '@lucide/svelte/icons/external-link'
   import { useStore } from '../../lib/context'
-  import { CREDITS, REPO_URL } from '../../lib/credits'
+  import { CREDITS, DISCORD_URL, LICENCES_URL, REPO_URL } from '../../lib/credits'
   import Row from '../../ui/Row.svelte'
 
   const store = useStore()
@@ -20,9 +20,13 @@
   <div class="group">
     <Row title="Launcher {store.info?.version ?? ''}" detail={system} />
     <Row title="Not affiliated with Mojang, Microsoft or Hypixel" detail="Minecraft is a trademark of Microsoft. Gooseify is released under the MIT licence" />
-    <Row title="Source code and problems">
-      <button type="button" class="btn" onclick={() => store.openUrl(REPO_URL)}><ExternalLink size={16} aria-hidden="true" />Source code</button>
+    <Row title="Help" detail="Ask on Discord, or report a problem on GitHub if you have an account there">
+      <button type="button" class="btn" onclick={() => store.openUrl(DISCORD_URL)}><ExternalLink size={16} aria-hidden="true" />Discord</button>
       <button type="button" class="btn" onclick={() => store.openUrl(`${REPO_URL}/issues`)}><ExternalLink size={16} aria-hidden="true" />Report a problem</button>
+    </Row>
+    <Row title="Source code" detail="All of our code, and the licences of everything inside the launcher">
+      <button type="button" class="btn" onclick={() => store.openUrl(REPO_URL)}><ExternalLink size={16} aria-hidden="true" />GitHub</button>
+      <button type="button" class="btn" onclick={() => store.openUrl(LICENCES_URL)}><ExternalLink size={16} aria-hidden="true" />Licences</button>
     </Row>
   </div>
 </section>
