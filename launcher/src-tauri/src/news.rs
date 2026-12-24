@@ -9,7 +9,8 @@ use crate::error::Result;
 use crate::fsx;
 use crate::settings::ReleaseChannel;
 
-pub const RELEASES: &str = "https://api.github.com/repos/G0Osey99/Gooseify/releases?per_page=10";
+pub const RELEASES: &str = "https://api.github.com/repos/G0Osey99/Gooseify/releases?per_page=30";
+const SHOWN: usize = 10;
 const FRESH: Duration = Duration::from_secs(30 * 60);
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -65,7 +66,10 @@ async fn fetch(http: &reqwest::Client, url: &str) -> Result<Vec<NewsItem>> {
         .error_for_status()?
         .json()
         .await?;
-    Ok(releases.into_iter().filter_map(item).collect())
+    let mut items: Vec<NewsItem> = releases.into_iter().filter_map(item).collect();
+    // GitHub compares the tags of one day as text, which puts beta.10 below beta.9.
+    items.sort_by(|a, b| b.date.cmp(&a.date));
+    Ok(items)
 }
 
 fn age(path: &Path) -> Option<Duration> {
@@ -82,6 +86,7 @@ pub async fn news(
 ) -> Vec<NewsItem> {
     let mut items = releases(http, url, cache).await;
     items.retain(|item| channel == ReleaseChannel::Beta || !item.beta);
+    items.truncate(SHOWN);
     items
 }
 
@@ -153,5 +158,33 @@ mod tests {
         )
         .await
         .is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_newest_of_a_day_comes_first() {
+        let server = MockServer::start().await;
+        let release = |beta: u32, hour: u32| {
+            json!({"tag_name": format!("v0.1.0-beta.{beta}"), "name": null, "body": null,
+                   "published_at": format!("2026-12-23T{hour:02}:46:48Z"), "html_url": "https://x",
+                   "draft": false, "prerelease": true, "assets": [{"name": "client.json"}]})
+        };
+        // The order GitHub gives them in.
+        let mut listed: Vec<_> = (2..=9).rev().map(|beta| release(beta, beta)).collect();
+        listed.extend([release(12, 12), release(11, 11), release(10, 10)]);
+        Mock::given(wiremock::matchers::any())
+            .respond_with(ResponseTemplate::new(200).set_body_json(listed))
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let items = news(
+            &reqwest::Client::new(),
+            &server.uri(),
+            &dir.path().join("news.json"),
+            ReleaseChannel::Beta,
+        )
+        .await;
+        let versions: Vec<_> = items.iter().map(|item| item.version.as_str()).collect();
+        let expected: Vec<_> = (3..=12).rev().map(|n| format!("0.1.0-beta.{n}")).collect();
+        assert_eq!(versions, expected);
     }
 }
