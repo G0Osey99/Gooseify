@@ -237,3 +237,42 @@ async fn cancelling_then_signing_in_again_works_at_once() {
         .await
         .is_err());
 }
+
+#[tokio::test]
+async fn two_who_need_a_token_at_once_renew_it_once() {
+    let server = services(good_xsts(), 200).await;
+    let token = json!({"access_token": "ms", "refresh_token": "r2"});
+    Mock::given(path("/token"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(token))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let dir = tempfile::tempdir().unwrap();
+    let auth = auth(&server, dir.path(), "app");
+    let account = |uuid: &str, active| Account {
+        uuid: uuid.into(),
+        name: "Goose".into(),
+        active,
+        expired: false,
+    };
+    auth.change(|a| a.extend([account("abc", true), account("def", false)]))
+        .unwrap();
+    auth.store.set("abc", "r1").unwrap();
+    let (play, skins) = tokio::join!(auth.session(), auth.session_for("abc"));
+    assert_eq!(play.unwrap().token, "mc-token");
+    let session = skins.unwrap();
+    assert_eq!(session.token, "mc-token");
+    assert!(auth.session_for("gone").await.is_err());
+    // Asking for one account doesn't make it the active one.
+    assert!(auth.session_for("def").await.is_err());
+    assert_eq!(auth.session().await.unwrap().uuid, "abc");
+
+    // Another token than the one that was turned down stays.
+    auth.drop_token(&Session {
+        token: "older".into(),
+        ..session.clone()
+    });
+    assert!(lock(&auth.tokens).contains_key("abc"));
+    auth.drop_token(&session);
+    assert!(!lock(&auth.tokens).contains_key("abc"));
+}

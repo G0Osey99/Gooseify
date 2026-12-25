@@ -21,7 +21,10 @@ export interface GameState {
 
 /** Every failed command rejects with one of these. */
 export interface AppError {
-  /** Stable, for code: "offline", "auth-cancelled", "auth-no-game", "auth-not-configured", "auth-expired", "download", "disk", "java", "crash", "busy", "unknown". */
+  /**
+   * Stable, for code: "offline", "auth-cancelled", "auth-no-game", "auth-not-configured", "auth-expired", "auth-offline",
+   * "refused", "too-many", "download", "disk", "java", "crash", "busy", "unknown".
+   */
   code: string
   /** What happened, in one short sentence. */
   title: string
@@ -79,6 +82,41 @@ export interface Pack {
   icon: string | null
   /** In use. The last one switched on is drawn over the others. */
   enabled: boolean
+}
+
+/** How wide the arms are: four pixels, or three. */
+export type SkinModel = 'classic' | 'slim'
+
+/** A skin in the launcher's own folder. */
+export interface SavedSkin {
+  id: string
+  name: string
+  model: SkinModel
+  /** The picture as a data address. */
+  image: string
+}
+
+export interface Cape {
+  id: string
+  name: string
+  /** The picture as a data address. Null when it couldn't be fetched. */
+  image: string | null
+  active: boolean
+}
+
+/** What an account wears, and the capes it owns. */
+export interface Look {
+  uuid: string
+  /** Null for an account that never had one. `saved` is its id in the library, when it's there. */
+  skin: { image: string | null; model: SkinModel; saved: string | null } | null
+  capes: Cape[]
+}
+
+/** How things are after a change. `kept` is the name the skin worn before was saved under, if it wasn't saved yet. */
+export interface Outfit {
+  look: Look
+  skins: SavedSkin[]
+  kept: string | null
 }
 
 export type ProjectKind = 'mod' | 'resourcepack'
@@ -204,6 +242,26 @@ export interface Commands {
   packs_add(args: { paths: string[] }): Pack[]
   /** Moves the pack to the system's bin. */
   pack_remove(args: { id: string }): Pack[]
+
+  /** The newest first. */
+  skins_list(): SavedSkin[]
+  /** Copies PNGs into the library. `ids` are theirs, also of the ones that were there already. */
+  skins_add(args: { paths: string[] }): { ids: string[]; skins: SavedSkin[] }
+  skin_rename(args: { id: string; name: string }): SavedSkin[]
+  /** For the next time it's worn. */
+  skin_set_model(args: { id: string; model: SkinModel }): SavedSkin[]
+  /** Moves the picture to the system's bin. */
+  skin_remove(args: { id: string }): SavedSkin[]
+  /** Asks Mojang what the account wears. The commands below change it there, or in the library, for that account. */
+  look_get(args: { uuid: string }): Look
+  /** Puts the skin worn now in the library. */
+  look_save(args: { uuid: string }): Outfit
+  /** Saves the skin worn before first, and changes nothing if that fails. So does `skin_take_off`. */
+  skin_wear(args: { uuid: string; id: string }): Outfit
+  /** Back to the skin Minecraft gives an account without one. */
+  skin_take_off(args: { uuid: string }): Outfit
+  /** One of the account's own, or null for none. */
+  cape_wear(args: { uuid: string; id: string | null }): Look
 
   /** Twenty at a time, the most downloaded first until something is searched for. */
   browse_search(args: { search: Search }): { total: number; items: Project[] }

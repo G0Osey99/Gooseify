@@ -15,8 +15,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::sync::oneshot;
 
+pub(crate) use chain::expired;
 pub use chain::Endpoints;
-use chain::{expired, Chain, MsTokens, Profile};
+use chain::{Chain, MsTokens, Profile};
 pub use store::{Keychain, TokenStore};
 
 use crate::args::Session;
@@ -116,6 +117,8 @@ pub struct Auth {
     client_id: String,
     /// Minecraft tokens, kept only while the launcher runs.
     tokens: Mutex<HashMap<String, (String, Instant)>>,
+    /// Held while a token is renewed. Play and the Skins page can both need one, and the second then has the first's.
+    renewing: tokio::sync::Mutex<()>,
     /// Held while the list is read and written again: the window and the open game can both ask for changes.
     changing: Mutex<()>,
     pretend: Option<Pretend>,
@@ -139,11 +142,22 @@ impl Auth {
             endpoints,
             client_id,
             tokens: Mutex::default(),
+            renewing: tokio::sync::Mutex::default(),
             changing: Mutex::default(),
             pretend: Pretend::from_env(),
             pending: Mutex::default(),
             turn: tokio::sync::Mutex::default(),
         }
+    }
+
+    /// As with `GOOSEIFY_DEV_OFFLINE`, for a test.
+    #[cfg(test)]
+    pub(crate) fn offline(mut self, name: &str) -> Self {
+        self.pretend = Some(Pretend {
+            names: vec![name.to_owned()],
+            accounts: Mutex::new(vec![Pretend::account(name)]),
+        });
+        self
     }
 
     pub fn accounts(&self) -> Vec<Account> {
@@ -309,8 +323,8 @@ impl Auth {
         self.session_of(account).await
     }
 
-    /// Makes another account the active one, but only if its sign-in still works.
-    pub async fn switch(&self, uuid: &str) -> Result<Session> {
+    /// One of the accounts, whichever is active.
+    pub async fn session_for(&self, uuid: &str) -> Result<Session> {
         let known = self.accounts().into_iter().find(|a| a.uuid == uuid);
         let account = known.ok_or_else(|| {
             AppError::new(
@@ -319,9 +333,22 @@ impl Auth {
                 "Add it again to use it",
             )
         })?;
-        let session = self.session_of(account).await?;
+        self.session_of(account).await
+    }
+
+    /// Makes another account the active one, but only if its sign-in still works.
+    pub async fn switch(&self, uuid: &str) -> Result<Session> {
+        let session = self.session_for(uuid).await?;
         self.select(uuid)?;
         Ok(session)
+    }
+
+    /// Mojang turned this token down before its time, so the next session gets a new one.
+    pub fn drop_token(&self, session: &Session) {
+        let mut tokens = lock(&self.tokens);
+        if matches!(tokens.get(&session.uuid), Some((token, _)) if *token == session.token) {
+            tokens.remove(&session.uuid);
+        }
     }
 
     async fn session_of(&self, account: Account) -> Result<Session> {
@@ -333,6 +360,7 @@ impl Auth {
                 user_type: "legacy",
             });
         }
+        let _one = self.renewing.lock().await;
         let cached = lock(&self.tokens)
             .get(&account.uuid)
             .filter(|(_, until)| *until > Instant::now())

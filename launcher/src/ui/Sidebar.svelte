@@ -4,6 +4,7 @@
   import Palette from '@lucide/svelte/icons/palette'
   import Puzzle from '@lucide/svelte/icons/puzzle'
   import Settings from '@lucide/svelte/icons/settings'
+  import Shirt from '@lucide/svelte/icons/shirt'
   import Download from '@lucide/svelte/icons/download'
   import MessageCircle from '@lucide/svelte/icons/message-circle'
   import { useStore } from '../lib/context'
@@ -16,6 +17,7 @@
     { id: 'home', label: 'Home', icon: House },
     { id: 'mods', label: 'Mods', icon: Puzzle },
     { id: 'packs', label: 'Resource packs', icon: Palette },
+    { id: 'skins', label: 'Skins', icon: Shirt },
     { id: 'settings', label: 'Settings', icon: Settings },
   ]
 </script>

@@ -1477,6 +1477,7 @@ dependencies = [
  "libc",
  "minisign-verify 0.2.5",
  "open",
+ "png",
  "rand 0.8.8",
  "regex",
  "reqwest 0.12.28",

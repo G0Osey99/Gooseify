@@ -31,6 +31,8 @@ sha1 = "0.10"
 sha2 = "0.10"
 flate2 = "1"
 tar = "0.4"
+# Already part of Tauri. Reads the pictures players choose as skins.
+png = "0.18"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 regex = "1"
 dirs = "6"

@@ -1,9 +1,11 @@
 /**
  * A stand-in backend for the browser. `?scene=` picks the state, `?os=windows` the system and
- * `?login=<error code>` or `?login=wait` how signing in goes. Never part of a production build.
+ * `?login=<error code>` or `?login=wait` how signing in goes. `mockSkins.ts` has its own. Never
+ * part of a production build.
  */
 import type { Backend } from './backend'
 import type { Account, Commands, Events, GameState, LogLine, Mod, NewsItem, Pack, Project, Search, Settings } from './ipc'
+import { mockSkins } from './mockSkins'
 
 const SCENES = ['fresh', 'ready', 'downloading', 'running', 'failed', 'update', 'signed-out', 'crash', 'offline'] as const
 type Scene = (typeof SCENES)[number]
@@ -168,6 +170,7 @@ export function createMock(params: URLSearchParams): Backend {
   }
 
   const commands: { [K in keyof Commands]: (args: never) => unknown } = {
+    ...mockSkins(params, (uuid) => (world.accounts = world.accounts.map((a) => (a.uuid === uuid ? { ...a, expired: true } : a)))),
     app_info: () => ({ version: '0.1.0', os: params.get('os') === 'windows' ? 'windows' : 'macos', arch: 'arm64', totalMemoryMb: 16384 }),
     accounts_list: () => world.accounts,
     account_login: login,
@@ -244,7 +247,7 @@ export function createMock(params: URLSearchParams): Backend {
       handlers[event].push(handler as never)
       return () => {}
     },
-    pick: async (kind) => [`/Users/player/Downloads/${kind === 'mod' ? 'Waypoints.jar' : 'Willow.zip'}`],
+    pick: async (kind) => [`/Users/player/Downloads/${{ mod: 'Waypoints.jar', resourcepack: 'Willow.zip', skin: 'Snow goose.png' }[kind]}`],
     onFileDrop: async (drop, over) => browserDrop(drop, over),
     window: { minimize: async () => {}, close: async () => {} },
   }

@@ -33,6 +33,7 @@ const ending = (end: string) => (paths: string[]) => paths.filter((p) => p.toLow
 
 export const jarsOnly = ending('.jar')
 export const zipsOnly = ending('.zip')
+export const pngsOnly = ending('.png')
 
 /** OneConfig's menu has the same key as ours, and ours wins. */
 export const sharesOurKey = (mods: Mod[]): boolean => mods.some((m) => m.enabled && m.name === 'OneConfig')

@@ -5,6 +5,7 @@
   import Mods from '../pages/Mods.svelte'
   import Packs from '../pages/Packs.svelte'
   import Settings from '../pages/Settings.svelte'
+  import Skins from '../pages/Skins.svelte'
   import DropTarget from './DropTarget.svelte'
   import Notice from './Notice.svelte'
   import Sidebar from './Sidebar.svelte'
@@ -17,7 +18,7 @@
   // The store is one object for the life of the window.
   // svelte-ignore state_referenced_locally
   const store = provideStore(value)
-  const pages = { home: Home, mods: Mods, packs: Packs, settings: Settings }
+  const pages = { home: Home, mods: Mods, packs: Packs, skins: Skins, settings: Settings }
   const Page = $derived(pages[store.page])
   let scroller = $state<HTMLElement>()
 

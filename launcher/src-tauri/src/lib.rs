@@ -29,6 +29,7 @@ pub mod ping;
 pub mod platform;
 pub mod process;
 pub mod settings;
+pub mod skins;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -43,14 +44,18 @@ use crate::game::{Game, GameState, Host, Phase, Warning};
 use crate::gamelog::LogLine;
 use crate::paths::Paths;
 use crate::settings::AfterLaunch;
+use crate::skins::Skins;
 
-/// Everything but the window, so tests and the `play` example run the same code.
-pub fn build_game(paths: Paths, host: Arc<dyn Host>) -> Result<Arc<Game>> {
-    let http = reqwest::Client::builder()
+fn http() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
         .user_agent(concat!("gooseify-launcher/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(15))
         .read_timeout(Duration::from_secs(60))
-        .build()?;
+}
+
+/// Everything but the window, so tests and the `play` example run the same code.
+pub fn build_game(paths: Paths, host: Arc<dyn Host>) -> Result<Arc<Game>> {
+    let http = http().build()?;
     let auth = auth::Auth::new(
         paths.clone(),
         http.clone(),
@@ -120,7 +125,9 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .manage(Leaving::default())
         .setup(|app| {
             let host = Arc::new(Window(app.handle().clone()));
-            app.manage(build_game(Paths::from_env()?, host)?);
+            let paths = Paths::from_env()?;
+            app.manage(Arc::new(Skins::new(&paths, http())?));
+            app.manage(build_game(paths, host)?);
             // Shown even if the page never reports that it loaded.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -170,6 +177,16 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             commands::pack_set_enabled,
             commands::packs_add,
             commands::pack_remove,
+            commands::skins_list,
+            commands::skins_add,
+            commands::skin_rename,
+            commands::skin_set_model,
+            commands::skin_remove,
+            commands::look_get,
+            commands::look_save,
+            commands::skin_wear,
+            commands::skin_take_off,
+            commands::cape_wear,
             commands::browse_search,
             commands::browse_add,
             commands::open_folder,

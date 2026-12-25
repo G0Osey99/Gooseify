@@ -1,6 +1,6 @@
 [
   { "who": "Microsoft and Xbox", "hosts": ["login.microsoftonline.com", "user.auth.xboxlive.com", "xsts.auth.xboxlive.com"], "why": "Signs you in with the account that owns Minecraft", "when": "When you sign in or press Play" },
-  { "who": "Mojang", "hosts": ["minecraft.net", "mojang.com", "minecraftservices.com"], "why": "The game's files, your name and skins", "when": "Installing and playing" },
+  { "who": "Mojang", "hosts": ["minecraft.net", "mojang.com", "minecraftservices.com"], "why": "The game's files, your name, and your skin and capes, also when you change them", "when": "Installing, playing and on the Skins page" },
   { "who": "Modrinth, Fabric, Ornithe and Maven", "hosts": ["modrinth.com", "maven.fabricmc.net", "maven.ornithemc.net", "repo1.maven.org"], "why": "The speed mods and the mod loader, and the mods and packs you look for", "when": "Installing, updating and browsing" },
   { "who": "GitHub", "hosts": ["github.com", "api.github.com", "githubusercontent.com"], "why": "Java, new versions of Gooseify and their release notes", "when": "When the launcher opens" },
   { "who": "Hypixel", "hosts": ["mc.hypixel.net", "api.hypixel.net"], "why": "Whether it's online, and player stats with your own API key", "when": "In the launcher and in a lobby" },

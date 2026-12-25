@@ -17,7 +17,7 @@
 </script>
 
 {#if over}
-  <div><p>Drop to add a mod or resource pack</p></div>
+  <div><p>Drop to add a mod, resource pack or skin</p></div>
 {/if}
 
 <style>

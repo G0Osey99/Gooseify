@@ -1,17 +1,18 @@
-import { toAppError, type Backend } from './backend'
+import { toAppError, type Backend, type FileKind } from './backend'
 import type {
   Account, AppError, AppInfo, Commands, CrashSummary, GameState, ImportSource, LauncherUpdate,
   LogLine, Mod, NewsItem, Pack, Project, ProjectKind, Search, ServerStatus, Settings,
 } from './ipc'
 import { appendLog } from './logic/log'
-import { jarsOnly, zipsOnly } from './logic/mods'
+import { jarsOnly, pngsOnly, zipsOnly } from './logic/mods'
 import { afterSignIn, isBusy, playView, type PlayAction } from './logic/play'
+import { Wardrobe } from './wardrobe.svelte'
 
 export const HYPIXEL = 'mc.hypixel.net'
 const DISMISSED_KEY = 'gooseify.dismissedCrash'
 const TRIED_KEY = 'gooseify.triedUpdate'
 
-export type Page = 'home' | 'mods' | 'packs' | 'settings'
+export type Page = 'home' | 'mods' | 'packs' | 'skins' | 'settings'
 export type View = 'installed' | 'browse'
 export type SettingsSection = 'game' | 'updates' | 'import' | 'advanced' | 'about'
 export type Loadable<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed'; error: AppError }
@@ -49,9 +50,12 @@ export class Store {
     playView({ game: this.game, account: this.account, autoUpdate: this.settings?.autoUpdate ?? true, now: this.now }),
   )
 
+  readonly wardrobe: Wardrobe
   private attempt = 0
 
-  constructor(private backend: Backend) {}
+  constructor(private backend: Backend) {
+    this.wardrobe = new Wardrobe(this, backend)
+  }
 
   async start(): Promise<void> {
     await this.listen()
@@ -296,15 +300,22 @@ export class Store {
     if (ok) this.say(zips.length === 1 ? 'Added 1 resource pack' : `Added ${zips.length} resource packs`, 'Switch it on to use it')
   }
 
-  async choose(kind: ProjectKind): Promise<void> {
+  async choose(kind: FileKind): Promise<void> {
     await this.run(async () => {
       const paths = await this.backend.pick(kind)
-      if (paths.length > 0) await (kind === 'mod' ? this.addMods(paths) : this.addPacks(paths))
+      if (paths.length === 0) return
+      if (kind === 'skin') await this.wardrobe.add(paths)
+      else await (kind === 'mod' ? this.addMods(paths) : this.addPacks(paths))
     })
   }
 
-  /** Files dropped on the window: zips are packs, anything else is taken for a mod. */
+  /** Files dropped on the window: zips are packs, pictures by themselves skins, anything else is taken for a mod. */
   async drop(paths: string[]): Promise<void> {
+    const skins = pngsOnly(paths)
+    if (skins.length > 0 && skins.length === paths.length) {
+      this.page = 'skins'
+      return this.wardrobe.add(skins)
+    }
     const packs = zipsOnly(paths)
     const kind = packs.length > 0 && jarsOnly(paths).length === 0 ? 'resourcepack' : 'mod'
     this.page = kind === 'mod' ? 'mods' : 'packs'

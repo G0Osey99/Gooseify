@@ -24,8 +24,10 @@ use crate::news::{self, NewsItem};
 use crate::packs::{Pack, Packs};
 use crate::ping::{self, ServerStatus};
 use crate::settings::{total_memory_mb, Settings};
+use crate::skins::{Library, Look, Model, Outfit, Saved, Skins};
 
 type App<'a> = State<'a, Arc<Game>>;
+type Wardrobe<'a> = State<'a, Arc<Skins>>;
 
 /// How long a launcher update may go without anything arriving. The updater itself would wait forever.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -199,6 +201,100 @@ pub async fn packs_add(game: App<'_>, paths: Vec<PathBuf>) -> Result<Vec<Pack>> 
 #[tauri::command]
 pub async fn pack_remove(game: App<'_>, id: String) -> Result<Vec<Pack>> {
     with_packs(game.inner().clone(), move |p| p.remove(&id)).await
+}
+
+/// Runs a change to the saved skins off the async runtime, then lists them.
+async fn with_skins(
+    skins: Arc<Skins>,
+    change: impl FnOnce(&Library) -> Result<()> + Send + 'static,
+) -> Result<Vec<Saved>> {
+    blocking(move || {
+        change(&skins.library)?;
+        Ok(skins.library.list())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skins_list(skins: Wardrobe<'_>) -> Result<Vec<Saved>> {
+    with_skins(skins.inner().clone(), |_| Ok(())).await
+}
+
+#[derive(Serialize)]
+pub struct AddedSkins {
+    ids: Vec<String>,
+    skins: Vec<Saved>,
+}
+
+#[tauri::command]
+pub async fn skins_add(skins: Wardrobe<'_>, paths: Vec<PathBuf>) -> Result<AddedSkins> {
+    let skins = skins.inner().clone();
+    blocking(move || {
+        Ok(AddedSkins {
+            ids: skins.library.add(&paths)?,
+            skins: skins.library.list(),
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skin_rename(skins: Wardrobe<'_>, id: String, name: String) -> Result<Vec<Saved>> {
+    with_skins(skins.inner().clone(), move |l| l.rename(&id, &name)).await
+}
+
+#[tauri::command]
+pub async fn skin_set_model(skins: Wardrobe<'_>, id: String, model: Model) -> Result<Vec<Saved>> {
+    with_skins(skins.inner().clone(), move |l| l.set_model(&id, model)).await
+}
+
+#[tauri::command]
+pub async fn skin_remove(skins: Wardrobe<'_>, id: String) -> Result<Vec<Saved>> {
+    let bin = |path: &std::path::Path| {
+        trash::delete(path).map_err(|e| {
+            AppError::new(
+                "disk",
+                "The skin couldn't be moved to the bin",
+                format!("{e}. Close other programs that use the file, then try again"),
+            )
+        })
+    };
+    with_skins(skins.inner().clone(), move |l| l.remove(&id, bin)).await
+}
+
+#[tauri::command]
+pub async fn look_get(game: App<'_>, skins: Wardrobe<'_>, uuid: String) -> Result<Look> {
+    skins.look(&game.auth, &uuid).await
+}
+
+#[tauri::command]
+pub async fn look_save(game: App<'_>, skins: Wardrobe<'_>, uuid: String) -> Result<Outfit> {
+    skins.save_worn(&game.auth, &uuid).await
+}
+
+#[tauri::command]
+pub async fn skin_wear(
+    game: App<'_>,
+    skins: Wardrobe<'_>,
+    uuid: String,
+    id: String,
+) -> Result<Outfit> {
+    skins.wear(&game.auth, &uuid, &id).await
+}
+
+#[tauri::command]
+pub async fn skin_take_off(game: App<'_>, skins: Wardrobe<'_>, uuid: String) -> Result<Outfit> {
+    skins.take_off(&game.auth, &uuid).await
+}
+
+#[tauri::command]
+pub async fn cape_wear(
+    game: App<'_>,
+    skins: Wardrobe<'_>,
+    uuid: String,
+    id: Option<String>,
+) -> Result<Look> {
+    skins.wear_cape(&game.auth, &uuid, id.as_deref()).await
 }
 
 #[tauri::command]
