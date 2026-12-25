@@ -105,6 +105,9 @@ public final class GooseifyCore implements AutoCloseable {
     /** Your username. */
     public void setSelf(String name) { services.session().setSelf(name); }
 
+    /** Your name on this server, which a nick changes. */
+    public void setListedAs(String name) { services.session().setListedAs(name); }
+
     /** A chat line with its colour codes. tick: the client tick; -1 if read from latest.log. True: hide it. */
     public boolean chat(String line, int tick) { return chat.message(line, tick); }
 

@@ -97,7 +97,7 @@ final class ReplaysPage implements Page {
         String id = replay.file().getFileName().toString();
         float mid = y + ROW / 2, right = x + w - 12;
         if (line) c.hairline(x + 14, y, w - 28, Theme.HAIRLINE);
-        if (replay == renaming) {
+        if (renaming != null && replay.file().equals(renaming.file())) {
             renameTo = ui.field("replay-name", renameTo, "Name", (char) 0, x + 14, mid - 15, 280, 30, 48);
             if (ui.button("replay-name+ok", "Rename", x + 304, mid - 15, 84, 30, Ui.Style.ACCENT) || ui.entered()) {
                 info.name = renameTo.strip();
@@ -107,7 +107,7 @@ final class ReplaysPage implements Page {
             if (ui.button("replay-name+no", "Cancel", x + 394, mid - 15, 74, 30, Ui.Style.QUIET)) renaming = null;
             return;
         }
-        if (replay == deleting) {
+        if (deleting != null && replay.file().equals(deleting.file())) {
             c.text("Delete this replay?", x + 16, mid, 14, Weight.STRONG, Theme.TEXT);
             if (ui.button("replay-delete+ok", "Delete", right - 84, mid - 15, 84, 30, Ui.Style.DANGER)) {
                 Replays.delete(replay);

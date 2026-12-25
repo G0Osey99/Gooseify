@@ -53,7 +53,7 @@ public final class Sidebar extends HudModule {
     private static ScoreboardObjective objective() {
         Scoreboard scoreboard = mc.world.getScoreboard();
         Team team = scoreboard.getTeamOfMember(Playback.on() ? Playback.recordedBy() : mc.player.getName());
-        int colour = team == null ? -1 : team.getColor().getId();
+        int colour = team == null || team.getColor() == null ? -1 : team.getColor().getId();
         ScoreboardObjective own = colour >= 0 ? scoreboard.getDisplayObjective(3 + colour) : null;
         return own != null ? own : scoreboard.getDisplayObjective(1);
     }

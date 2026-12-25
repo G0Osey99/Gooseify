@@ -110,7 +110,7 @@ final class ChatFlow {
 
     // Kill feed and bed lines are server messages. Player chat has "name: text", so skip anything with ": ".
     private void countForSession(String msg) {
-        String self = services.session().self();
+        String self = services.session().listedAs();
         if (msg.contains(": ") || match.place == Place.HUB || self.isEmpty() || match.mode != GameMode.BEDWARS) return;
         if (msg.endsWith("FINAL KILL!")) {
             String dead = msg.split(" ", 2)[0].replaceFirst("'s$", ""); // "<them>" or "<them>'s heart was ..."
@@ -126,7 +126,7 @@ final class ChatFlow {
     // Deaths, final kills and beds, for who is out or respawning and for this game's own counts.
     private void followGame(String msg) {
         if (match.mode != GameMode.BEDWARS || match.place != Place.GAME || !ChatLines.isServerLine(msg)) return;
-        match.live.onLine(msg, match::isPlayer, services.session().self(), services.clock().millis());
+        match.live.onLine(msg, match::isPlayer, services.session().listedAs(), services.clock().millis());
         match.upgrades.onLine(msg);
     }
 

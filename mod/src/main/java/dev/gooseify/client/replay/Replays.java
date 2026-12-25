@@ -12,6 +12,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.FutureTask;
 import java.util.stream.Stream;
 
@@ -25,6 +27,8 @@ public final class Replays {
     public static final ReplayMod MOD = Modules.add(new ReplayMod());
     private static volatile List<Replay> found = List.of();
     private static volatile boolean looking;
+    /** Starred or named since the game started. What's on the disk about them can still be from before. */
+    private static final Set<Path> SPARED = ConcurrentHashMap.newKeySet();
 
     private Replays() {
     }
@@ -78,7 +82,7 @@ public final class Replays {
         long room = room(), used = replays.stream().mapToLong(Replay::size).sum();
         for (Replay old : replays.reversed()) {
             if (used <= room) break;
-            if (old.info.kept || !old.info.name.isEmpty() || old.file.equals(recording.path)) continue;
+            if (old.info.kept || !old.info.name.isEmpty() || SPARED.contains(old.file) || old.file.equals(recording.path)) continue;
             if (remove(old.file)) used -= old.size;
         }
         found = read();
@@ -87,9 +91,13 @@ public final class Replays {
 
     /** Writes down what the player changed about one. */
     public static void changed(Replay replay) {
+        if (replay.info.kept || !replay.info.name.isEmpty()) SPARED.add(replay.file);
+        else SPARED.remove(replay.file);
         Recording.WORK.execute(() -> {
             try {
                 ReplayFile.info(replay.file, replay.info);
+                // The list may have been read again since, from before this.
+                found = found.stream().map(other -> other.file.equals(replay.file) ? replay : other).toList();
             } catch (IOException e) {
                 Gooseify.LOG.warn("Can't change {}", replay.file, e);
                 Notices.show(Notices.Kind.BAD, "The replay wasn't changed", e.getMessage());
@@ -101,6 +109,7 @@ public final class Replays {
         found = found.stream().filter(other -> other != replay).toList();
         Recording.WORK.execute(() -> {
             if (!remove(replay.file)) Notices.show(Notices.Kind.BAD, "The replay wasn't deleted", "Another program may be using it");
+            found = read();
         });
     }
 

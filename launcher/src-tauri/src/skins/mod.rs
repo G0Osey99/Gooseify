@@ -408,7 +408,11 @@ impl Skins {
     }
 
     pub async fn look(&self, auth: &Auth, uuid: &str) -> Result<Look> {
-        let (profile, _) = self.profile(auth, uuid).await?;
+        let (profile, _) = {
+            // During a change, the answer could be from before it and arrive after it.
+            let _turn = self.turn.lock().await;
+            self.profile(auth, uuid).await?
+        };
         Ok(self.look_of(uuid, &profile).await)
     }
 

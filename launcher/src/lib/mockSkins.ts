@@ -90,7 +90,7 @@ export function mockSkins(params: URLSearchParams, expire: (uuid: string) => voi
     skins_add: ({ paths }) => {
       const added = paths.map((p) => make(p.split(/[\\/]/).pop()!.replace(/\.png$/i, ''), 'classic', goose()))
       saved = [...added, ...saved]
-      return { ids: added.map((s) => s.id), skins: saved }
+      return { ids: added.map((s) => s.id), added: added.length, skins: saved }
     },
     skin_rename: ({ id, name }) => (saved = saved.map((s) => (s.id === id ? { ...s, name } : s))),
     skin_set_model: ({ id, model }) => (saved = saved.map((s) => (s.id === id ? { ...s, model } : s))),

@@ -115,6 +115,7 @@ public final class StatsEngine {
         if (feed != fed) {
             fed = feed;
             core.serverChanged();
+            playerChanged();
             ChatTagger.clear();
             if (feed && !everFed) {
                 everFed = true;
@@ -144,6 +145,9 @@ public final class StatsEngine {
                 var id = info.getProfile().getId();
                 players.add(new TabEntry(name, id == null ? "" : id.toString(), Team.getMemberDisplayName(info.getTeam(), name), info.getPing()));
             }
+            // Under a nick, the list has the player's own id with another name. The dead aren't on it.
+            PlayerInfo own = MC.getNetworkHandler().getOnlinePlayer(MC.player.getUuid());
+            if (own != null && own.getProfile().getName() != null) core.setListedAs(own.getProfile().getName());
             core.tabList(players);
             sidebar();
         }

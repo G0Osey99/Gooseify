@@ -158,6 +158,11 @@ impl Library {
         Some((data, picture))
     }
 
+    /// Whether the picture is there and still the one it was. A disk or another program can damage it.
+    fn is_whole(&self, id: &str) -> bool {
+        self.read(id).is_some_and(|(_, p)| p.fingerprint() == id)
+    }
+
     /// Reads the list, changes it and writes it again. Nothing is written when `edit` fails.
     fn change<T>(&self, edit: impl FnOnce(&mut Vec<Entry>) -> Result<T>) -> Result<T> {
         let _one = self.changing.lock().unwrap_or_else(PoisonError::into_inner);
@@ -192,13 +197,17 @@ impl Library {
     fn put(&self, entries: &mut Vec<Entry>, name: &str, new: (Picture, Model)) -> Result<String> {
         let (picture, model) = new;
         let id = picture.fingerprint();
-        if entries.iter().any(|e| e.id == id) {
+        let known = entries.iter().any(|e| e.id == id);
+        if known && self.is_whole(&id) {
             return Ok(id);
         }
         let data = picture
             .to_png()
             .map_err(|_| AppError::unknown("The skin couldn't be saved", "Try again"))?;
         fsx::atomic_write(&self.file(&id), &data)?;
+        if known {
+            return Ok(id);
+        }
         let name = tidy(name).unwrap_or_else(|| UNNAMED.into());
         let entry = Entry {
             id: id.clone(),
@@ -239,7 +248,7 @@ impl Library {
     ) -> Result<Option<String>> {
         self.change(|entries| {
             let id = picture.fingerprint();
-            let new = !entries.iter().any(|e| e.id == id);
+            let new = !(entries.iter().any(|e| e.id == id) && self.is_whole(&id));
             self.put(entries, name, (picture, model))?;
             let entry = entries.iter_mut().find(|e| e.id == id);
             let entry = entry.ok_or_else(missing)?;
@@ -248,9 +257,11 @@ impl Library {
         })
     }
 
-    /// The skin that Mojang has under this name, or that has these pixels.
+    /// The skin that Mojang has under this name, or that has these pixels. Not one whose picture is damaged: it would
+    /// look saved, and be lost once another takes its place.
     pub fn find(&self, texture: &str, picture: Option<&Picture>) -> Option<String> {
-        let entries = self.entries();
+        let mut entries = self.entries();
+        entries.retain(|e| self.is_whole(&e.id));
         let worn = entries
             .iter()
             .find(|e| e.texture.as_deref() == Some(texture));
@@ -482,6 +493,33 @@ mod tests {
             .map(|id| serde_json::json!({"id": id, "name": "x", "model": "slim"}));
         fsx::write_json(&home.library.index(), &listed).unwrap();
         assert_eq!(home.names(), ["x"]);
+    }
+
+    #[test]
+    fn a_damaged_picture_is_not_a_saved_one_and_can_be_added_again() {
+        let home = home();
+        let mine = home.file("Mine.png", 1);
+        let id = home
+            .library
+            .add(std::slice::from_ref(&mine))
+            .unwrap()
+            .remove(0);
+        home.library.rename(&id, "Pond").unwrap();
+        home.library.worn(&id, "01d5").unwrap();
+        assert_eq!(home.library.find("01d5", None), Some(id.clone()));
+        let other = std::fs::read(home.file("other.png", 2)).unwrap();
+        for damage in [&b""[..], &other] {
+            std::fs::write(home.library.file(&id), damage).unwrap();
+            assert_eq!(home.library.find("01d5", None), None);
+            let picture = image::skin(&open(&mine).unwrap()).unwrap();
+            let kept = home.library.keep("x", picture, Model::Classic, "01d5");
+            assert_eq!(kept.unwrap().as_deref(), Some("Pond"));
+            assert_eq!(home.library.find("01d5", None), Some(id.clone()));
+        }
+        std::fs::write(home.library.file(&id), "").unwrap();
+        assert!(home.library.list().is_empty());
+        assert_eq!(home.library.add(&[mine]).unwrap(), [id]);
+        assert_eq!(home.names(), ["Pond"]);
     }
 
     #[test]

@@ -42,7 +42,13 @@ public final class Mp4Writer implements AutoCloseable {
         Files.createDirectories(this.file.getParent());
         samples = FileChannel.open(part, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.READ, StandardOpenOption.WRITE);
         int cores = Runtime.getRuntime().availableProcessors();
-        encoder = new VideoEncoder(width, height, fps, Math.clamp(cores - (cores > 4 ? 2 : 1), 1, 16), this::store);
+        try {
+            encoder = new VideoEncoder(width, height, fps, Math.clamp(cores - (cores > 4 ? 2 : 1), 1, 16), this::store);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            samples.close();
+            Files.deleteIfExists(part);
+            throw new IOException(e);
+        }
     }
 
     /** Rows from the top, 0xAARRGGBB; the caller may reuse the array once this returns. Blocks while the encoder is behind, so memory stays bounded. */
@@ -53,7 +59,7 @@ public final class Mp4Writer implements AutoCloseable {
         encoder.add(s);
     }
 
-    /** The next interleaved left/right samples. May be called at any pace relative to frames; a clip may also have no sound at all. */
+    /** The next interleaved left/right samples, and how many numbers that is, both sides together. May be called at any pace relative to frames; a clip may also have no sound at all. */
     public void sound(short[] stereo, int length) throws IOException {
         if (cancelled) throw new IOException("The clip was cancelled");
         synchronized (sound) {

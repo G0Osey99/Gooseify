@@ -91,7 +91,7 @@ final class TabFlow {
         List<Hypixel.Seen> players = players(shops);
         long now = services.clock().millis();
         if (gameSince < 0 || (!s.serverId().isEmpty() && !startServer.equals(s.serverId()))) start(s, players, now);
-        String self = services.session().self();
+        String self = services.session().listedAs();
         boolean same = players.stream().anyMatch(p -> !p.name().equals(self) && !match.party.has(p.name()) && startNames.contains(p.name()));
         boolean swapped = startNames.size() >= 2 && !same && players.size() + 1 >= startNames.size();
         // Without teams yet, the shop NPCs couldn't be told from players.
@@ -120,7 +120,7 @@ final class TabFlow {
             if (shops) teamRoster.see(e.name(), Sidebar.teamLetter(e.formatted()));
             out.add(new Hypixel.Seen(e.name(), uuid));
         }
-        String self = services.session().self();
+        String self = services.session().listedAs();
         out.removeIf(p -> !teamRoster.isPlayer(p.name(), mark(p.name()).letter(), self));
         out.sort(Comparator.comparing(Hypixel.Seen::name));
         return out;
@@ -146,7 +146,7 @@ final class TabFlow {
     // A duel against one player: their stats in chat, once per game.
     private void showOpponent(List<String> names) {
         if (!services.settings().duelCard() || match.mode != GameMode.DUELS || names.size() != 2) return;
-        String self = services.session().self(), key = match.gameKey();
+        String self = services.session().listedAs(), key = match.gameKey();
         if (names.get(0).equals(self) == names.get(1).equals(self) || key.isEmpty() || key.equals(carded)) return;
         carded = key;
         lookups.card(names.get(names.get(0).equals(self) ? 1 : 0));

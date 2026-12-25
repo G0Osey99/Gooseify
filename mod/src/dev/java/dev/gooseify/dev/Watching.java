@@ -5,6 +5,7 @@ import dev.gooseify.client.replay.Filming;
 import dev.gooseify.client.replay.Lens;
 import dev.gooseify.client.replay.Playback;
 import net.minecraft.block.Block;
+import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.living.LivingEntity;
@@ -75,6 +76,12 @@ final class Watching {
                 var state = Minecraft.getInstance().world.getBlockState(new BlockPos(Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4])));
                 String is = Block.REGISTRY.getKey(state.getBlock()).getPath();
                 if (!is.equals(a[5])) Harness.say("CHECK FAILED: at " + replay.time() + " that block is " + is + ", not " + a[5]);
+            }
+            // sign <x> <y> <z> <its first line>
+            case "sign" -> {
+                var sign = Minecraft.getInstance().world.getBlockEntity(new BlockPos(Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4])));
+                String is = sign instanceof SignBlockEntity written && written.lines[0] != null ? written.lines[0].getString() : String.valueOf(sign);
+                if (!is.equals(a[5])) Harness.say("CHECK FAILED: at " + replay.time() + " that sign says " + is + ", not " + a[5]);
             }
             // at: when it is, where the camera is, and how many of each thing there are
             case "at" -> {

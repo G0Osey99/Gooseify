@@ -8,6 +8,7 @@ import dev.gooseify.client.hud.HudModule;
 import dev.gooseify.client.hud.Place;
 import dev.gooseify.client.hypixel.ApiKeys;
 import dev.gooseify.client.hypixel.HypixelMods;
+import dev.gooseify.client.mixin.ChatGuiAccessor;
 import dev.gooseify.client.module.Module;
 import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.module.pvp.ChatLines;
@@ -272,6 +273,17 @@ public final class Harness {
             }
             // sound-file <name>: a short beep where the player's own sounds go
             case "sound-file" -> Sounds.beep(Config.folder().resolve("sounds").resolve(a[1]));
+            // bad-sound <name>: a file there that isn't what its name says, and sound-gone <name>
+            case "bad-sound" -> Sounds.broken(Config.folder().resolve("sounds").resolve(a[1]));
+            case "sound-gone" -> new File(Config.folder().resolve("sounds").toFile(), a[1]).delete();
+            // reload: as after a change of resource packs, which starts the sound system again
+            case "reload" -> mc.reloadResources();
+            // said <text>: fails unless a message in the chat has it
+            case "said" -> {
+                boolean found = false;
+                for (var message : ((ChatGuiAccessor) mc.gui.getChat()).gooseify$messages()) found |= message.getText().getString().contains(line.substring(5));
+                if (!found) say("CHECK FAILED: the chat doesn't have " + line.substring(5));
+            }
             // profile <save, use, delete or is> <name>, or for <game> [name]
             case "profile" -> {
                 switch (a[1]) {

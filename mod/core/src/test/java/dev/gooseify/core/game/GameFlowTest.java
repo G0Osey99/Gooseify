@@ -49,6 +49,17 @@ class GameFlowTest {
     }
 
     @Test
+    void knowsYouUnderANick() {
+        h.go("mini1D", Place.GAME, "m1D");
+        h.core.setListedAs("Nicky");
+        h.startTab("m1D", "Nicky", "Bob");
+        h.say("Bob was killed by Nicky. FINAL KILL!");
+        assertTrue(row("Nicky").self());
+        assertFalse(row("Bob").self());
+        assertEquals(1, h.core.snapshot().tally().finals());
+    }
+
+    @Test
     void followsTheGame() {
         h.go("mini1D", Place.PREGAME, "m1D");
         h.startTab("m1D", "Goose", "Bob", "Al");

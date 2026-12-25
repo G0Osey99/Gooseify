@@ -8,6 +8,7 @@
     "ClientPlayNetworkHandlerMixin",
     "ClientPlayerEntityMixin",
     "ClientPlayerInteractionManagerMixin",
+    "ConnectionAccessor",
     "ConnectionMixin",
     "EntityMixin",
     "EntityRenderDispatcherMixin",

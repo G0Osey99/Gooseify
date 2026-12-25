@@ -223,6 +223,8 @@ pub async fn skins_list(skins: Wardrobe<'_>) -> Result<Vec<Saved>> {
 #[derive(Serialize)]
 pub struct AddedSkins {
     ids: Vec<String>,
+    /// How many weren't there before.
+    added: usize,
     skins: Vec<Saved>,
 }
 
@@ -230,9 +232,13 @@ pub struct AddedSkins {
 pub async fn skins_add(skins: Wardrobe<'_>, paths: Vec<PathBuf>) -> Result<AddedSkins> {
     let skins = skins.inner().clone();
     blocking(move || {
+        let before = skins.library.list().len();
+        let ids = skins.library.add(&paths)?;
+        let skins = skins.library.list();
         Ok(AddedSkins {
-            ids: skins.library.add(&paths)?,
-            skins: skins.library.list(),
+            ids,
+            added: skins.len().saturating_sub(before),
+            skins,
         })
     })
     .await

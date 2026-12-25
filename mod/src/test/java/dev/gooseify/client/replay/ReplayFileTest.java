@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -59,6 +62,42 @@ class ReplayFileTest {
             assertEquals(400, track.time());
             assertEquals(40, track.bytes()[track.from()]);
         }
+    }
+
+    /** A world too large for one block is written as several, which all happen at the start. */
+    @Test
+    void aWorldInPartsIsReadInOrder() throws Exception {
+        Path path = folder.resolve("large" + ReplayFile.EXTENSION);
+        Recording recording = new Recording(path, true);
+        recording.add(6, Unpooled.wrappedBuffer(new byte[]{100}));
+        recording.begin(List.of(part(0), part(1), part(2)));
+        CountDownLatch written = new CountDownLatch(1);
+        recording.end(true, written::countDown);
+        assertTrue(written.await(10, TimeUnit.SECONDS));
+        assertFalse(recording.failed);
+        try (ReplayFile file = ReplayFile.open(path)) {
+            assertEquals(4, file.blocks().size());
+            Track track = new Track(file);
+            Track.Spot spot = null;
+            for (int i = 0; i < 6; i++) {
+                assertTrue(track.next());
+                assertEquals(0, track.time());
+                assertEquals(i, track.bytes()[track.from()]);
+                if (i == 3) spot = track.before();
+            }
+            assertTrue(track.next());
+            assertEquals(6, track.type());
+            assertFalse(track.next());
+            track.to(spot);
+            assertTrue(track.next());
+            assertEquals(3, track.bytes()[track.from()]);
+        }
+    }
+
+    private static Records part(int number) {
+        Records part = new Records(16);
+        for (int i = 0; i < 2; i++) part.add(0, 5, Unpooled.wrappedBuffer(new byte[]{(byte) (number * 2 + i)}));
+        return part;
     }
 
     @Test

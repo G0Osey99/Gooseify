@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -28,11 +29,14 @@ final class Sounds {
 
     private static Map<String, Source> sources() {
         try {
-            Field system = SoundFiles.class.getDeclaredField("system"), library = SoundSystem.class.getDeclaredField("soundLibrary");
-            system.setAccessible(true);
+            Field engine = SoundFiles.class.getDeclaredField("engine"), library = SoundSystem.class.getDeclaredField("soundLibrary");
+            engine.setAccessible(true);
             library.setAccessible(true);
-            Object running = system.get(null);
-            return running == null ? Map.of() : Map.copyOf(((Library) library.get(running)).getSources());
+            Object running = engine.get(null);
+            if (running == null) return Map.of();
+            Field system = running.getClass().getDeclaredField("system");
+            system.setAccessible(true);
+            return Map.copyOf(((Library) library.get(system.get(running))).getSources());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -51,6 +55,19 @@ final class Sounds {
         Set<String> names = new TreeSet<>();
         for (Source source : sources().values()) names.add(source.filenameURL.getFilename());
         return names;
+    }
+
+    /** What people do have: an MP3 with another name. The game's own reader never comes back from one. */
+    static void broken(Path file) {
+        byte[] music = new byte[50_000];
+        new Random(1).nextBytes(music);
+        System.arraycopy(new byte[]{'I', 'D', '3', 3, 0}, 0, music, 0, 5);
+        try {
+            Files.createDirectories(file.getParent());
+            Files.write(file, music);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static void beep(Path file) {

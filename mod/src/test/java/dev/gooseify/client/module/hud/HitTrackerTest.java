@@ -46,6 +46,18 @@ class HitTrackerTest {
     }
 
     @Test
+    void clicksAfterTheAnswerDoNotTakeSomeoneElsesHit() {
+        land(THEM, 2.5, 1000);
+        hits.attacked(THEM, 2.6, 1100);
+        hits.attacked(THEM, 2.7, 1300);
+        assertFalse(hits.hurt(THEM, 1800));
+        assertEquals(1, hits.combo(1800));
+        // Once they can be hurt again it counts as always.
+        land(THEM, 2.8, 1900);
+        assertEquals(2, hits.combo(2000));
+    }
+
+    @Test
     void someoneElsesHitDoesNotCount() {
         assertFalse(hits.hurt(THEM, 1000));
         hits.attacked(THEM, 2.5, 1000);

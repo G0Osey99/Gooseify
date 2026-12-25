@@ -73,13 +73,13 @@ final class Recording {
     }
 
     /** The world it starts in, from the game's thread. Everything that came in since waits for this. */
-    synchronized void begin(Records world) {
+    synchronized void begin(List<Records> world) {
         if (begun || ended) return;
         begun = true;
         WORK.execute(() -> attempt(() -> {
             Files.createDirectories(path.getParent());
             file = ReplayFile.create(path, info);
-            file.add(world.bytes, world.length, 0, 0);
+            for (Records part : world) file.add(part.bytes, part.length, 0, 0);
         }));
         waiting.forEach(WORK::execute);
         waiting.clear();

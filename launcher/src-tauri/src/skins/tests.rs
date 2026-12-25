@@ -512,3 +512,32 @@ async fn an_offline_account_is_told_so_and_nothing_is_sent() {
     assert!(world.server.received_requests().await.unwrap().is_empty());
     assert_eq!(world.skins.library.list().len(), 1);
 }
+
+#[tokio::test]
+async fn a_look_during_a_change_is_from_after_it() {
+    let world = world().await;
+    let id = world.add("Knight.png");
+    let looking = async {
+        tokio::task::yield_now().await;
+        world.skins.look(&world.auth, GOOSE).await.unwrap()
+    };
+    let (worn, look) = tokio::join!(world.skins.wear(&world.auth, GOOSE, &id), looking);
+    worn.unwrap();
+    assert_eq!(look.skin.unwrap().saved, Some(id));
+}
+
+#[tokio::test]
+async fn a_worn_skin_with_a_damaged_copy_is_saved_again_first() {
+    let world = world().await;
+    let id = world.add("Knight.png");
+    let saved = world.skins.save_worn(&world.auth, GOOSE).await.unwrap();
+    let old = saved.look.skin.unwrap().saved.unwrap();
+    let copy = world.dir.path().join(format!("data/skins/{old}.png"));
+    std::fs::write(&copy, "").unwrap();
+    let look = world.skins.look(&world.auth, GOOSE).await.unwrap();
+    assert_eq!(look.skin.unwrap().saved, None);
+
+    let outfit = world.skins.wear(&world.auth, GOOSE, &id).await.unwrap();
+    assert_eq!(outfit.kept.as_deref(), Some("Goose's skin"));
+    assert!(outfit.skins.iter().any(|s| s.id == old));
+}

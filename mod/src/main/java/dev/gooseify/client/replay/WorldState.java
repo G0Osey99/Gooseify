@@ -87,7 +87,7 @@ final class WorldState {
         static Start read(PacketByteBuf from) {
             int id = from.readInt(), dimension = from.readByte(), difficulty = from.readByte(), mode = from.readByte();
             boolean hardcore = from.readBoolean();
-            String generator = from.readString(16), uuid = from.readString(64), name = from.readString(64);
+            String generator = from.readString(32), uuid = from.readString(64), name = from.readString(64);
             GameProfile who = new GameProfile(uuid.isEmpty() ? UUID.nameUUIDFromBytes(name.getBytes()) : UUID.fromString(uuid), name);
             for (int left = from.readByte(); left > 0; left--) {
                 String key = from.readString(64), value = from.readString(32767), signature = from.readString(32767);
@@ -97,18 +97,29 @@ final class WorldState {
         }
     }
 
-    private final Records out = new Records(1 << 16);
+    /** Bytes. A world is written in parts of about this size: far away chunks add up to more than can be read back at once. */
+    private static final int PART = 8 << 20;
+
+    private Records out = new Records(1 << 16);
 
     private WorldState() {
     }
 
-    /** Everything there is, to start a replay with. */
-    static Records of(ClientPlayNetworkHandler handler, ClientWorld world, PlayerEntity self, Start start, Self changes) {
+    /** Everything there is, to start a replay with, in order. */
+    static List<Records> of(ClientPlayNetworkHandler handler, ClientWorld world, PlayerEntity self, Start start, Self changes) {
         WorldState state = new WorldState();
+        List<Records> parts = new ArrayList<>();
         state.out.add(0, Packets.START, start.write());
-        for (WorldChunk chunk : ((ClientChunkCacheAccessor) world.getChunkSource()).gooseify$chunks()) if (!chunk.isEmpty()) state.chunk(chunk);
+        for (WorldChunk chunk : ((ClientChunkCacheAccessor) world.getChunkSource()).gooseify$chunks()) {
+            if (chunk.isEmpty()) continue;
+            state.chunk(chunk);
+            if (state.out.length < PART) continue;
+            parts.add(state.out);
+            state.out = new Records(1 << 16);
+        }
         state.add(handler, world, self, start.who, changes);
-        return state.out;
+        parts.add(state.out);
+        return parts;
     }
 
     /** Everything but the blocks. */
@@ -168,7 +179,8 @@ final class WorldState {
             ScoreboardObjective shown = board.getDisplayObjective(slot);
             if (shown != null) add(new ScoreboardDisplayS2CPacket(slot, shown));
         }
-        for (Team team : board.getTeams()) add(new TeamS2CPacket(team, 0));
+        // A server can give one a colour there isn't, and there's no making a packet of that.
+        for (Team team : board.getTeams()) if (team.getColor() != null) add(new TeamS2CPacket(team, 0));
     }
 
     private void world(ClientWorld world) {

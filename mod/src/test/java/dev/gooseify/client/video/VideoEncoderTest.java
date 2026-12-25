@@ -12,6 +12,7 @@ import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.function.IntFunction;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -179,6 +180,14 @@ class VideoEncoderTest {
         assertSame(full, seen.getCause());
         assertSame(full, assertThrows(IOException.class, encoder::finish).getCause());
         encoder.stop();
+    }
+
+    /** With more threads than rows, one is often still at the end of a frame when all the others are done with it. */
+    @Test
+    void keepsAFrameUntilTheLastThreadIsDoneWithIt() throws IOException {
+        Footage footage = new Footage(64, 48);
+        int[][] pictures = IntStream.range(0, 40).mapToObj(footage::frame).toArray(int[][]::new);
+        for (int i = 0; i < 20; i++) new Run(64, 48, 5, 10, 40, k -> pictures[k]).check();
     }
 
     @Test

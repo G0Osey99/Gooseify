@@ -58,7 +58,7 @@ export class Wardrobe {
       return { state: 'ready', value: await task() }
     } catch (failure) {
       const error = toAppError(failure)
-      // The backend marked the account. The menu shows that too.
+      // The backend marks the account when its sign-in is over. The menu shows that too.
       if (error.code === 'auth-expired') {
         await this.store.run(async () => (this.store.accounts = await this.backend.call('accounts_list')))
       }
@@ -130,11 +130,9 @@ export class Wardrobe {
       return
     }
     await this.store.run(async () => {
-      const before = this.saved.length
-      const { ids, skins } = await this.backend.call('skins_add', { paths: files })
+      const { ids, added, skins } = await this.backend.call('skins_add', { paths: files })
       this.saved = skins
       this.chosen = ids[0] ?? this.chosen
-      const added = skins.length - before
       if (added > 0) this.store.say(added === 1 ? 'Added 1 skin' : `Added ${added} skins`, 'Press Wear to put it on')
       else this.store.say(files.length === 1 ? 'You have that skin already' : 'You have those skins already', '')
     })
@@ -148,14 +146,15 @@ export class Wardrobe {
     await this.store.run(async () => (this.saved = await this.backend.call('skin_set_model', { id: skin.id, model })))
   }
 
-  async remove(skin: SavedSkin): Promise<void> {
+  async remove(skin: SavedSkin): Promise<boolean> {
     const ok = await this.store.run(async () => (this.saved = await this.backend.call('skin_remove', { id: skin.id })))
-    if (!ok) return
+    if (!ok) return false
     this.chosen = null
     // The one worn now can be the one that's gone, and can then be saved again.
     if (this.worn?.skin?.saved === skin.id) {
       this.look = { state: 'ready', value: { ...this.worn, skin: { ...this.worn.skin, saved: null } } }
     }
     this.store.say(`Deleted ${skin.name}`, 'The picture is in the bin')
+    return true
   }
 }

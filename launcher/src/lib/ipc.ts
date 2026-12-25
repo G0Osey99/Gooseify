@@ -245,8 +245,8 @@ export interface Commands {
 
   /** The newest first. */
   skins_list(): SavedSkin[]
-  /** Copies PNGs into the library. `ids` are theirs, also of the ones that were there already. */
-  skins_add(args: { paths: string[] }): { ids: string[]; skins: SavedSkin[] }
+  /** Copies PNGs into the library. `ids` are theirs, also of the ones that were there already, which `added` leaves out. */
+  skins_add(args: { paths: string[] }): { ids: string[]; added: number; skins: SavedSkin[] }
   skin_rename(args: { id: string; name: string }): SavedSkin[]
   /** For the next time it's worn. */
   skin_set_model(args: { id: string; model: SkinModel }): SavedSkin[]

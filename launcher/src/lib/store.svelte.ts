@@ -36,6 +36,8 @@ export class Store {
   updateCheck = $state<UpdateCheck>('unknown')
   updateProgress = $state<{ done: number; total: number } | null>(null)
   signIn = $state<SignIn>({ status: 'closed' })
+  /** How many have worked, for whatever waits for one. */
+  signIns = $state(0)
   notice = $state<Notice | null>(null)
   page = $state<Page>('home')
   views = $state<Record<ProjectKind, View>>({ mod: 'installed', resourcepack: 'installed' })
@@ -223,6 +225,7 @@ export class Store {
       this.accounts = accounts
       this.game = afterSignIn(this.game)
       this.signIn = { status: 'closed' }
+      this.signIns++
     } catch (error) {
       if (attempt === this.attempt) this.signIn = { status: 'failed', error: toAppError(error) }
     }

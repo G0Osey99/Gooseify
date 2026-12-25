@@ -109,6 +109,14 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn gone() -> AppError {
+    AppError::new(
+        "auth-expired",
+        "That account isn't signed in any more",
+        "Add it again to use it",
+    )
+}
+
 pub struct Auth {
     paths: Paths,
     http: reqwest::Client,
@@ -117,8 +125,9 @@ pub struct Auth {
     client_id: String,
     /// Minecraft tokens, kept only while the launcher runs.
     tokens: Mutex<HashMap<String, (String, Instant)>>,
-    /// Held while a token is renewed. Play and the Skins page can both need one, and the second then has the first's.
-    renewing: tokio::sync::Mutex<()>,
+    /// Held while an account's token is renewed. Play and the Skins page can both need one, and the second then has the
+    /// first's. Another account doesn't wait for it.
+    renewing: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// Held while the list is read and written again: the window and the open game can both ask for changes.
     changing: Mutex<()>,
     pretend: Option<Pretend>,
@@ -142,7 +151,7 @@ impl Auth {
             endpoints,
             client_id,
             tokens: Mutex::default(),
-            renewing: tokio::sync::Mutex::default(),
+            renewing: Mutex::default(),
             changing: Mutex::default(),
             pretend: Pretend::from_env(),
             pending: Mutex::default(),
@@ -187,17 +196,18 @@ impl Auth {
     }
 
     pub async fn remove(&self, uuid: &str) -> Result<Vec<Account>> {
-        let (store, id) = (self.store.clone(), uuid.to_owned());
-        blocking(move || store.delete(&id)).await?;
-        lock(&self.tokens).remove(uuid);
-        self.change(|accounts| {
+        self.forget(uuid).await?;
+        let left = self.change(|accounts| {
             accounts.retain(|a| a.uuid != uuid);
             if !accounts.iter().any(|a| a.active) {
                 if let Some(first) = accounts.first_mut() {
                     first.active = true;
                 }
             }
-        })
+        })?;
+        // A renewal may have saved new ones in between, and from here on it sees that the account is gone.
+        self.forget(uuid).await?;
+        Ok(left)
     }
 
     pub fn cancel_login(&self) {
@@ -326,13 +336,7 @@ impl Auth {
     /// One of the accounts, whichever is active.
     pub async fn session_for(&self, uuid: &str) -> Result<Session> {
         let known = self.accounts().into_iter().find(|a| a.uuid == uuid);
-        let account = known.ok_or_else(|| {
-            AppError::new(
-                "auth-expired",
-                "That account isn't signed in any more",
-                "Add it again to use it",
-            )
-        })?;
+        let account = known.ok_or_else(gone)?;
         self.session_of(account).await
     }
 
@@ -360,16 +364,22 @@ impl Auth {
                 user_type: "legacy",
             });
         }
-        let _one = self.renewing.lock().await;
-        let cached = lock(&self.tokens)
-            .get(&account.uuid)
-            .filter(|(_, until)| *until > Instant::now())
-            .map(|(token, _)| token.clone());
-        let (name, token) = match cached {
+        let (name, token) = match self.cached(&account.uuid) {
             Some(token) => (account.name, token),
             None => {
-                let profile = self.refresh(&account.uuid).await?;
-                (profile.name, profile.token)
+                let turn = lock(&self.renewing)
+                    .entry(account.uuid.clone())
+                    .or_default()
+                    .clone();
+                let _turn = turn.lock().await;
+                // Whoever had the turn before may have brought one.
+                match self.cached(&account.uuid) {
+                    Some(token) => (account.name, token),
+                    None => {
+                        let profile = self.refresh(&account.uuid).await?;
+                        (profile.name, profile.token)
+                    }
+                }
             }
         };
         Ok(Session {
@@ -378,6 +388,19 @@ impl Auth {
             token,
             user_type: "msa",
         })
+    }
+
+    fn cached(&self, uuid: &str) -> Option<String> {
+        let tokens = lock(&self.tokens);
+        let (token, until) = tokens.get(uuid)?;
+        (*until > Instant::now()).then(|| token.clone())
+    }
+
+    /// Takes an account's tokens off this computer.
+    async fn forget(&self, uuid: &str) -> Result<()> {
+        let (store, id) = (self.store.clone(), uuid.to_owned());
+        lock(&self.tokens).remove(uuid);
+        blocking(move || store.delete(&id)).await
     }
 
     async fn refresh(&self, uuid: &str) -> Result<Profile> {
@@ -400,12 +423,17 @@ impl Auth {
         match outcome {
             Ok(profile) => {
                 // The name may have changed since the last sign-in.
-                self.change(|accounts| {
+                let accounts = self.change(|accounts| {
                     for account in accounts.iter_mut().filter(|a| a.uuid == profile.uuid) {
                         account.name.clone_from(&profile.name);
                         account.expired = false;
                     }
                 })?;
+                // Removed while this went on: its tokens were just saved again.
+                if !accounts.iter().any(|a| a.uuid == uuid) {
+                    self.forget(uuid).await?;
+                    return Err(gone());
+                }
                 Ok(profile)
             }
             Err(error) => {

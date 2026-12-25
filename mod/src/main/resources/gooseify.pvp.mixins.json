@@ -40,6 +40,7 @@
     "PrimedTntRendererMixin",
     "ScreenMixin",
     "ScreenshotMixin",
+    "SoundEngineStopMixin",
     "SoundSystemMixin",
     "TextRendererMixin",
     "ToastGuiMixin",

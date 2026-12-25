@@ -31,7 +31,7 @@ public final class Session {
     private final Consumer<JsonElement> quests;
 
     private boolean on, haveBase, busy, uncounted;
-    private String self = "", status = "waiting for your username";
+    private String self = "", listedAs = "", status = "waiting for your username";
     private PlayerStats base, current;
     private long startedAt, lastFetch, lastOk, refreshAt, timingSince; // unix seconds; timingSince: millis
     private LiveCounts counts = new LiveCounts();
@@ -56,11 +56,16 @@ public final class Session {
     /** Your username; another one starts another session. */
     public synchronized void setSelf(String name) {
         if (self.equals(name)) return;
-        self = name;
+        self = listedAs = name;
         startOver();
     }
 
     public synchronized String self() { return self; }
+
+    /** What this server calls you, which is a nick if you use one. */
+    public synchronized void setListedAs(String name) { listedAs = name; }
+
+    public synchronized String listedAs() { return listedAs; }
 
     // The next numbers from Hypixel start a session, or continue a recent one.
     private void startOver() {

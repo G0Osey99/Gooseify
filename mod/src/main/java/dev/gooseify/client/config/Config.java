@@ -54,7 +54,7 @@ public final class Config {
     private static final ProfileSwitch BY_GAME = new ProfileSwitch();
     private static String profile = FIRST;
     private static int menuHints;
-    private static boolean ready;
+    private static boolean ready, loading;
     private static long changedAt;
     private static int changes;
     private static List<String> listed;
@@ -229,6 +229,21 @@ public final class Config {
         }
     }
 
+    /** Whether settings are changing because a whole profile is loaded, and not by the player's hand. */
+    public static boolean isLoading() {
+        return loading;
+    }
+
+    private static void replace(JsonObject json, boolean shared) {
+        loading = true;
+        try {
+            Modules.all().forEach(Module::resetAll);
+            loadModules(json, shared);
+        } finally {
+            loading = false;
+        }
+    }
+
     private static void loadModules(JsonObject json, boolean shared) {
         try {
             Migration.profile(json);
@@ -290,9 +305,8 @@ public final class Config {
         if (name.equals(profile) || !valid(name)) return;
         flush();
         profile = name;
-        Modules.all().forEach(Module::resetAll);
         JsonObject json = read(file(name));
-        if (json != null) loadModules(json, false);
+        replace(json == null ? new JsonObject() : json, false);
         changed();
     }
 
@@ -314,7 +328,10 @@ public final class Config {
     /** The player is in this game now, or null for anywhere else. */
     public static void playing(GameMode game) {
         String next = BY_GAME.next(game, profile);
-        if (next != null && profiles().contains(next)) switchTo(next);
+        if (next == null || !profiles().contains(next)) return;
+        switchTo(next);
+        // The world came before the profile, whose mods still have to hear of it.
+        Modules.worldChanged();
     }
 
     /** A new profile with everything as it is now. */
@@ -403,8 +420,7 @@ public final class Config {
         for (int i = 2; exists(free); i++) free = name + " " + i;
         flush();
         profile = free;
-        Modules.all().forEach(Module::resetAll);
-        loadModules(json, true);
+        replace(json, true);
         changed();
         flush();
         return null;

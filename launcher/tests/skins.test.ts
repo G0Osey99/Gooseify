@@ -190,7 +190,10 @@ describe('the wardrobe', () => {
 
   it('adds pictures that are dropped, and nothing else', async () => {
     const added: SavedSkin = { ...knight, id: 'n', name: 'New' }
-    const { store, wardrobe: w, call } = await wardrobe({ skins_add: () => ({ ids: ['n'], skins: [added, knight] }), mods_add: () => [] })
+    const counts = [1, 0]
+    const { store, wardrobe: w, call } = await wardrobe({ skins_add: () => ({ ids: ['n'], added: counts.shift()!, skins: [added, knight] }), mods_add: () => [] })
+    // As if the page was never opened.
+    w.saved = []
     await store.drop(['/a/New.PNG'])
     expect(call).toHaveBeenCalledWith('skins_add', { paths: ['/a/New.PNG'] })
     expect(store.page).toBe('skins')

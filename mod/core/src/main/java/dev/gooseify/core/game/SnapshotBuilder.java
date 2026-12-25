@@ -78,7 +78,7 @@ final class SnapshotBuilder {
     LobbyRow row(String name) {
         var stats = services.player(name);
         var mark = tab.mark(name);
-        boolean self = name.equals(services.session().self());
+        boolean self = name.equals(services.session().listedAs());
         int before = self || !stats.resolved() ? 0 : services.encounters().timesBefore(name, stats.uuid(), match.gameKey());
         return new LobbyRow(stats, mark.color(), mark.letter(), tab.ping(name), self, match.party.has(name), match.live.out(name),
                 match.roster.away(name), match.live.respawnIn(name, services.clock().millis()), before);

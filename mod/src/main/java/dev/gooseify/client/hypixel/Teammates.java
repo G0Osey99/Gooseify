@@ -90,7 +90,8 @@ final class Teammates extends PanelHud {
     }
 
     private static int health(Scoreboard board, ScoreboardObjective list, String name) {
-        // Asking for a score that isn't there would make one.
-        return list == null || !board.hasScore(name, list) ? UNKNOWN : board.getScore(name, list).get();
+        // Asking for a score that isn't there would make one, of 0. The list on Tab does that, and nobody alive has 0.
+        int score = list == null || !board.hasScore(name, list) ? 0 : board.getScore(name, list).get();
+        return score > 0 ? score : UNKNOWN;
     }
 }

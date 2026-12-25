@@ -60,7 +60,8 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
                 Minecraft.getInstance().openScreen(new ReplayScreen());
             } catch (IOException e) {
                 Gooseify.LOG.warn("Can't watch {}", replay.file(), e);
-                Notices.show(Notices.Kind.BAD, "Can't watch this replay", "The file is damaged");
+                Notices.show(Notices.Kind.BAD, "Can't watch this replay",
+                        e.getCause() instanceof OutOfMemoryError ? "There isn't enough memory for it" : "The file is damaged");
             }
         });
     }
@@ -526,7 +527,7 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
                 Filming.start(plan, this::filmed);
             } catch (IOException e) {
                 Gooseify.LOG.warn("Can't make a clip", e);
-                Notices.show(Notices.Kind.BAD, "The clip wasn't made", "Is there room on this computer?");
+                Notices.show(Notices.Kind.BAD, "The clip wasn't made", Filming.why(e));
             }
         });
     }
@@ -555,7 +556,7 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
 
     private void filmed(Filming filming, Path clip) {
         if (clip == null) {
-            if (!filming.wasCancelled()) Notices.show(Notices.Kind.BAD, "The clip wasn't made", "Is there room on this computer?");
+            if (!filming.wasCancelled()) Notices.show(Notices.Kind.BAD, "The clip wasn't made", Filming.why(filming.problem()));
             return;
         }
         String size;

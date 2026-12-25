@@ -21,10 +21,13 @@ final class HitTracker {
     private final Deque<Attack> waiting = new ArrayDeque<>();
     private int target = NOBODY, comboTarget = NOBODY;
     private int combo;
-    private long lastHit;
+    /** landed: when the attack behind the last hit was made. */
+    private long lastHit, landed;
     private double lastDistance = Double.NaN;
 
     void attacked(int id, double distance, long now) {
+        // Too soon after one that landed to hurt them again, so whatever hurts them next is someone else's.
+        if (id == comboTarget && now - landed < IMMUNE) return;
         if (id != target) waiting.clear();
         target = id;
         waiting.add(new Attack(now, distance));
@@ -35,14 +38,15 @@ final class HitTracker {
     boolean hurt(int id, long now) {
         if (id != target) return false;
         expire(now);
-        Attack landed = waiting.poll();
-        if (landed == null) return false;
-        while (!waiting.isEmpty() && waiting.peek().time - landed.time < IMMUNE) waiting.poll();
+        Attack attack = waiting.poll();
+        if (attack == null) return false;
+        landed = attack.time;
+        while (!waiting.isEmpty() && waiting.peek().time - landed < IMMUNE) waiting.poll();
         if (id != comboTarget || now - lastHit > COMBO_LASTS) combo = 0;
         comboTarget = id;
         combo++;
         lastHit = now;
-        lastDistance = landed.distance;
+        lastDistance = attack.distance;
         return true;
     }
 

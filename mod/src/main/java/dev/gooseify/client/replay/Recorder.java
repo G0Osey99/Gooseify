@@ -2,6 +2,7 @@ package dev.gooseify.client.replay;
 
 import dev.gooseify.client.Gooseify;
 import dev.gooseify.client.hypixel.StatsEngine;
+import dev.gooseify.client.mixin.replay.ConnectionAccessor;
 import dev.gooseify.client.ui.Notices;
 import dev.gooseify.client.util.Server;
 import dev.gooseify.core.game.Snapshot;
@@ -106,11 +107,25 @@ public final class Recorder {
         if (recording != null) begin(recording);
     }
 
+    /** A replay isn't worth a crash, or the connection: this one ends here instead. */
+    private static void broke(Recording recording, Exception e) {
+        Gooseify.LOG.warn("Couldn't record", e);
+        recording.failed = true;
+    }
+
     private static Recording create(boolean hand) {
         return new Recording(Replays.folder().resolve(NAMES.format(LocalDateTime.now()) + ReplayFile.EXTENSION), hand);
     }
 
     private static void begin(Recording recording) {
+        try {
+            beginNow(recording);
+        } catch (RuntimeException e) {
+            broke(recording, e);
+        }
+    }
+
+    private static void beginNow(Recording recording) {
         var handler = MC.getNetworkHandler();
         PlayerInfo listed = handler.getOnlinePlayer(MC.player.getUuid());
         var who = listed == null ? MC.player.getGameProfile() : listed.getProfile();
@@ -125,25 +140,32 @@ public final class Recorder {
     }
 
     public static void tick() {
-        automatic = Replays.MOD.isOn() && Replays.MOD.automatic.on();
+        boolean wanted = Replays.MOD.isOn() && Replays.MOD.automatic.on(), now = wanted && !automatic;
+        automatic = wanted;
+        // Switched on in the middle of a game, by the profile for that game perhaps. There's no new world to wait for.
+        if (now && MC.player != null && !MC.getNetworkHandler().getConnection().isLocal()) start(false);
         // Seen here and not when it's switched, because changing profiles switches every mod off for a moment.
         if (!Replays.MOD.isOn() && current != null) stop();
         Recording recording = current;
-        if (recording == null || !recording.hasBegun() || MC.player == null || Playback.on()) return;
-        try {
-            PacketByteBuf changes = self.changes(MC.player);
-            if (changes != null) recording.add(Packets.SELF, changes);
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
-        if (alive && MC.player.getHealth() <= 0) mark("You died");
-        alive = MC.player.getHealth() > 0;
+        if (recording == null || MC.player == null || Playback.on()) return;
+        if (recording.hasBegun()) follow(recording);
         if (++ticks % 20 != 0) return;
-        look(recording);
+        if (recording.hasBegun()) look(recording);
         if (recording.failed) {
             stop(recording);
             Notices.show(Notices.Kind.BAD, "The replay stopped recording", "Is the disk full?");
         } else if (recording.time() > LONGEST) stop(recording);
+    }
+
+    private static void follow(Recording recording) {
+        try {
+            PacketByteBuf changes = self.changes(MC.player);
+            if (changes != null) recording.add(Packets.SELF, changes);
+        } catch (IOException | RuntimeException e) {
+            broke(recording, e);
+        }
+        if (alive && MC.player.getHealth() <= 0) mark("You died");
+        alive = MC.player.getHealth() > 0;
     }
 
     /** What is it of? On Hypixel, a lobby is of nothing, and SkyBlock never ends. */
@@ -155,7 +177,7 @@ public final class Recorder {
         Sidebar sidebar = StatsEngine.readSidebar();
         boolean known = sidebar.place() == Place.GAME || sidebar.place() == Place.PREGAME;
         String title = StatsEngine.sidebarTitle();
-        if (!known && !recording.byHand && (sidebar.serverId().startsWith("L") || title.equals("Skyblock"))) {
+        if (!known && !recording.byHand && (sidebar.serverId().startsWith("L") || title.startsWith("Skyblock"))) {
             finish(recording, false);
         } else if (known) {
             worthwhile |= sidebar.place() == Place.GAME;
@@ -191,8 +213,8 @@ public final class Recorder {
         if (recording == null || !recording.hasBegun() || Playback.on()) return;
         try {
             recording.add(Packets.id(packet), Packets.bytes(packet));
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
+        } catch (IOException | RuntimeException e) {
+            broke(recording, e);
         }
     }
 
@@ -214,17 +236,21 @@ public final class Recorder {
     }
 
     /** From where the player is now. */
-    static void start() {
+    static void start(boolean hand) {
         if (current != null || MC.world == null || Playback.on()) return;
-        byHand = true;
-        Recording recording = create(true);
-        // After the packets that are already here, and before the ones that come from now on.
-        Runnable first = () -> {
-            if (MC.world != null) begin(recording);
-        };
-        Replays.afterPackets(first);
-        dimension = MC.player.dimension;
-        current = recording;
+        byHand = hand;
+        Recording recording = create(hand);
+        // On the network's thread, so that every packet is either already waiting for the game or yet to come. The world
+        // as it is after the first of those is where the others go on from.
+        ((ConnectionAccessor) MC.getNetworkHandler().getConnection()).gooseify$channel().eventLoop().execute(() -> {
+            synchronized (TURN) {
+                if (current != null) return;
+                Replays.afterPackets(() -> {
+                    if (MC.world != null) begin(recording);
+                });
+                current = recording;
+            }
+        });
     }
 
     public static void stop() {

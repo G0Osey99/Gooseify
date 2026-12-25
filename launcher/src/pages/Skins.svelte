@@ -4,7 +4,7 @@
   import Trash from '@lucide/svelte/icons/trash-2'
   import { tick, untrack } from 'svelte'
   import { useStore } from '../lib/context'
-  import type { SkinModel } from '../lib/ipc'
+  import type { SavedSkin, SkinModel } from '../lib/ipc'
   import Segmented from '../ui/Segmented.svelte'
   import SkinPicture from '../ui/SkinPicture.svelte'
   import SkinStage from '../ui/SkinStage.svelte'
@@ -26,9 +26,10 @@
   let doing = $state<'renaming' | 'deleting' | null>(null)
   let name = $state('')
   let about = $state<HTMLElement>()
+  let yours = $state<HTMLElement>()
 
   // Another account, or the same one signed in again.
-  const who = $derived(`${store.account?.uuid} ${store.account?.expired}`)
+  const who = $derived(`${store.account?.uuid} ${store.account?.expired} ${store.signIns}`)
   $effect(() => {
     void who
     untrack(() => void wardrobe.open())
@@ -47,6 +48,13 @@
     await tick()
     if (next === 'renaming') about?.querySelector('input')?.select()
     else about?.querySelector<HTMLElement>(next ? '.plain' : 'button')?.focus()
+  }
+
+  async function remove(skin: SavedSkin) {
+    if (!(await wardrobe.remove(skin))) return
+    await tick()
+    const next = yours?.querySelector<HTMLElement>('.tile[aria-pressed="true"]') ?? yours?.querySelector('h2')
+    next?.focus()
   }
 
   async function renamed(event: SubmitEvent) {
@@ -109,7 +117,7 @@
           {:else if shown && doing === 'deleting'}
             <p class="name">Delete {shown.name}?</p>
             <div class="buttons">
-              <button type="button" class="btn danger" onclick={() => wardrobe.remove(shown)}>Delete</button>
+              <button type="button" class="btn danger" onclick={() => remove(shown)}>Delete</button>
               <button type="button" class="btn plain" onclick={() => show(null)}>Keep</button>
             </div>
           {:else}
@@ -142,8 +150,8 @@
     </section>
 
     <div class="rest">
-      <section class="section">
-        <h2>Your skins</h2>
+      <section class="section" bind:this={yours}>
+        <h2 tabindex="-1">Your skins</h2>
         {#if saved.length > 0 || unsaved}
           <ul class="tiles">
             {#if unsaved}

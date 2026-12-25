@@ -1,5 +1,6 @@
 package dev.gooseify.client.module.pvp;
 
+import dev.gooseify.client.config.Config;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.module.Category;
 import dev.gooseify.client.module.Module;
@@ -75,7 +76,7 @@ public final class CustomSounds extends Module {
     private final Map<Moment, Choice<Sound>> sounds = new EnumMap<>(Moment.class);
     private final Map<Moment, Slider> volumes = new EnumMap<>(Moment.class);
     private Moment touched;
-    private boolean several, picked;
+    private boolean picked;
     private long touchedAt;
     private LiveGame.Tally before;
     private boolean hadBed;
@@ -126,9 +127,8 @@ public final class CustomSounds extends Module {
     // --- Trying them in the menu ---
 
     private void touched(Moment moment, boolean sound) {
-        if (!(mc.screen instanceof Menu)) return;
-        several |= touched != null && touched != moment;
-        picked |= sound;
+        if (!(mc.screen instanceof Menu) || Config.isLoading()) return;
+        picked = sound || picked && touched == moment;
         touched = moment;
         touchedAt = System.currentTimeMillis();
     }
@@ -137,12 +137,12 @@ public final class CustomSounds extends Module {
     public void preview() {
         if (touched == null || System.currentTimeMillis() - touchedAt < REST) return;
         Moment moment = touched;
-        boolean all = several, chosen = picked;
+        boolean chosen = picked;
         touched = null;
-        several = picked = false;
-        if (all || play(moment) || !chosen) return;
+        picked = false;
+        if (play(moment) || !chosen) return;
         GooseScreen.openFolder(SoundFiles.folder());
-        Notices.show(Notices.Kind.CAUTION, "Add a file called " + moment.id + ".ogg", "To the folder that just opened. WAV works too, up to 4 MB");
+        Notices.show(Notices.Kind.CAUTION, "Add a file called " + moment.id + ".ogg", "To the folder that just opened. WAV works too, up to 4 MB and 30 seconds");
     }
 
     /** False if it's the player's own and there's no file for it. */

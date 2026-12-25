@@ -64,6 +64,7 @@ public final class Filming {
     private static final class Frame {
         final int[] picture;
         final short[] sound = new short[Mp4Writer.SAMPLE_RATE / RATE * 2 + 2];
+        /** How long the sound is. There are two numbers for each, left and right. */
         int samples;
 
         Frame(int pixels) {
@@ -108,9 +109,14 @@ public final class Filming {
         file = folder().resolve(replay.replay.info().title().replaceAll("[^\\p{L}\\p{N} ._-]", "_") + " " + WHEN.format(LocalDateTime.now()) + ".mp4");
         tidy();
         video = new Mp4Writer(file, plan.shape.width, plan.shape.height, RATE);
-        for (int i = 0; i < 4; i++) empty.add(new Frame(plan.shape.width * plan.shape.height));
-        pixels = BufferUtils.createIntBuffer(plan.shape.width * plan.shape.height);
-        picture = new RenderTarget(plan.shape.width, plan.shape.height, true);
+        try {
+            for (int i = 0; i < 4; i++) empty.add(new Frame(plan.shape.width * plan.shape.height));
+            pixels = BufferUtils.createIntBuffer(plan.shape.width * plan.shape.height);
+            picture = new RenderTarget(plan.shape.width, plan.shape.height, true);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            video.cancel();
+            throw new IOException(e);
+        }
         picture.setClearColor(0, 0, 0, 0);
         work.setDaemon(true);
     }
@@ -144,11 +150,25 @@ public final class Filming {
         made.mc.getSoundManager().stop();
         replay.playing = false;
         replay.covered = 0;
-        replay.to(plan.from);
+        try {
+            replay.to(plan.from);
+            made.work.start();
+        } catch (OutOfMemoryError e) {
+            made.video.cancel();
+            made.picture.destroyBuffers();
+            throw new IOException(e);
+        }
         made.started = System.nanoTime();
         now = made;
         made.reshaped();
-        made.work.start();
+    }
+
+    /** What to tell the player about a clip that wasn't made. */
+    public static String why(Throwable problem) {
+        for (Throwable cause = problem; cause != null; cause = cause.getCause()) {
+            if (cause instanceof OutOfMemoryError) return "There isn't enough memory for it";
+        }
+        return "Is there room on this computer?";
     }
 
     /** Stops it, with no video. */
@@ -277,7 +297,7 @@ public final class Filming {
                 Frame frame = full.take();
                 if (frame == LAST) break;
                 video.frame(frame.picture);
-                video.sound(frame.sound, frame.samples);
+                video.sound(frame.sound, frame.samples * 2);
                 empty.add(frame);
             }
             video.close();
@@ -323,6 +343,11 @@ public final class Filming {
 
     public boolean wasCancelled() {
         return cancelled;
+    }
+
+    /** Null if it went well. */
+    public IOException problem() {
+        return failed;
     }
 
     void sound(SoundInstance sound, int delay) {

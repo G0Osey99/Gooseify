@@ -276,3 +276,40 @@ async fn two_who_need_a_token_at_once_renew_it_once() {
     auth.drop_token(&session);
     assert!(!lock(&auth.tokens).contains_key("abc"));
 }
+
+#[tokio::test]
+async fn a_slow_renewal_holds_up_nobody_else_and_does_not_outlive_its_account() {
+    let server = services(good_xsts(), 200).await;
+    let token = json!({"access_token": "ms", "refresh_token": "r2"});
+    let slow = ResponseTemplate::new(200).set_body_json(token);
+    Mock::given(path("/token"))
+        .respond_with(slow.set_delay(Duration::from_millis(600)))
+        .mount(&server)
+        .await;
+    let dir = tempfile::tempdir().unwrap();
+    let auth = auth(&server, dir.path(), "app");
+    let account = |uuid: &str, active| Account {
+        uuid: uuid.into(),
+        name: "Goose".into(),
+        active,
+        expired: false,
+    };
+    auth.change(|a| a.extend([account("abc", false), account("def", true)]))
+        .unwrap();
+    auth.store.set("abc", "r1").unwrap();
+    let until = Instant::now() + Duration::from_secs(60);
+    lock(&auth.tokens).insert("def".into(), ("cached".into(), until));
+
+    let others = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let start = Instant::now();
+        assert_eq!(auth.session().await.unwrap().token, "cached");
+        assert_eq!(auth.remove("abc").await.unwrap().len(), 1);
+        assert!(start.elapsed() < Duration::from_millis(300));
+    };
+    let (renewed, ()) = tokio::join!(auth.session_for("abc"), others);
+    assert_eq!(renewed.unwrap_err().code, "auth-expired");
+    assert_eq!(auth.store.get("abc").unwrap(), None);
+    assert!(!lock(&auth.tokens).contains_key("abc"));
+    assert_eq!(auth.accounts().len(), 1);
+}

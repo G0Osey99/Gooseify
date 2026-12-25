@@ -41,7 +41,7 @@ public final class ReplayMod extends TextHud {
         if (record.matches(code)) {
             if (Recorder.running()) Recorder.stop();
             else {
-                Recorder.start();
+                Recorder.start(true);
                 Notices.show(Icons.CIRCLE_DOT, Theme.BAD, "Recording", Key.label(record.get()) + " stops it");
             }
         } else if (mark.matches(code) && Recorder.mark("Marked")) Notices.show(Icons.FLAG, Theme.accent(), "Marked", "At " + Replays.clock(Recorder.time()));

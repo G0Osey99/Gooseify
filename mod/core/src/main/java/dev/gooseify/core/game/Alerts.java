@@ -73,7 +73,7 @@ final class Alerts {
             toldOn = match.gameKey();
             told.clear();
         }
-        String self = services.session().self();
+        String self = services.session().listedAs();
         for (String name : match.players) {
             if (!name.equals(self) && !told.contains(name)) warn(services.player(name));
         }

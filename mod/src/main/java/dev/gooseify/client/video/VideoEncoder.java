@@ -55,8 +55,13 @@ final class VideoEncoder {
             Thread t = new Thread(this::work, "Clip encoder " + (i + 1));
             t.setDaemon(true);
             t.setPriority(Thread.NORM_PRIORITY - 1);
+            try {
+                t.start();
+            } catch (OutOfMemoryError e) {
+                stop();
+                throw e;
+            }
             threads.add(t);
-            t.start();
         }
     }
 
@@ -127,12 +132,12 @@ final class VideoEncoder {
     }
 
     private void work() {
-        Coder coder = new Coder();
-        SliceWriter writer = null;
-        short[][] wide = new short[6][mw * 16 + 2 * Frame.PAD];
-        short[] sums = new short[mw * 16 + 2 * Frame.PAD];
-        Bits head = new Bits(64);
         try {
+            Coder coder = new Coder();
+            SliceWriter writer = null;
+            short[][] wide = new short[6][mw * 16 + 2 * Frame.PAD];
+            short[] sums = new short[mw * 16 + 2 * Frame.PAD];
+            Bits head = new Bits(64);
             for (Job job = next(); job != null; job = next()) {
                 if (job.row >= 0) code(coder, job.frame, job.row, wide, sums);
                 else write(writer == null ? writer = new SliceWriter() : writer, job.frame, head);
@@ -183,8 +188,8 @@ final class VideoEncoder {
         byte[] states = f.key ? stateKey : stateNext;
         if (states == null) Cabac.start(states = new byte[Cabac.CONTEXTS], f.key, f.base);
         Rounding.prices(states, f.prices);
-        // One for being written, one for later frames to refer to.
-        f.holds = 2;
+        // One for being coded, one for being written, and one for later frames to refer to.
+        f.holds = 3;
         for (Frame r : f.refs) r.holds++;
         recent.addFirst(f);
         if (recent.size() > Frame.REFS) release(recent.pollLast());
@@ -220,6 +225,7 @@ final class VideoEncoder {
                 spare.push(f.source);
                 f.source = null;
                 for (Frame r : f.refs) release(r);
+                release(f);
                 notifyAll();
             }
         }

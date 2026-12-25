@@ -3,6 +3,7 @@ package dev.gooseify.client.replay;
 import com.mojang.authlib.GameProfile;
 import dev.gooseify.client.Gooseify;
 import dev.gooseify.client.config.Config;
+import dev.gooseify.client.mixin.ChatGuiAccessor;
 import dev.gooseify.client.mixin.replay.ClientPlayNetworkHandlerAccessor;
 import dev.gooseify.client.mixin.replay.GameGuiAccessor;
 import dev.gooseify.client.mixin.replay.PlayerInfoInvoker;
@@ -19,6 +20,8 @@ import net.minecraft.client.ClientPlayerInteractionManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.TickTimer;
 import net.minecraft.client.entity.living.player.ClientPlayerEntity;
+import net.minecraft.client.gui.chat.ChatGui;
+import net.minecraft.client.gui.ChatMessage;
 import net.minecraft.client.entity.living.player.RemoteClientPlayerEntity;
 import net.minecraft.client.network.PlayerInfo;
 import net.minecraft.client.network.handler.ClientPlayNetworkHandler;
@@ -33,6 +36,7 @@ import net.minecraft.network.PacketFlow;
 import net.minecraft.client.network.handler.ClientPlayPacketHandler;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.AddPlayerS2CPacket;
+import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityDataS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityEquipmentS2CPacket;
@@ -42,6 +46,7 @@ import net.minecraft.network.packet.s2c.play.EntityTeleportS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityS2CPacket;
 import net.minecraft.network.packet.s2c.play.GameEventS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerInfoS2CPacket;
+import net.minecraft.network.packet.s2c.play.SignUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldChunkS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldChunksS2CPacket;
 import net.minecraft.scoreboard.Scoreboard;
@@ -85,6 +90,26 @@ public final class Playback {
     private record Line(int tick, Text text) {
     }
 
+    /** The player's own chat and what they typed, which they have back afterwards. */
+    private record Chat(int ticks, List<ChatMessage> messages, List<ChatMessage> lines, List<String> typed) {
+        static Chat now() {
+            ChatGui chat = MC.gui.getChat();
+            var lists = (ChatGuiAccessor) chat;
+            return new Chat(MC.gui.getTicks(), List.copyOf(lists.gooseify$messages()), List.copyOf(lists.gooseify$lines()), List.copyOf(chat.getRecentMessages()));
+        }
+
+        void again() {
+            ChatGui chat = MC.gui.getChat();
+            var lists = (ChatGuiAccessor) chat;
+            chat.clear();
+            lists.gooseify$messages().addAll(messages);
+            lists.gooseify$lines().addAll(lines);
+            chat.getRecentMessages().addAll(typed);
+            // How old a message is comes from this, and the replay has set it to its own time.
+            ((GameGuiAccessor) MC.gui).gooseify$ticks(ticks);
+        }
+    }
+
     public final Replays.Replay replay;
     public final Lens lens;
     public final int length;
@@ -105,6 +130,7 @@ public final class Playback {
     private final ClientWorld world;
     private final boolean debug, hidden;
     private final int perspective;
+    private final Chat before = Chat.now();
     /** Whoever recorded it. They see themself as others do. */
     private RemoteClientPlayerEntity self;
 
@@ -136,7 +162,7 @@ public final class Playback {
             who = start.who();
             handler = new ClientPlayNetworkHandler(MC, null, new Nobody(), MC.getSession().getProfile());
             world = start.world(handler, MC.profiler);
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
             file.close();
             throw e instanceof IOException io ? io : new IOException(e);
         }
@@ -220,7 +246,7 @@ public final class Playback {
         try {
             opened.enter();
             return opened;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | OutOfMemoryError e) {
             close();
             throw new IOException(e);
         }
@@ -232,6 +258,9 @@ public final class Playback {
         MC.options.debugEnabled = MC.options.hideGui = false;
         MC.options.perspective = 0;
         MC.gui.getChat().clear();
+        // What the player last looked at in a game would keep its outline here.
+        MC.crosshairTarget = null;
+        MC.targetEntity = null;
         MC.setWorld(world);
         MC.player.setNetworkId(CAMERA_ID);
         MC.player.noClip = true;
@@ -256,9 +285,8 @@ public final class Playback {
         MC.options.debugEnabled = closed.debug;
         MC.options.hideGui = closed.hidden;
         MC.options.perspective = closed.perspective;
-        MC.gui.getChat().clear();
-        MC.gui.setTitles("", "", 0, 0, 0);
-        MC.gui.resetTitleTimes();
+        closed.before.again();
+        clearTitles();
         MC.setWorld(null);
         try {
             closed.file.close();
@@ -345,7 +373,7 @@ public final class Playback {
             if (goal < done - 1) back(goal);
             while (!broken && done < goal - SETTLE) skip();
             while (!broken && done <= goal) tick();
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             broken(e);
         } finally {
             quiet = false;
@@ -356,6 +384,15 @@ public final class Playback {
 
     /** One tick of the world, the way the game does it. */
     private void tick() {
+        try {
+            tickNow();
+        } catch (RuntimeException e) {
+            // Something recorded can be too odd for the game. It isn't worth a crash.
+            broken(e);
+        }
+    }
+
+    private void tickNow() {
         try {
             records(false);
         } catch (IOException e) {
@@ -459,11 +496,14 @@ public final class Playback {
         MC.particleManager.setWorld(world);
         MC.getSoundManager().stop();
         MC.gui.getChat().clear();
-        MC.gui.setTitles("", "", 0, 0, 0);
-        MC.gui.setTitles(null, null, 0, 0, 0);
+        clearTitles();
+        appear();
+    }
+
+    private static void clearTitles() {
+        MC.gui.setTitles(null, null, -1, -1, -1);
         MC.gui.resetTitleTimes();
         MC.gui.setOverlayMessage("", false);
-        appear();
     }
 
     /** Puts whoever recorded it into the world, again if they died or left it. */
@@ -478,11 +518,12 @@ public final class Playback {
         world.forceEntity(id, self);
     }
 
-    /** What blocks were before each change to them. */
+    /** What blocks were before each change to them, and what was written on them. */
     private final class Changes {
         private long[] places = new long[1024];
         private int[] states = new int[1024];
         private final Map<Integer, BlockEntity> entities = new HashMap<>();
+        private final Map<Integer, Packet<ClientPlayPacketHandler>> contents = new HashMap<>();
         private int size;
         private boolean undoing;
 
@@ -497,6 +538,16 @@ public final class Playback {
             states[size++] = Block.serialize(was);
         }
 
+        /** The text of a sign, a head's owner or a banner's pattern is about to change. The block itself stays. */
+        @SuppressWarnings("unchecked")
+        void written(BlockPos pos) {
+            BlockEntity entity = world.getBlockEntity(pos);
+            var was = entity == null ? null : (Packet<ClientPlayPacketHandler>) entity.createUpdatePacket();
+            if (was == null) return;
+            add(pos, world.getBlockState(pos), null);
+            contents.put(size - 1, was);
+        }
+
         int size() {
             return size;
         }
@@ -505,6 +556,12 @@ public final class Playback {
             undoing = true;
             while (size > to) {
                 BlockPos pos = BlockPos.fromLong(places[--size]);
+                var said = contents.remove(size);
+                if (said != null) {
+                    said.handle(handler);
+                    world.notifyRegionChanged(pos, pos);
+                    continue;
+                }
                 world.setBlockState(pos, Block.deserialize(states[size]), 2);
                 BlockEntity entity = entities.remove(size);
                 if (entity == null) continue;
@@ -567,6 +624,14 @@ public final class Playback {
             }
             case ChatMessageS2CPacket said -> {
                 if (said.getType() != 2) lines.add(new Line(done, said.getMessage()));
+                return false;
+            }
+            case SignUpdateS2CPacket sign -> {
+                changes.written(sign.getPos());
+                return false;
+            }
+            case BlockEntityUpdateS2CPacket block -> {
+                changes.written(block.getPos());
                 return false;
             }
             case WorldChunkS2CPacket chunk -> {
@@ -637,7 +702,7 @@ public final class Playback {
         }
     }
 
-    private void broken(IOException e) {
+    private void broken(Exception e) {
         Gooseify.LOG.warn("Can't read more of {}", replay.file(), e);
         playing = false;
         waiting = true;
