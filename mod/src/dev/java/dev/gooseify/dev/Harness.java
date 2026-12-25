@@ -22,6 +22,7 @@ import dev.gooseify.client.setting.Slider;
 import dev.gooseify.client.setting.Toggle;
 import dev.gooseify.client.replay.Filming;
 import dev.gooseify.client.ui.GooseScreen;
+import dev.gooseify.client.ui.ReplayScreen;
 import dev.gooseify.client.ui.HomeScreen;
 import dev.gooseify.client.ui.HudEditor;
 import dev.gooseify.client.ui.Menu;
@@ -125,7 +126,8 @@ public final class Harness {
             loaded = true;
             String file = System.getProperty("gooseify.script");
             if (file != null) {
-                try {
+                ReplayScreen.inBackground = true;
+            try {
                     for (String line : Files.readAllLines(Path.of(file))) {
                         if (!line.isBlank() && !line.startsWith("#")) SCRIPT.add(line.trim());
                     }
@@ -136,6 +138,7 @@ public final class Harness {
         }
         if (SCRIPT.isEmpty()) return;
         Busy.tick(mc);
+        Duel.tick(mc);
         if (System.nanoTime() > DEADLINE) {
             say("TIMEOUT at: " + SCRIPT.peek());
             SCRIPT.clear();
@@ -253,6 +256,9 @@ public final class Harness {
                 else Trace.start(a[1]);
             }
             case "sway" -> Trace.sway(a[1].equals("on"));
+            // duel <player or off>: fights them. aim <file> <player>, then aim end: how well a replay's camera is aimed at them
+            case "duel" -> Duel.start(mc, a[1]);
+            case "aim" -> Duel.aim(a[1], a.length > 2 ? a[2] : "");
             // busy <players>: they run, swing and build around you until you leave
             case "busy" -> Busy.start(mc, Integer.parseInt(a[1]));
             case "unlist" -> FakeHypixel.unlist(mc, a[1]);
@@ -700,6 +706,7 @@ public final class Harness {
         drawn++;
         Labels.frame();
         Trace.frame(mc);
+        Duel.frame(mc);
         long now = System.nanoTime();
         if (fpsLabel != null) {
             // By the clock, so every run sees the same view at the same moment however fast it draws.

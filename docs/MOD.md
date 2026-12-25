@@ -77,6 +77,16 @@ Then add a constant to the right list (`HudMods`, `PvpMods`); its order there is
 - A clip has its own clock. While `Filming.on()`, the game's time, frame limit and sounds follow the clip, so it comes out
   smooth on a slow computer too. It's drawn into its own render target, never the window's.
 - The free camera works in a replay only. Hypixel allows it there and not in a live game.
+- Other players are always seen late: by the ping, and by the three ticks Minecraft takes to move them. Through someone
+  else's eyes that puts their crosshair beside whoever they hit. So `Sights` reads their moves ahead and has each turn end
+  when the server said it did, and `Trails` draws everybody else where they were on that player's screen.
+  `Trails.late` has the numbers, which were measured with two and three games playing each other over slow connections.
+- The mouse turns the camera like in the game, and `ReplayScreen` folds its controls away. While it looks through someone's
+  eyes the mouse does nothing, and a movement key has to be held to leave, so nobody loses the view by accident.
+- What the viewer remembers (field of view, flying speed, what's shown) is in `Viewing`. It's kept in `client.json`, not in a
+  profile, so it's the same whichever profile a game switched to.
+- Keys for the viewer are settings of `ReplayMod` marked `inReplays(false)`. They only clash with each other, with the
+  keys that fly the camera, and with full screen and screenshots, never with keys for playing.
 
 ## Menus in place of Minecraft's
 

@@ -3,6 +3,7 @@ package dev.gooseify.client.replay;
 import dev.gooseify.client.Gooseify;
 import dev.gooseify.client.hypixel.StatsEngine;
 import dev.gooseify.client.mixin.replay.ConnectionAccessor;
+import dev.gooseify.client.module.hud.PingReading;
 import dev.gooseify.client.ui.Notices;
 import dev.gooseify.client.util.Server;
 import dev.gooseify.core.game.Snapshot;
@@ -46,6 +47,7 @@ public final class Recorder {
     private static volatile boolean automatic, byHand;
     private static int dimension;
 
+    private static final PingReading PING = new PingReading();
     private static Self self = new Self();
     private static LiveGame.Tally before;
     private static boolean alive;
@@ -146,10 +148,14 @@ public final class Recorder {
         if (now && MC.player != null && !MC.getNetworkHandler().getConnection().isLocal()) start(false);
         // Seen here and not when it's switched, because changing profiles switches every mod off for a moment.
         if (!Replays.MOD.isOn() && current != null) stop();
+        if (MC.player == null || Playback.on()) return;
+        boolean second = ++ticks % 20 == 0;
+        // Between games too: Hypixel only says it in a lobby.
+        if (second) PING.read(MC);
         Recording recording = current;
-        if (recording == null || MC.player == null || Playback.on()) return;
+        if (recording == null) return;
         if (recording.hasBegun()) follow(recording);
-        if (++ticks % 20 != 0) return;
+        if (!second) return;
         if (recording.hasBegun()) look(recording);
         if (recording.failed) {
             stop(recording);
@@ -170,6 +176,7 @@ public final class Recorder {
 
     /** What is it of? On Hypixel, a lobby is of nothing, and SkyBlock never ends. */
     private static void look(Recording recording) {
+        recording.info.ping = PING.figure();
         if (!Server.onHypixel()) {
             worthwhile |= recording.time() > SHORTEST;
             return;

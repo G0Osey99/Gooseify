@@ -133,6 +133,8 @@ public abstract class GooseScreen extends Screen {
         if (!drawn) return;
         pressed |= Keyboard.getEventKeyState() && !Keyboard.isRepeatEvent();
         if (!pressed) return;
+        // Held a little too long, it would close this, then what's behind it, and so on.
+        if (Keyboard.getEventKey() == Keys.ESCAPE && Keyboard.isRepeatEvent()) return;
         boolean choosing = ui.capturing();
         if (Keyboard.getEventKeyState()) keyPressed(Keyboard.getEventCharacter(), Keyboard.getEventKey());
         // A key picked for screenshots shouldn't take one, and full screen changes the size of what a clip is drawn into.

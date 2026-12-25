@@ -263,7 +263,11 @@ public final class Ui {
     }
 
     public boolean pressedAnywhere() {
-        return pressed[0] && popup == null && !covered;
+        return pressedAnywhere(0);
+    }
+
+    public boolean pressedAnywhere(int button) {
+        return pressed[button] && popup == null && !covered;
     }
 
     public boolean releasedNow() {
@@ -283,6 +287,11 @@ public final class Ui {
         boolean mine = id.equals(dragging);
         if (mine && released[0]) dragging = null;
         return mine;
+    }
+
+    /** Whatever is being dragged stays where it is. */
+    void letGo() {
+        dragging = null;
     }
 
     boolean dragging() {

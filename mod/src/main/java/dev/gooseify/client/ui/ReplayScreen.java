@@ -10,8 +10,11 @@ import dev.gooseify.client.replay.Filming;
 import dev.gooseify.client.replay.Lens;
 import dev.gooseify.client.replay.Playback;
 import dev.gooseify.client.replay.ReplayInfo.Mark;
+import dev.gooseify.client.replay.ReplayMod;
 import dev.gooseify.client.replay.Replays;
 import dev.gooseify.client.replay.Viewer;
+import dev.gooseify.client.replay.Viewing;
+import dev.gooseify.client.setting.Key;
 import dev.gooseify.client.util.Keys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.PlayerInfo;
@@ -19,6 +22,7 @@ import net.minecraft.entity.living.LivingEntity;
 import net.minecraft.entity.living.player.PlayerEntity;
 import net.minecraft.client.options.KeyBinding;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.Display;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -26,28 +30,44 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 
-/** Watching a replay: the world with a bar of controls under it. The mouse stays free, and turns the camera while it's held. */
+/**
+ * Watching a replay. The mouse turns the camera as it does in the game, and the controls are folded away to a line along
+ * the bottom. Escape gives the mouse back and brings them up, a click on the world goes back to looking around.
+ */
 public final class ReplayScreen extends GooseScreen implements Viewer {
+    private static final ReplayMod KEYS = Replays.MOD;
+    private static final Viewing KEPT = Replays.VIEWING;
     private static final double[] SPEEDS = {0.1, 0.25, 0.5, 1, 2, 4, 8};
-    private static final float BAR = 92, EDGE = 14, PAD = 14;
+    private static final float BAR = 56, EDGE = 14, PAD = 12;
     private static final int JUMP = 5000;
-    /** A moment is best seen from a little before it. */
-    private static final int LEAD = 3000;
-    /** Gone once the player has moved the camera. */
-    private static boolean moved;
+    /** How long a movement key is held to leave someone's eyes, in seconds. Shorter is a slip of the finger. */
+    private static final float HOLD = 0.35f;
+    /** The first time there's more to say about how it works, for a while. */
+    private static boolean told;
+    /** For the test harness, whose window is behind all others. */
+    public static boolean inBackground;
 
     private final Playback replay = Playback.now();
     private final Lens lens = replay.lens;
+    private final ReplayTimeline timeline = new ReplayTimeline(this);
     private boolean hidden;
-    /** Where the mouse was when it was last looked at, and how far it has gone since it was pressed. In pixels. */
-    private float lastX, lastY, travelled;
-    private boolean right, wasPlaying, scrubbing;
-    private long scrubbed;
+    /** Whether the mouse turns the camera. If not, it's a pointer for the controls. */
+    private boolean looking;
+    private float heldFor;
+    /** What it was looking at before, and whether the movement key held since then has to be let go first. */
+    private Lens.Mode was;
+    private int whom;
+    private boolean letGo;
+    /** How far the wheel was turned back through someone's eyes, and when. */
+    private float back;
+    private long turned;
+    /** A few words over the world, and until when. */
+    private String said = "";
+    private long saidUntil;
+    /** A popup that another one asked for. */
+    private String next = "";
     private String watching = "";
-    /** The part a clip is made of, in milliseconds. Below 0 while there's none. */
-    private int clipFrom = -1, clipTo;
     private static final double[] PACES = {0.25, 0.5, 1, 2};
-    private static final int CLIP = 10_000, SHORTEST = 500;
     private static int pace = 2;
     private static Filming.Shape shape = Filming.Shape.WIDE;
 
@@ -88,50 +108,140 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
         });
     }
 
+    @Override
+    public void init() {
+        super.init();
+        // In another window the mouse has to work.
+        if (!looking && age() < 1 && inFront()) look(true);
+    }
+
+    @Override
+    public void removed() {
+        look(false);
+        super.removed();
+    }
+
     // --- The camera ---
+
+    /** Takes the mouse to look around with, or gives it back. */
+    private void look(boolean on) {
+        if (on == looking) return;
+        looking = on;
+        heldFor = 0;
+        if (on) {
+            ui.closePopup();
+            ui.letGo();
+            timeline.letGo();
+            minecraft.mouse.lock();
+            // How far it went before this isn't a turn.
+            minecraft.mouse.tick();
+            say("Esc for the controls", 3);
+        } else minecraft.mouse.unlock();
+    }
+
+    private static boolean inFront() {
+        return Display.isActive() || inBackground;
+    }
 
     @Override
     public void steer(float seconds) {
+        if (looking && !inFront()) look(false);
+        if (looking) turn();
         if (asking() || ui.typing()) return;
         var options = minecraft.options;
         int forward = held(options.forwardKey) - held(options.backKey), side = held(options.rightKey) - held(options.leftKey),
                 up = held(options.jumpKey) - held(options.sneakKey);
-        if ((forward | side | up) != 0) moved = true;
+        boolean any = (forward | side | up) != 0;
+        if (lens.mode != was || lens.target != whom) {
+            was = lens.mode;
+            whom = lens.target;
+            heldFor = 0;
+            // The one they flew here with isn't one to leave with.
+            letGo = true;
+        }
+        letGo &= any;
+        if (any && lens.mode != Lens.Mode.FREE) {
+            if (letGo) return;
+            if (heldFor == 0) say("Hold it to fly off", 1.5f);
+            heldFor += seconds;
+            if (heldFor < HOLD) return;
+            lens.free();
+            said = "";
+        }
+        if (any) told = true;
+        else heldFor = 0;
         lens.fly(forward, side, up, seconds);
     }
 
-    private static int held(KeyBinding key) {
-        int code = key.getKeyCode();
-        return code > 0 && Keyboard.isKeyDown(code) ? 1 : 0;
+    /** As the game does it for the same distance. */
+    private void turn() {
+        var mouse = minecraft.mouse;
+        mouse.tick();
+        float slow = minecraft.options.mouseSensitivity * 0.6f + 0.2f, turn = slow * slow * slow * 8 * 0.15f;
+        lens.turn(mouse.x * turn, mouse.y * (minecraft.options.invertMouseY ? turn : -turn));
     }
 
-    /** The mouse over the world: held turns the camera, a click watches someone, and the wheel goes nearer or faster. */
-    private void world(Ui ui, float width, float height) {
-        if (ui.rightClicked(0, 0, width, height)) {
-            LivingEntity under = under(width, height);
-            if (under != null) lens.watch(under, Lens.Mode.AROUND);
+    private static int held(KeyBinding key) {
+        return Key.down(key.getKeyCode()) ? 1 : 0;
+    }
+
+    private void watch(LivingEntity who, Lens.Mode how) {
+        lens.watch(who, how);
+        told = true;
+        String name = who.getDisplayName().getFormattedString();
+        say(how == Lens.Mode.EYES ? "What " + name + "\u00a7r saw" : "Around " + name, 1.5f);
+    }
+
+    /** A touchpad turns it by parts of a notch, and in many goes. */
+    private void wheel(float notches) {
+        if (notches == 0) return;
+        LivingEntity watched = lens.watched();
+        if (lens.mode == Lens.Mode.EYES && watched != null) {
+            // Back out of their head, but not for a touch.
+            long now = System.nanoTime();
+            back = notches > 0 || now - turned > 400_000_000L ? Math.min(0, notches) : back + notches;
+            turned = now;
+            if (back > -0.99f) return;
+            back = 0;
+            watch(watched, Lens.Mode.AROUND);
+            return;
         }
-        if (ui.wheel() != 0 && ui.hit(0, 0, width, height)) lens.wheel(ui.wheel() > 0 ? 1 : -1);
-        boolean pressed = ui.clicked(0, 0, width, height), held = ui.drag("world", 0, 0, width, height);
-        if (pressed) {
-            travelled = 0;
-            lastX = ui.mouseX;
-            lastY = ui.mouseY;
+        float speed = lens.speed;
+        lens.wheel(notches);
+        if (lens.speed == speed) return;
+        KEPT.speed.set((double) lens.speed);
+        say("Flying speed " + Math.round(lens.speed), 1);
+    }
+
+    /** While the mouse turns the camera: what's in the middle can be clicked. Not with a button that was for something else. */
+    private void around(Ui ui, float width, float height, boolean used) {
+        wheel(ui.wheel() / 120f);
+        LivingEntity under = lens.under(0, 0);
+        if (!used && ui.pressedAnywhere()) {
+            LivingEntity who = under == null && lens.mode == Lens.Mode.AROUND ? lens.watched() : under;
+            if (who != null) watch(who, Lens.Mode.EYES);
+        } else if (!used && ui.pressedAnywhere(1)) {
+            LivingEntity who = under == null && lens.mode == Lens.Mode.EYES ? lens.watched() : under;
+            if (who != null) watch(who, Lens.Mode.AROUND);
         }
-        if (!held) return;
-        float dx = ui.mouseX - lastX, dy = ui.mouseY - lastY;
-        lastX = ui.mouseX;
-        lastY = ui.mouseY;
-        travelled += Math.abs(dx) + Math.abs(dy);
-        // The same as in the game, for the same distance.
-        float slow = minecraft.options.mouseSensitivity * 0.6f + 0.2f, turn = slow * slow * slow * 8 * 0.15f;
-        if (travelled > 4) {
-            moved = true;
-            lens.turn(dx * turn, dy * turn);
-        } else if (ui.releasedNow()) {
-            LivingEntity under = under(width, height);
-            if (under != null) lens.watch(under, Lens.Mode.EYES);
-        }
+        if (hidden || lens.mode != Lens.Mode.FREE) return;
+        Canvas c = ui.c;
+        float x = width / 2, y = height / 2;
+        c.rect(x - 5.5f, y - 1, 11, 2, 1, 0xB3FFFFFF);
+        c.rect(x - 1, y - 5.5f, 2, 11, 1, 0xB3FFFFFF);
+        if (under != null) pill(c, under.getDisplayName().getFormattedString(), x, y + 28, 1);
+    }
+
+    /** While it's a pointer: a click on the world looks around again, and one on somebody is for them. */
+    private void behind(Ui ui, float width, float height) {
+        if (!ui.hit(0, 0, width, height)) return;
+        wheel(ui.wheel() / 120f);
+        LivingEntity under = under(width, height);
+        if (under != null) ui.tip("replay-under+" + under.getNetworkId(), "See what " + under.getDisplayName().getFormattedString() + "\u00a7r saw");
+        boolean right = ui.rightClicked(0, 0, width, height);
+        if (!right && !ui.clicked(0, 0, width, height)) return;
+        look(true);
+        if (under != null) watch(under, right ? Lens.Mode.AROUND : Lens.Mode.EYES);
     }
 
     private LivingEntity under(float width, float height) {
@@ -145,23 +255,46 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
     protected void draw(Ui ui, float width, float height) {
         // What's drawn now goes into the clip.
         if (Filming.on()) return;
+        if (asking()) look(false);
+        boolean used = false;
+        for (int button = 0; button < 8; button++) used |= (looking || button > 1) && ui.pressedAnywhere(button) && act(button - 100, false);
+        // Folds down out of the screen, and comes up from there.
+        float gone = ui.ease("replay-fold", looking ? 1 : 0, 180), tall = BAR + EDGE;
+        replay.covered = hidden ? 0 : tall * (1 - gone) * ui.c.scale();
+        if (timeline.hasClip() && shape == Filming.Shape.TALL && !hidden) sides(ui.c, width, height);
         if (hidden) {
-            replay.covered = 0;
-            world(ui, width, height);
+            if (looking) around(ui, width, height, used);
+            else behind(ui, width, height);
             return;
         }
-        float barY = height - EDGE - BAR;
-        replay.covered = (EDGE + BAR) * ui.c.scale();
-        if (clipFrom >= 0 && shape == Filming.Shape.TALL) sides(ui.c, width, height);
-        // First, so a press on the bar isn't one on the world behind it.
-        bar(ui, EDGE, barY, width - EDGE * 2);
-        if (!ui.hit(EDGE, barY, width - EDGE * 2, BAR)) world(ui, width, height);
-        if (!moved) {
-            String hint = "Hold the mouse to look round, and fly with your movement keys. Click a player to see what they saw";
-            float w = ui.c.width(hint, 13) + 28;
-            ui.c.rect((width - w) / 2, EDGE, w, 30, 8, Theme.HUD_PANEL);
-            ui.c.centred(hint, width / 2, EDGE + 15, 13, Weight.MEDIUM, Theme.TEXT);
+        float barY = height - tall * (1 - gone);
+        if (gone < 0.99f) {
+            // First, so a press on the bar isn't one on the world behind it.
+            if (looking) ui.cover(true);
+            bar(ui, EDGE, barY, width - EDGE * 2);
+            ui.cover(asking());
         }
+        if (gone > 0.01f) ReplayTimeline.folded(ui.c, replay, width, height, gone);
+        if (looking) around(ui, width, height, used);
+        else if (!ui.hit(EDGE, barY, width - EDGE * 2, BAR)) behind(ui, width, height);
+        float left = (saidUntil - System.nanoTime()) / 1e9f;
+        if (looking && left > 0 && !said.isEmpty()) pill(ui.c, said, width / 2, height - 38, Math.min(1, left * 5));
+        told |= age() > 12;
+        if (!told && looking) pill(ui.c, lens.mode == Lens.Mode.FREE ? "Fly with your movement keys. Click a player to see what they saw" : "Hold a movement key to fly off. Click a player to see what they saw, right-click to go around them", width / 2, EDGE + 15, 1);
+    }
+
+    /** For a moment, while the controls that would show it are folded away. */
+    private void say(String what, float seconds) {
+        said = what;
+        saidUntil = System.nanoTime() + (long) (seconds * 1e9);
+    }
+
+    private static void pill(Canvas c, String text, float x, float y, float alpha) {
+        float w = c.width(text, 13, Weight.MEDIUM) + 24;
+        c.push(0, 0, 1, alpha);
+        c.rect(x - w / 2, y - 14, w, 28, 8, Theme.HUD_PANEL);
+        c.centred(text, x, y, 13, Weight.MEDIUM, Theme.TEXT);
+        c.pop();
     }
 
     /** Dims what a clip for a phone leaves out. */
@@ -176,162 +309,47 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
         Canvas c = ui.c;
         c.rect(x - 1, y - 1, w + 2, BAR + 2, 13, Theme.HAIRLINE_STRONG);
         c.rect(x, y, w, BAR, 12, Theme.HUD_PANEL);
-        timeline(ui, x + PAD, y + 8, w - PAD * 2);
-        float mid = y + 66;
-        float left = camera(ui, x + PAD, mid);
-        float rightEnd = right(ui, x + w - PAD, mid);
-        float each = 32, gap = 4, wide = each * 6 + 40 + gap * 6;
-        controls(ui, Math.clamp(x + (w - wide) / 2, left + 12, Math.max(left + 12, rightEnd - 12 - wide)), mid, each, gap);
-    }
-
-    private void timeline(Ui ui, float x, float y, float w) {
-        Canvas c = ui.c;
-        float side = 58, from = x + side, wide = w - side * 2, mid = y + 16;
-        int time = replay.time();
-        c.text(Replays.clock(time), x, mid, 13, Weight.STRONG, Theme.TEXT);
-        c.right(Replays.clock(replay.length), x + w, mid, 13, Weight.MEDIUM, Theme.SOFT);
-
-        // Marks and camera points first: a press on one isn't also one on the line under it.
-        boolean onMark = marks(ui, from, mid, wide) | points(ui, from, mid, wide) | ends(ui, from, mid, wide);
-        boolean was = scrubbing;
-        scrubbing = !onMark && ui.drag("replay-time", from - 6, mid - 9, wide + 12, 18) || was && ui.drag("replay-time", 0, 0, 0, 0);
-        if (scrubbing && !was) {
-            wasPlaying = replay.playing;
-            replay.playing = false;
-        }
-        double wanted = Math.clamp((c.localX(ui.mouseX) - from) / wide, 0f, 1f) * replay.length;
-        if (scrubbing || was) {
-            scrub(wanted, !scrubbing);
-        }
-        if (was && !scrubbing) replay.playing = wasPlaying;
-        float at = (scrubbing ? (float) wanted : time) / replay.length;
-        boolean over = ui.hit(from - 6, mid - 9, wide + 12, 18);
-        float t = ui.ease("replay-time+over", scrubbing || over);
-        c.rect(from, mid - 2, wide, 4, 2, 0xFF3A3A3E);
-        if (clipFrom >= 0) {
-            float start = from + wide * clipFrom / replay.length, end = from + wide * clipTo / replay.length;
-            c.rect(start, mid - 8, end - start, 16, 3, Theme.alpha(Theme.accent(), 0.28f));
-            c.rect(start - 1.5f, mid - 8, 3, 16, 1.5f, Theme.accent());
-            c.rect(end - 1.5f, mid - 8, 3, 16, 1.5f, Theme.accent());
-        }
-        c.rect(from, mid - 2, Math.max(4, wide * at), 4, 2, Theme.accent());
-        c.circle(from + wide * at, mid, 5.5f + t * 1.5f, Theme.TEXT);
-        if (over && !onMark && !scrubbing) ui.tip("replay-time?", Replays.clock((int) wanted));
-    }
-
-    /** Every frame would be more than a slow computer can do for a long jump. */
-    private void scrub(double wanted, boolean last) {
-        if (!last && System.nanoTime() - scrubbed < 80_000_000L || Math.abs(wanted - replay.time()) < Playback.TICK) return;
-        replay.to(wanted);
-        scrubbed = System.nanoTime();
-    }
-
-    /** The two ends of the clip, to drag. True if the mouse has one. */
-    private boolean ends(Ui ui, float x, float mid, float w) {
-        if (clipFrom < 0 || scrubbing) return false;
-        int at = (int) (Math.clamp((ui.c.localX(ui.mouseX) - x) / w, 0f, 1f) * replay.length);
-        float start = x + w * clipFrom / replay.length, end = x + w * clipTo / replay.length;
-        boolean over = ui.hit(end - 5, mid - 9, 10, 18) || ui.hit(start - 5, mid - 9, 10, 18);
-        if (ui.drag("clip-to", end - 5, mid - 9, 10, 18)) {
-            clipTo = Math.clamp(at, Math.min(replay.length, clipFrom + SHORTEST), replay.length);
-            replay.playing = false;
-            scrub(clipTo, ui.releasedNow());
-            return true;
-        }
-        if (ui.drag("clip-from", start - 5, mid - 9, 10, 18)) {
-            clipFrom = Math.clamp(at, 0, Math.max(0, clipTo - SHORTEST));
-            replay.playing = false;
-            scrub(clipFrom, ui.releasedNow());
-            return true;
-        }
-        return over;
-    }
-
-    /** True if the mouse is on one. */
-    private boolean marks(Ui ui, float x, float mid, float w) {
-        boolean on = false;
-        Mark gone = null;
-        for (Mark mark : replay.replay.info().marks) {
-            float at = x + w * Math.min(1, mark.at() / (float) replay.length);
-            boolean over = !on && ui.hit(at - 4, mid - 17, 8, 14);
-            ui.c.rect(at - 1.5f, mid - 14, 3, over ? 10 : 8, 1.5f, colour(mark.label()));
-            if (!over) continue;
-            on = true;
-            ui.tip("mark+" + mark.at(), mark.label() + " at " + Replays.clock(mark.at()) + "\nRight-click to remove");
-            if (ui.clicked(at - 4, mid - 17, 8, 14)) replay.to(mark.at() - LEAD);
-            if (ui.rightClicked(at - 4, mid - 17, 8, 14)) gone = mark;
-        }
-        if (gone != null) {
-            replay.replay.info().marks.remove(gone);
-            replay.changed = true;
-        }
-        return on;
-    }
-
-    private static int colour(String label) {
-        return switch (label) {
-            case "Final kill", "Kill" -> Theme.GOOD;
-            case "Bed broken" -> Theme.CAUTION;
-            case "You died" -> Theme.BAD;
-            default -> Theme.TEXT;
-        };
-    }
-
-    private boolean points(Ui ui, float x, float mid, float w) {
-        boolean on = false;
-        CameraPath.Point gone = null;
-        for (CameraPath.Point point : replay.replay.info().path) {
-            float at = x + w * Math.min(1, point.at() / (float) replay.length);
-            boolean over = !on && ui.hit(at - 6, mid + 4, 12, 12);
-            ui.c.icon(Icons.DIAMOND, at, mid + 10, over ? 12 : 10, Theme.accent());
-            if (!over) continue;
-            on = true;
-            ui.tip("point+" + point.at(), "Camera point at " + Replays.clock(point.at()) + "\nRight-click to remove");
-            if (ui.clicked(at - 6, mid + 4, 12, 12)) {
-                replay.to(point.at());
-                lens.mode = Lens.Mode.PATH;
-            }
-            if (ui.rightClicked(at - 6, mid + 4, 12, 12)) gone = point;
-        }
-        if (gone != null) {
-            replay.replay.info().path.remove(gone);
-            replay.changed = true;
-        }
-        return on;
+        float mid = y + BAR / 2, from = camera(ui, x + PAD, mid) + 10, to = right(ui, x + w - PAD, mid) - 12;
+        if (ui.button("play", "", replay.playing ? Icons.PAUSE : Icons.PLAY, from, mid - 16, 36, 32, Ui.Style.ACCENT, true)) play();
+        if (ui.hit(from, mid - 16, 36, 32)) ui.tip("play?", ReplayKeys.hint(replay.playing ? "Pause" : "Play", KEYS.play));
+        from += 36 + 12;
+        String length = Replays.clock(replay.length);
+        // As wide as it gets, so the line doesn't move when a digit does.
+        float room = c.width(length, 13, Weight.STRONG) + 14;
+        c.text(Replays.clock(replay.time()), from, mid, 13, Weight.STRONG, Theme.TEXT);
+        c.right(length, to, mid, 13, Weight.MEDIUM, Theme.SOFT);
+        timeline.draw(ui, from + room, mid, to - from - room * 2);
     }
 
     /** What the camera does. Returns where it ends. */
     private float camera(Ui ui, float x, float mid) {
         boolean path = !replay.replay.info().path.isEmpty();
         String[] modes = path ? new String[]{"Eyes", "Around", "Free", "Path"} : new String[]{"Eyes", "Around", "Free"};
-        float w = modes.length * 54 + 4;
+        float w = modes.length * 52 + 4;
         int now = lens.mode.ordinal(), next = ui.segments("replay-camera", modes, Math.min(now, modes.length - 1), x, mid - 14, w);
         if (next != now) {
             if (next == Lens.Mode.FREE.ordinal()) lens.free();
+            else if (lens.watched() != null && next != Lens.Mode.PATH.ordinal()) lens.watch(lens.watched(), Lens.Mode.values()[next]);
             else lens.mode = Lens.Mode.values()[next];
         }
         x += w + 6;
         LivingEntity watched = lens.watched();
         if (watched != null) watching = watched.getName();
-        float nameW = 146;
-        boolean over = ui.hit(x, mid - 14, nameW, 28);
-        ui.c.rect(x, mid - 14, nameW, 28, 8, Theme.mix(Theme.RAISED, Theme.RAISED_HOVER, ui.ease("replay-who", over || ui.popupOpen("replay-who"))));
-        if (watched instanceof PlayerEntity player) face(ui, player, x + 7, mid - 8, 16);
-        ui.c.text(ui.c.fit(watching.isEmpty() ? "Nobody" : watching, nameW - 52, 13, Weight.MEDIUM), x + 29, mid, 13, watched == null ? Theme.MUTED : Theme.TEXT);
-        ui.c.icon(Icons.CHEVRON_UP, x + nameW - 14, mid, 13, Theme.MUTED);
-        if (over && watched == null) ui.tip("replay-who?", "Out of sight at this moment");
-        if (ui.clicked(x, mid - 14, nameW, 28)) people(ui, x, mid - 14, nameW);
-        x += nameW + 4;
-        if (ui.iconButton("replay-lens", Icons.VIDEO, "Camera", x, mid - 16, 32, Theme.SOFT)) {
-            ui.openPopup("replay-lens", x, mid - 16, 32, 32, 300, 196, () -> lensPanel(ui));
-        }
-        return x + 32;
+        float who = 48;
+        boolean over = ui.hit(x, mid - 14, who, 28);
+        ui.c.rect(x, mid - 14, who, 28, 8, Theme.mix(Theme.RAISED, Theme.RAISED_HOVER, ui.ease("replay-who", over || ui.popupOpen("replay-who"))));
+        if (watched instanceof PlayerEntity player) face(ui, player, x + 8, mid - 8, 16);
+        else ui.c.icon(Icons.USER, x + 16, mid, 15, Theme.MUTED);
+        ui.c.icon(Icons.CHEVRON_UP, x + who - 12, mid, 13, Theme.MUTED);
+        if (over) ui.tip("replay-who?", watching.isEmpty() ? "Who to watch" : watched == null ? watching + " is out of sight at this moment" : "Watching " + watching);
+        if (ui.clicked(x, mid - 14, who, 28)) people(ui, x, mid - 14);
+        return x + who;
     }
 
-    private void people(Ui ui, float x, float y, float w) {
+    private void people(Ui ui, float x, float y) {
         List<PlayerEntity> players = replay.players();
         float row = 30, wide = 210, tall = Math.min(8.5f, players.size()) * row + 8;
-        ui.openPopup("replay-who", x, y, w, 28, wide, tall, () -> {
+        ui.openPopup("replay-who", x, y, wide, 28, wide, tall, () -> {
             ui.beginScroll("replay-people", 0, 4, wide, tall - 8);
             for (int i = 0; i < players.size(); i++) {
                 PlayerEntity player = players.get(i);
@@ -355,45 +373,47 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
         if (info != null) ui.c.face(info.getSkinTexture(), x, y, size, 3);
     }
 
-    private void lensPanel(Ui ui) {
+    /** Everything that isn't needed all the time. */
+    private void more(Ui ui) {
         Canvas c = ui.c;
-        c.text("Field of view", 14, 24, 13, Theme.TEXT);
-        lens.fov = 10 + Math.round(ui.slider("replay-fov", (lens.fov - 10) / 100, 130, 10, 110) * 100);
-        c.right(Math.round(lens.fov) + "", 286, 24, 13, Weight.MEDIUM, Theme.SOFT);
-        c.text("Flying speed", 14, 58, 13, Theme.TEXT);
+        KEPT.gui.set(replay.gui = shown(ui, "replay-gui", "Scoreboard, titles and chat", replay.gui, 10));
+        ui.enable(replay.gui);
+        KEPT.chat.set(replay.chat = shown(ui, "replay-chat", "Chat", replay.chat, 42));
+        ui.enable(true);
+        KEPT.names.set(replay.names = shown(ui, "replay-names", "Names over players", replay.names, 74));
+        c.hairline(14, 113, MORE_W - 28, Theme.HAIRLINE);
+        c.text("Field of view", 14, 136, 13, Theme.TEXT);
+        // A camera path has its own at each point.
+        ui.enable(lens.mode != Lens.Mode.PATH);
+        float at = (lens.fov - 10) / 100, to = ui.slider("replay-fov", at, 130, 122, 110);
+        if (to != at) {
+            lens.fov = lens.wide = 10 + Math.round(to * 100);
+            // The same as in the game goes on being that when it's changed there.
+            KEPT.fov.set(lens.wide == Math.round(minecraft.options.fov) ? 0.0 : lens.wide);
+        }
+        ui.enable(true);
+        c.right(Math.round(lens.fov) + "", MORE_W - 14, 136, 13, Weight.MEDIUM, Theme.SOFT);
+        c.text("Flying speed", 14, 170, 13, Theme.TEXT);
         // Each step of the slider is so many times faster, not so much faster.
-        float at = (float) (Math.log(lens.speed) / Math.log(200));
-        float moved = ui.slider("replay-speed", at, 130, 44, 110);
-        if (Math.abs(moved - at) > 0.001f) lens.speed = (float) Math.pow(200, moved);
-        c.right(Math.round(lens.speed) + "", 286, 58, 13, Weight.MEDIUM, Theme.SOFT);
-        c.hairline(14, 82, 272, Theme.HAIRLINE);
+        at = (float) (Math.log(lens.speed) / Math.log(200));
+        to = ui.slider("replay-speed", at, 130, 156, 110);
+        if (Math.abs(to - at) > 0.001f) KEPT.speed.set((double) (lens.speed = (float) Math.pow(200, to)));
+        c.right(Math.round(lens.speed) + "", MORE_W - 14, 170, 13, Weight.MEDIUM, Theme.SOFT);
+        c.hairline(14, 195, MORE_W - 28, Theme.HAIRLINE);
         int points = replay.replay.info().path.size();
-        c.text("Camera path", 14, 102, 13, Weight.STRONG, Theme.TEXT);
-        c.text(points == 0 ? "Points it flies through on its own" : points == 1 ? "1 point. Add one at another time" : points + " points", 14, 120, 12, Theme.SOFT);
-        if (ui.button("point-add", "Add a point here", Icons.PLUS, 14, 144, 160, 34, Ui.Style.ACCENT, true)) addPoint();
-        if (ui.button("point-clear", "Clear", (char) 0, 182, 144, 104, 34, Ui.Style.PLAIN, points > 0)) {
+        c.text("Camera path", 14, 216, 13, Weight.STRONG, Theme.TEXT);
+        c.text(points == 0 ? "Points it flies through on its own" : points == 1 ? "1 point. Add one at another time" : points + " points", 14, 234, 12, Theme.SOFT);
+        if (ui.button("point-add", "Add a point here", Icons.PLUS, 14, 250, 160, 32, Ui.Style.PLAIN, true)) addPoint();
+        if (ui.button("point-clear", "Clear", (char) 0, 182, 250, 104, 32, Ui.Style.PLAIN, points > 0)) {
             replay.replay.info().path.clear();
             replay.changed = true;
             if (lens.mode == Lens.Mode.PATH) lens.free();
         }
+        c.hairline(14, 295, MORE_W - 28, Theme.HAIRLINE);
+        if (ui.button("replay-keys", "Keys", Icons.KEYBOARD, 14, 308, MORE_W - 28, 32, Ui.Style.PLAIN, true)) next = "replay-keys";
     }
 
-    private void controls(Ui ui, float x, float mid, float each, float gap) {
-        float top = mid - each / 2;
-        if (ui.iconButton("mark-before", Icons.SKIP_BACK, "Moment before", x, top, each, Theme.SOFT)) moment(-1);
-        x += each + gap;
-        if (ui.iconButton("tick-back", Icons.STEP_BACK, "One tick back (,)", x, top, each, Theme.SOFT)) replay.step(-1);
-        x += each + gap;
-        if (ui.iconButton("jump-back", Icons.REWIND, "5 seconds back (\u2190)", x, top, each, Theme.SOFT)) replay.to(replay.time() - JUMP);
-        x += each + gap;
-        if (ui.button("play", "", replay.playing ? Icons.PAUSE : Icons.PLAY, x, mid - 18, 40, 36, Ui.Style.ACCENT, true)) play();
-        x += 40 + gap;
-        if (ui.iconButton("jump-on", Icons.FAST_FORWARD, "5 seconds on (\u2192)", x, top, each, Theme.SOFT)) replay.to(replay.time() + JUMP);
-        x += each + gap;
-        if (ui.iconButton("tick-on", Icons.STEP_FORWARD, "One tick on (.)", x, top, each, Theme.SOFT)) replay.step(1);
-        x += each + gap;
-        if (ui.iconButton("mark-after", Icons.SKIP_FORWARD, "Next moment", x, top, each, Theme.SOFT)) moment(1);
-    }
+    private static final float MORE_W = 300;
 
     /** From right to left. Returns where it begins. */
     private float right(Ui ui, float x, float mid) {
@@ -401,25 +421,25 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
         x -= 32;
         if (ui.iconButton("replay-leave", Icons.X, "Leave (Esc)", x, top, 32, Theme.SOFT)) close();
         x -= 34;
-        if (ui.iconButton("replay-help", Icons.CIRCLE_HELP, "Keys", x, top, 32, Theme.SOFT)) {
-            ui.openPopup("replay-help", x, top, 32, 32, 330, KEYS.length * 25 + 16, () -> help(ui));
-        }
+        if (ui.iconButton("replay-more", Icons.SETTINGS, "What's shown, camera and keys", x, top, 32, Theme.SOFT)) ui.openPopup("replay-more", x, top, 32, 32, MORE_W, 354, () -> more(ui));
+        if (next.equals("replay-keys")) ui.openPopup(next, x, top, 32, 32, ReplayKeys.W, ReplayKeys.height(), () -> ReplayKeys.draw(ui));
         x -= 34;
-        if (ui.iconButton("replay-shown", Icons.EYE, "What's shown", x, top, 32, Theme.SOFT)) {
-            ui.openPopup("replay-shown", x, top, 32, 32, 290, 116, () -> shown(ui));
+        if (ui.iconButton("replay-clip", Icons.SCISSORS, "Make a clip", x, top, 32, timeline.hasClip() ? Theme.accent() : Theme.SOFT)) {
+            if (!timeline.hasClip()) timeline.endClip(replay.time());
+            next = "replay-clip";
         }
-        x -= 34;
-        if (ui.iconButton("replay-mark", Icons.FLAG, "Mark this moment (M)", x, top, 32, Theme.SOFT)) mark();
-        x -= 34;
-        if (ui.iconButton("replay-clip", Icons.SCISSORS, "Make a clip", x, top, 32, clipFrom >= 0 ? Theme.accent() : Theme.SOFT)) {
-            if (clipFrom < 0) clipTo(replay.time());
-            ui.openPopup("replay-clip", x, top, 32, 32, 330, 252, () -> clip(ui));
-        }
-        x -= 74;
+        if (next.equals("replay-clip")) ui.openPopup(next, x, top, 32, 32, 330, 252, () -> clip(ui));
+        next = "";
+        x -= 76;
         String[] labels = new String[SPEEDS.length];
         for (int i = 0; i < labels.length; i++) labels[i] = label(SPEEDS[i]);
-        ui.dropdown("replay-rate", labels, speed(), x, mid - 14, 68, i -> replay.speed = SPEEDS[i]);
+        ui.dropdown("replay-rate", labels, speed(), x, mid - 14, 70, i -> replay.speed = SPEEDS[i]);
         return x;
+    }
+
+    /** With the part that's set for it, from where another popup is open. */
+    void openClip() {
+        next = "replay-clip";
     }
 
     private static String label(double speed) {
@@ -435,12 +455,12 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
         Canvas c = ui.c;
         float y = 24;
         c.text("Starts at", 14, y, 13, Theme.TEXT);
-        c.right(Replays.clock(clipFrom), 200, y, 13, Weight.MEDIUM, Theme.SOFT);
-        if (ui.button("clip-from-here", "Here (I)", 214, y - 14, 102, 28, Ui.Style.PLAIN)) clipFrom(replay.time());
+        c.right(Replays.clock(timeline.clipFrom()), 200, y, 13, Weight.MEDIUM, Theme.SOFT);
+        if (ui.button("clip-from-here", here(KEYS.clipFrom), 214, y - 14, 102, 28, Ui.Style.PLAIN)) timeline.startClip(replay.time());
         y += 36;
         c.text("Ends at", 14, y, 13, Theme.TEXT);
-        c.right(Replays.clock(clipTo), 200, y, 13, Weight.MEDIUM, Theme.SOFT);
-        if (ui.button("clip-to-here", "Here (O)", 214, y - 14, 102, 28, Ui.Style.PLAIN)) clipTo(replay.time());
+        c.right(Replays.clock(timeline.clipTo()), 200, y, 13, Weight.MEDIUM, Theme.SOFT);
+        if (ui.button("clip-to-here", here(KEYS.clipTo), 214, y - 14, 102, 28, Ui.Style.PLAIN)) timeline.endClip(replay.time());
         y += 38;
         c.text("Shape", 14, y, 13, Theme.TEXT);
         shape = Filming.Shape.values()[ui.segments("clip-shape", new String[]{"Wide", "For phones"}, shape.ordinal(), 100, y - 14, 216)];
@@ -456,38 +476,23 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
         y += 18;
         if (ui.button("clip-make", "Make the clip", Icons.CLAPPERBOARD, 14, y, 160, 34, Ui.Style.ACCENT, true)) film();
         if (ui.button("clip-clear", "Clear", (char) 0, 182, y, 134, 34, Ui.Style.PLAIN, true)) {
-            clipFrom = -1;
+            timeline.clearClip();
             ui.closePopup();
         }
     }
 
-    private Filming.Plan plan() {
-        return new Filming.Plan(clipFrom, clipTo, PACES[pace], shape);
+    /** Long names of keys don't fit on it. */
+    private static String here(Key key) {
+        return Key.label(key.get()).length() > 2 ? "Here" : ReplayKeys.hint("Here", key);
     }
 
-    private void shown(Ui ui) {
-        replay.gui = shown(ui, "replay-gui", "Scoreboard, titles and chat", replay.gui, 10);
-        ui.enable(replay.gui);
-        replay.chat = shown(ui, "replay-chat", "Chat", replay.chat, 42);
-        ui.enable(true);
-        replay.names = shown(ui, "replay-names", "Names over players", replay.names, 74);
+    private Filming.Plan plan() {
+        return new Filming.Plan(timeline.clipFrom(), timeline.clipTo(), PACES[pace], shape);
     }
 
     private static boolean shown(Ui ui, String id, String label, boolean on, float y) {
         ui.c.text(label, 14, y + 16, 13, Theme.TEXT);
-        return ui.toggle(id, on, 290 - 14 - Ui.SWITCH_W, y + 6);
-    }
-
-    private static final String[][] KEYS = {{"Play or pause", "P"}, {"5 seconds back or on", "\u2190  \u2192"}, {"Slower or faster", "\u2193  \u2191"}, {"One tick back or on", ",  ."},
-            {"Mark this moment", "M"}, {"Add a camera point", "C"}, {"Start or end a clip here", "I  O"}, {"Hide or show these controls", "H"}, {"Look round", "Hold the mouse"}, {"See what a player saw", "Click them"},
-            {"Go around a player", "Right-click them"}, {"Nearer, or fly faster", "Mouse wheel"}, {"Up and down", "Jump and sneak"}};
-
-    private static void help(Ui ui) {
-        for (int i = 0; i < KEYS.length; i++) {
-            float y = 20.5f + i * 25;
-            ui.c.text(KEYS[i][0], 14, y, 13, Theme.TEXT);
-            ui.c.right(KEYS[i][1], 316, y, 13, Weight.MEDIUM, Theme.SOFT);
-        }
+        return ui.toggle(id, on, MORE_W - 14 - Ui.SWITCH_W, y + 6);
     }
 
     // --- What the buttons and keys do ---
@@ -495,17 +500,42 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
     private void play() {
         if (replay.time() >= replay.length) replay.to(0);
         replay.playing = !replay.playing;
+        say(replay.playing ? "Playing" : "Paused", 1);
     }
 
     private void moment(int way) {
-        int now = replay.time() + LEAD;
+        int now = replay.time() + ReplayTimeline.LEAD;
         Mark to = null;
         for (Mark mark : replay.replay.info().marks) {
             // Going back again soon after going back means the one before that.
             if (way < 0 ? mark.at() < now - 1500 && (to == null || mark.at() > to.at()) : mark.at() > now + 200 && (to == null || mark.at() < to.at())) to = mark;
         }
-        if (to != null) replay.to(to.at() - LEAD);
+        if (to != null) replay.to(to.at() - ReplayTimeline.LEAD);
         else if (way < 0) replay.to(0);
+        say(to != null ? to.label() + " at " + Replays.clock(to.at()) : way < 0 ? "The start" : "No more moments after this", 1.5f);
+    }
+
+    private void jump(int by) {
+        replay.to(replay.time() + by);
+        sayWhen();
+    }
+
+    private void step(int ticks) {
+        replay.step(ticks);
+        sayWhen();
+    }
+
+    private void sayWhen() {
+        say(Replays.clock(replay.time()) + " of " + Replays.clock(replay.length), 1);
+    }
+
+    private void faster(int by) {
+        replay.speed = SPEEDS[Math.clamp(speed() + by, 0, SPEEDS.length - 1)];
+        say(label(replay.speed), 1);
+    }
+
+    private void sayClip() {
+        say("Clip from " + Replays.clock(timeline.clipFrom()) + " to " + Replays.clock(timeline.clipTo()), 1.5f);
     }
 
     private void mark() {
@@ -513,23 +543,14 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
         marks.add(new Mark(replay.time(), "Marked"));
         marks.sort(Comparator.comparingInt(Mark::at));
         replay.changed = true;
-    }
-
-    /** The end stays, unless that leaves nothing between them. */
-    private void clipFrom(int time) {
-        clipFrom = Math.min(time, Math.max(0, replay.length - SHORTEST));
-        if (clipTo < clipFrom + SHORTEST) clipTo = Math.min(replay.length, clipFrom + CLIP);
-    }
-
-    private void clipTo(int time) {
-        clipTo = Math.max(time, Math.min(replay.length, SHORTEST));
-        if (clipFrom < 0 || clipFrom > clipTo - SHORTEST) clipFrom = Math.max(0, clipTo - CLIP);
+        say("Marked at " + Replays.clock(replay.time()), 1.5f);
     }
 
     // --- Making a clip ---
 
-    private void film() {
+    void film() {
         ui.closePopup();
+        look(false);
         Filming.Plan plan = plan();
         later(() -> {
             try {
@@ -592,30 +613,49 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
             if (key == Keys.ESCAPE) Filming.cancel();
             return;
         }
+        if (ui.capturing()) {
+            super.keyPressed(character, key);
+            return;
+        }
+        // The way Minecraft counts keys that have no number.
+        int code = key == 0 && character > 0 ? character + 256 : key;
         // The start and end of a clip can be set from its panel too.
-        if (key == Keys.I && !asking()) clipFrom(replay.time());
-        else if (key == Keys.O && !asking()) clipTo(replay.time());
-        else if (ui.typing() || ui.popupOpen() || asking()) super.keyPressed(character, key);
-        else pressed(character, key);
+        boolean clip = KEYS.clipFrom.matches(code) || KEYS.clipTo.matches(code);
+        if (asking() || !clip && (ui.typing() || ui.popupOpen()) || !act(code, Keyboard.isRepeatEvent())) {
+            if (key != Keys.ESCAPE || asking() || ui.typing() || ui.popupOpen()) super.keyPressed(character, key);
+            else if (looking || hidden) {
+                hidden = false;
+                look(false);
+            } else close();
+        }
     }
 
-    private void pressed(char character, int key) {
-        switch (key) {
-            case Keys.ESCAPE -> {
-                if (hidden) hidden = false;
-                else close();
-            }
-            case Keys.P -> play();
-            case Keys.LEFT -> replay.to(replay.time() - JUMP);
-            case Keys.RIGHT -> replay.to(replay.time() + JUMP);
-            case Keys.UP -> replay.speed = SPEEDS[Math.min(SPEEDS.length - 1, speed() + 1)];
-            case Keys.DOWN -> replay.speed = SPEEDS[Math.max(0, speed() - 1)];
-            case Keys.COMMA -> replay.step(-1);
-            case Keys.PERIOD -> replay.step(1);
-            case Keys.M -> mark();
-            case Keys.C -> addPoint();
-            case Keys.H -> hidden = !hidden;
-            default -> super.keyPressed(character, key);
-        }
+    /** What a key or a mouse button is for. False if it's for nothing here. Held, it only goes on with what can be done many times. */
+    private boolean act(int code, boolean again) {
+        // It flies already.
+        if (code == Key.NONE || ReplayKeys.flies(code)) return false;
+        if (KEYS.back.matches(code)) jump(-JUMP);
+        else if (KEYS.on.matches(code)) jump(JUMP);
+        else if (KEYS.tickBack.matches(code)) step(-1);
+        else if (KEYS.tickOn.matches(code)) step(1);
+        else if (KEYS.slower.matches(code)) faster(-1);
+        else if (KEYS.faster.matches(code)) faster(1);
+        else if (again) return false;
+        else if (KEYS.play.matches(code)) play();
+        else if (KEYS.before.matches(code)) moment(-1);
+        else if (KEYS.after.matches(code)) moment(1);
+        else if (KEYS.mark.matches(code)) mark();
+        else if (KEYS.point.matches(code)) addPoint();
+        else if (KEYS.clipFrom.matches(code)) {
+            timeline.startClip(replay.time());
+            sayClip();
+        } else if (KEYS.clipTo.matches(code)) {
+            timeline.endClip(replay.time());
+            sayClip();
+        } else if (KEYS.hide.matches(code)) {
+            hidden = !hidden;
+            look(true);
+        } else return false;
+        return true;
     }
 }

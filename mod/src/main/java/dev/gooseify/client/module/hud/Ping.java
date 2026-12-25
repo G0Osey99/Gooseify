@@ -5,8 +5,6 @@ import dev.gooseify.client.gfx.Theme;
 import dev.gooseify.client.hud.TextHud;
 import dev.gooseify.client.module.Category;
 import dev.gooseify.client.setting.Toggle;
-import dev.gooseify.client.util.Server;
-import net.minecraft.client.options.ServerListEntry;
 
 public final class Ping extends TextHud {
     private final Toggle remembered = toggle("remembered", "Show the last known ping", true)
@@ -14,7 +12,6 @@ public final class Ping extends TextHud {
     private final Toggle coloured = toggle("coloured", "Colour by ping", false).about("Green, amber from 100 ms, red from 200 ms");
 
     private final PingReading reading = new PingReading();
-    private long connection;
 
     public Ping() {
         super("ping", "Ping", "Your delay to the server", Icons.WIFI, Category.HUD, true, Spots.ping());
@@ -24,14 +21,7 @@ public final class Ping extends TextHud {
 
     @Override
     public void tick() {
-        if (connection != Joined.at()) {
-            connection = Joined.at();
-            reading.clear();
-        }
-        if (mc.isIntegratedServerRunning() || mc.getNetworkHandler() == null) return;
-        var entry = mc.getNetworkHandler().getOnlinePlayer(mc.player.getUuid());
-        ServerListEntry server = mc.getCurrentServerEntry();
-        reading.update(entry == null ? -1 : entry.getPing(), server == null ? -1 : server.ping, Server.onHypixel());
+        reading.read(mc);
     }
 
     @Override

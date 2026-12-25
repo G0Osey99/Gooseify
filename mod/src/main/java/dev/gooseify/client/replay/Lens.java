@@ -9,6 +9,7 @@ import net.minecraft.entity.living.LivingEntity;
 import net.minecraft.entity.living.player.PlayerEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.HitResult;
 
 import java.util.List;
 
@@ -34,18 +35,20 @@ public final class Lens {
     /** The network id of who is being watched. */
     public int target;
     public double x, y, z;
-    private double distance = 5;
+    /** How far away it goes around someone, and how far it is with a wall in between. */
+    private double distance = 5, away = distance;
     public float yaw, pitch;
-    /** How wide it sees, in degrees from top to bottom. */
-    public float fov;
+    /** How wide it sees, in degrees from top to bottom: what the player set, and what it is, which a camera path can say too. */
+    public float wide, fov;
     private float seen;
     /** In blocks a second. */
-    public float speed = 12;
+    public float speed;
     private double vx, vy, vz;
 
     Lens(int target) {
         this.target = target;
-        fov = MC.options.fov;
+        fov = wide = Replays.VIEWING.fov.get() == 0 ? MC.options.fov : Replays.VIEWING.fov.asFloat();
+        speed = Replays.VIEWING.speed.asFloat();
     }
 
     /** Null while they're out of sight. */
@@ -59,6 +62,7 @@ public final class Lens {
 
     public void watch(Entity entity, Mode how) {
         if (how == Mode.AROUND && mode != Mode.AROUND) pitch = Math.max(pitch, 15);
+        away = distance;
         target = entity.getNetworkId();
         mode = how;
     }
@@ -69,9 +73,8 @@ public final class Lens {
         vx = vy = vz = 0;
     }
 
-    /** One each: 1, 0 or -1. Seconds since the last time. */
+    /** One each: 1, 0 or -1. Seconds since the last time. Only while it's free. */
     public void fly(int forward, int right, int up, float seconds) {
-        if ((forward | right | up) != 0 && mode != Mode.FREE) free();
         if (mode != Mode.FREE) return;
         Vec3d ahead = ahead(), side = side();
         double length = Math.max(1, Math.sqrt(forward * forward + right * right + up * up)), pace = speed / length, ease = Math.min(1, seconds * 12);
@@ -83,29 +86,27 @@ public final class Lens {
         z += vz * seconds;
     }
 
-    /** In degrees. Turning away from someone's eyes goes around them instead. */
+    /** In degrees. Someone's eyes and a path look where they look. */
     public void turn(float right, float down) {
-        if (mode == Mode.EYES && watched() != null) mode = Mode.AROUND;
-        else if (mode == Mode.PATH || mode == Mode.EYES) free();
+        if (mode == Mode.PATH || throughEyes()) return;
         yaw += right;
         pitch = Math.clamp(pitch + down, -90, 90);
     }
 
-    /** One notch of the wheel. */
-    public void wheel(int notches) {
-        if (mode == Mode.AROUND || mode == Mode.EYES) {
-            if (mode == Mode.EYES && notches < 0 && watched() != null) mode = Mode.AROUND;
-            distance = Math.clamp(distance * Math.pow(0.87, notches), 1.5, 64);
-        } else speed = (float) Math.clamp(speed * Math.pow(1.25, notches), 1, 200);
+    /** So many notches of the wheel, or a part of one. */
+    public void wheel(float notches) {
+        if (mode == Mode.AROUND) distance = Math.clamp(distance * Math.pow(0.87, notches), 1.5, 64);
+        else if (mode == Mode.FREE) speed = (float) Math.clamp(speed * Math.pow(1.25, notches), 1, 200);
     }
 
     public CameraPath.Point point(int time) {
         return new CameraPath.Point(time, x, y, z, yaw, pitch, fov);
     }
 
-    /** Works out where it is for this frame, and puts the player there. If it's known better than from who is watched, own is where they look. */
-    void place(List<CameraPath.Point> path, double time, float partial, Steps.Look own) {
+    /** Works out where it is for this frame, and puts the player there. Known is where who is watched is and looks, if that's known better than from them. Seconds since the last frame. */
+    void place(List<CameraPath.Point> path, double time, float partial, Sights.View known, float seconds) {
         LivingEntity watched = watched();
+        fov = wide;
         if (mode == Mode.PATH) {
             CameraPath.Point at = CameraPath.at(path, time);
             if (at == null) free();
@@ -121,18 +122,26 @@ public final class Lens {
             x = watched.prevX + (watched.x - watched.prevX) * partial;
             y = watched.prevY + (watched.y - watched.prevY) * partial + watched.getEyeHeight();
             z = watched.prevZ + (watched.z - watched.prevZ) * partial;
-            if (mode == Mode.EYES && own != null) {
+            if (mode == Mode.EYES && known != null) {
                 // Theirs goes on past a full turn. The hand's sway is worked out from the one that doesn't.
-                yaw = watched.yaw + near(own.yaw() - watched.yaw);
-                pitch = own.pitch();
+                yaw = watched.yaw + near(known.yaw() - watched.yaw);
+                pitch = known.pitch();
+                if (!Double.isNaN(known.x()) && watched.vehicle == null) {
+                    x = known.x();
+                    y = known.y() + watched.getEyeHeight();
+                    z = known.z();
+                }
             } else if (mode == Mode.EYES) {
                 yaw = watched.lastYaw + near(watched.yaw - watched.lastYaw) * partial;
                 pitch = watched.lastPitch + (watched.pitch - watched.lastPitch) * partial;
             } else {
                 Vec3d ahead = ahead();
-                x -= ahead.x * distance;
-                y -= ahead.y * distance;
-                z -= ahead.z * distance;
+                double room = room(new Vec3d(x, y, z), ahead);
+                // Nearer at once, or it would be in the wall for a moment. Back again gently.
+                away = Math.min(room, away + (room - away) * Math.min(1, seconds * 8));
+                x -= ahead.x * away;
+                y -= ahead.y * away;
+                z -= ahead.z * away;
             }
         }
         // The game only looks for what's in view again once the camera has moved or turned.
@@ -145,8 +154,25 @@ public final class Lens {
         player.lastPitch = pitch;
     }
 
-    /** Once a tick: the arm, the item and the way they walk of whoever it looks through, or none of it. */
-    void copy() {
+    /** Whether it goes around someone and is so close that it's in them. */
+    boolean isInside(Entity entity) {
+        return mode == Mode.AROUND && entity.getShape().grown(0.3, 0.2, 0.3).contains(new Vec3d(x, y, z));
+    }
+
+    /** How far back it can go from here before there's a block. A little beside it too, so none is cut open at the edge of the picture. */
+    private double room(Vec3d from, Vec3d ahead) {
+        double least = distance, beside = 0.15;
+        for (int i = 0; i < 8; i++) {
+            double dx = ((i & 1) * 2 - 1) * beside, dy = ((i >> 1 & 1) * 2 - 1) * beside, dz = ((i >> 2 & 1) * 2 - 1) * beside;
+            Vec3d near = from.add(dx, dy, dz), far = near.add(-ahead.x * distance, -ahead.y * distance, -ahead.z * distance);
+            HitResult hit = MC.world.rayTrace(near, far, false, true, false);
+            if (hit != null) least = Math.min(least, near.distanceTo(hit.facePos));
+        }
+        return Math.max(0.3, least);
+    }
+
+    /** Once a tick: the arm, the item and the way they walk of whoever it looks through, or none of it. Known as for place. */
+    void copy(Sights.View known) {
         LocalClientPlayerEntity player = MC.player;
         LivingEntity from = throughEyes() ? watched() : null;
         PlayerEntityAccessor using = (PlayerEntityAccessor) player;
@@ -181,9 +207,10 @@ public final class Lens {
         player.walkDistance += (float) (across * 0.6);
         player.bob += ((from.onGround ? (float) Math.min(0.1, across * 0.546) : 0) - player.bob) * 0.4f;
         player.tilt += ((from.onGround ? 0 : (float) Math.atan(-up * 0.2) * 15) - player.tilt) * 0.8f;
-        player.easedYaw = from.yaw - near(from.yaw - player.easedYaw) * 0.5f;
+        float yaw = known == null ? from.yaw : from.yaw + near(known.yaw() - from.yaw), pitch = known == null ? from.pitch : known.pitch();
+        player.easedYaw = yaw - near(yaw - player.easedYaw) * 0.5f;
         player.lastEasedYaw = player.easedYaw - near(player.easedYaw - player.lastEasedYaw);
-        player.easedPitch += (from.pitch - player.easedPitch) * 0.5f;
+        player.easedPitch += (pitch - player.easedPitch) * 0.5f;
     }
 
     /** Who is under the mouse, or null. Across and down go from -1 to 1. */

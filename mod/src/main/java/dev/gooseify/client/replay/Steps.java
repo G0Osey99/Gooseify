@@ -19,9 +19,10 @@ final class Steps {
     }
 
     /** Everything about where it is, to come back to. */
-    record Mark(Track.Spot spot, int read, boolean ended, Pace.State pace, double shift, List<Move> moves, List<Step> steps, List<Look> looks) {
+    record Mark(Track.Spot spot, int read, boolean ended, Pace.State pace, double shift, List<Move> moves, List<Step> steps, List<Look> looks, List<Sights.Mark> others) {
     }
 
+    final Sights others = new Sights();
     private final Track track;
     private final Pace pace = new Pace();
     /** Read, but still without a tick. */
@@ -53,6 +54,13 @@ final class Steps {
             if (ended) break;
             read = track.time();
             if (track.type() == Packets.SELF) moves.add(new Move(read, Arrays.copyOfRange(track.bytes(), track.from(), track.from() + track.size())));
+            else {
+                try {
+                    others.read(track.type(), read, track.bytes(), track.from(), track.size());
+                } catch (RuntimeException e) {
+                    // A record that makes no sense. Whoever plays it says so.
+                }
+            }
         }
         while (!moves.isEmpty() && moves.getFirst().time <= needed) {
             int count = 0;
@@ -123,7 +131,7 @@ final class Steps {
     }
 
     Mark mark() {
-        return new Mark(track.spot(), read, ended, pace.state(), shift, List.copyOf(moves), List.copyOf(steps), List.copyOf(looks));
+        return new Mark(track.spot(), read, ended, pace.state(), shift, List.copyOf(moves), List.copyOf(steps), List.copyOf(looks), others.mark());
     }
 
     void back(Mark mark) throws IOException {
@@ -138,5 +146,6 @@ final class Steps {
         steps.addAll(mark.steps);
         looks.clear();
         looks.addAll(mark.looks);
+        others.back(mark.others);
     }
 }

@@ -15,6 +15,7 @@ public final class Key extends Setting<Integer> {
     private static final int CHARACTERS = 256;
 
     private static int test;
+    private boolean inGame = true, inReplays;
 
     public Key(String id, String name, int initial) {
         super(id, name, initial);
@@ -66,6 +67,9 @@ public final class Key extends Setting<Integer> {
             case "NEXT" -> "Page Down";
             case "GRAVE" -> "`";
             case "CAPITAL" -> "Caps Lock";
+            case "LEFT", "RIGHT", "UP", "DOWN" -> name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT) + " arrow";
+            case "COMMA" -> ",";
+            case "PERIOD" -> ".";
             default -> name.length() == 1 ? name : name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
         };
     }
@@ -78,6 +82,21 @@ public final class Key extends Setting<Integer> {
     public Key group(String title) {
         setGroup(title);
         return this;
+    }
+
+    /** For watching a replay, and for playing too if it says so. Keys that are never for the same moment can be the same. */
+    public Key inReplays(boolean inGameToo) {
+        inReplays = true;
+        inGame = inGameToo;
+        return this;
+    }
+
+    public boolean isInGame() {
+        return inGame;
+    }
+
+    public boolean isInReplays() {
+        return inReplays;
     }
 
     public Key when(BooleanSupplier shown) {

@@ -74,8 +74,8 @@ import java.util.UUID;
 public final class Playback {
     /** In milliseconds. */
     public static final int TICK = 50;
-    /** Ticks played out after a jump, for everything to get to where it was going. */
-    private static final int SETTLE = 10;
+    /** Ticks played out after a jump, for everything to get to where it was going, and to know where it was before. */
+    private static final int SETTLE = Trails.KEPT;
     /** Ticks between two places to go back to, and how long before a moment to start again: a title takes that long to go. */
     private static final int EVERY = 200, BEFORE = 100;
     private static final int CAMERA_ID = -1_000_000;
@@ -115,7 +115,7 @@ public final class Playback {
     public final int length;
     public boolean playing = true;
     /** What's drawn: names over heads, the chat, and with it the scoreboard, titles and boss bar. */
-    public boolean names = true, chat = true, gui = true;
+    public boolean names = Replays.VIEWING.names.on(), chat = Replays.VIEWING.chat.on(), gui = Replays.VIEWING.gui.on();
     public double speed = 1;
     /** Whether there's something to write down about it: a mark, a camera point, the part for a clip. */
     public boolean changed;
@@ -132,7 +132,7 @@ public final class Playback {
     private final ClientWorld world;
     private final boolean debug, hidden;
     private final int perspective;
-    private final Chat before = Chat.now();
+    private final Chat chatBefore = Chat.now();
     /** Whoever recorded it. They see themself as others do. */
     private RemoteClientPlayerEntity self;
 
@@ -140,6 +140,8 @@ public final class Playback {
     /** Ticks played so far, and whether the record after the last one is still to come. */
     private int done;
     private boolean waiting;
+    /** What had come by the last tick and the one before, in milliseconds of the recording. */
+    private double until, before;
     /** The rest of the file can't be read, so this is as far as it goes. */
     private boolean broken;
     /** Nothing makes a sound or a particle while it jumps. */
@@ -150,6 +152,7 @@ public final class Playback {
     /** Players whose skins are here already, so going back doesn't load them again. */
     private final Map<UUID, PlayerInfo> known = new HashMap<>();
     private final Map<LivingEntity, Float> heads = new HashMap<>();
+    private final Trails trails = new Trails();
     private long last = System.nanoTime(), lastUpkeep = last;
     private int warnings;
 
@@ -269,7 +272,7 @@ public final class Playback {
         MC.player.noClip = true;
         appear();
         play(0);
-        place();
+        place(0);
     }
 
     /** Writes down what the player changed about the one that's open. */
@@ -288,7 +291,7 @@ public final class Playback {
         MC.options.debugEnabled = closed.debug;
         MC.options.hideGui = closed.hidden;
         MC.options.perspective = closed.perspective;
-        closed.before.again();
+        closed.chatBefore.again();
         clearTitles();
         MC.setWorld(null);
         try {
@@ -312,6 +315,7 @@ public final class Playback {
     public static void frame(TickTimer timer) {
         long clock = System.nanoTime();
         Playback watching = now;
+        watching.trails.present();
         double passed = Math.min((clock - watching.last) / 1e6, 250);
         watching.last = clock;
         timer.ticksThisFrame = 0;
@@ -323,7 +327,7 @@ public final class Playback {
         Filming filming = Filming.now();
         if (filming != null) {
             watching.play(Math.min(filming.before(), watching.length));
-            watching.place();
+            watching.place(1f / Filming.RATE);
             timer.partialTick = timer.tickDelta = watching.partial();
             return;
         }
@@ -348,11 +352,33 @@ public final class Playback {
 
     private void look(double seconds) {
         if (MC.screen instanceof Viewer viewer) viewer.steer((float) seconds);
-        place();
+        place((float) seconds);
     }
 
-    private void place() {
-        lens.place(replay.info().path, time, partial(), lens.target == id ? steps.look(done - 1, partial()) : null);
+    private void place(float seconds) {
+        lens.place(replay.info().path, time, partial(), view(partial()), seconds);
+        asTheySawIt();
+    }
+
+    /** Where whoever is watched is and looks, this far from a tick to the next, or null if the game knows best. */
+    private Sights.View view(float partial) {
+        if (lens.target != id) return steps.others.at(lens.target, before + (until - before) * partial);
+        Steps.Look look = steps.look(done - 1, partial);
+        return look == null ? null : new Sights.View(Double.NaN, 0, 0, look.yaw(), look.pitch());
+    }
+
+    /** Through someone else's eyes, everything is where it was on their screen. */
+    private void asTheySawIt() {
+        if (!lens.throughEyes() || lens.target == id) return;
+        int theirs = lens.watched() instanceof PlayerEntity player ? ping(player.getUuid()) : -1, own = ping(who.getId());
+        if (own <= 1) own = replay.info().ping;
+        trails.show(lens.watched(), self, Trails.late(theirs, own, true), Trails.late(theirs, own, false));
+    }
+
+    /** What the server said, or -1. */
+    private int ping(UUID player) {
+        PlayerInfo listed = handler.getOnlinePlayer(player);
+        return listed == null ? -1 : listed.getPing();
     }
 
     /** On to a time that's no earlier than now, tick by tick. */
@@ -373,6 +399,7 @@ public final class Playback {
 
     /** To any time. */
     public void to(double wanted) {
+        trails.present();
         double target = Math.clamp(wanted, 0, length);
         int goal = (int) (target / TICK);
         quiet = true;
@@ -414,7 +441,8 @@ public final class Playback {
         // The world has just made each head's last way to look the one it has now. So this is a turn that takes a tick.
         heads.forEach((entity, yaw) -> entity.headYaw = entity.lastHeadYaw + MathHelper.wrapDegrees(yaw - entity.lastHeadYaw));
         heads.clear();
-        lens.copy();
+        trails.add(world.getEntities());
+        lens.copy(lens.target == id ? null : view(1));
         MC.gui.tick();
         HudMods.SCOREBOARD.tick();
         HudMods.BOSS_BAR.tick();
@@ -422,7 +450,10 @@ public final class Playback {
         MC.worldRenderer.tick();
         world.tick();
         if (!quiet) world.doRandomDisplayTicks(MathHelper.floor(lens.x), MathHelper.floor(lens.y), MathHelper.floor(lens.z));
+        // The sparks of a hit come off whoever it was, where they're drawn.
+        asTheySawIt();
         MC.particleManager.tick();
+        trails.present();
         MC.getTextureManager().tick();
         if (Filming.on()) Filming.now().tick();
         after();
@@ -430,6 +461,7 @@ public final class Playback {
 
     /** One tick nobody sees: only what the server said. */
     private void skip() throws IOException {
+        trails.clear();
         records(true);
         heads.forEach((entity, yaw) -> entity.headYaw = entity.lastHeadYaw = yaw);
         heads.clear();
@@ -450,7 +482,9 @@ public final class Playback {
     private void records(boolean skipping) throws IOException {
         ((GameGuiAccessor) MC.gui).gooseify$ticks(done);
         steps.to(done);
-        double until = Math.max(0, done * TICK - steps.shift());
+        before = until;
+        until = Math.max(0, done * TICK - steps.shift());
+        steps.others.after(before);
         while (waiting || track.next()) {
             waiting = track.time() > until;
             if (waiting) break;
@@ -484,7 +518,9 @@ public final class Playback {
         track.to(place.spot);
         steps.back(place.steps);
         waiting = broken = false;
-        done = place.tick + 1;
+        // That tick again, but nothing the server said is left of it. Until then nobody has a place they came from.
+        done = place.tick;
+        until = Math.max(0, done * TICK - steps.shift());
     }
 
     /** Takes away everything but the blocks. */
@@ -498,6 +534,7 @@ public final class Playback {
         world.unloadEntities();
         world.globalEntities.clear();
         heads.clear();
+        trails.clear();
         ((WorldInvoker) world).gooseify$scoreboard(new Scoreboard());
         ((ClientPlayNetworkHandlerAccessor) handler).gooseify$onlinePlayers().clear();
         world.getData().setRaining(false);
@@ -734,9 +771,9 @@ public final class Playback {
         return now.quiet || Filming.on();
     }
 
-    /** Whoever is being looked through is inside the camera. */
+    /** Whoever is being looked through is around the camera. So is someone it goes around, once a wall leaves no room behind them. */
     public static boolean hides(Entity entity) {
-        return now != null && now.lens.mode == Lens.Mode.EYES && entity.getNetworkId() == now.lens.target;
+        return now != null && entity.getNetworkId() == now.lens.target && (now.lens.mode == Lens.Mode.EYES || now.lens.isInside(entity));
     }
 
     /** The name of whoever recorded it. The sidebar can be another for each team. */

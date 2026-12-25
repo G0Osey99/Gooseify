@@ -25,6 +25,7 @@ public final class Replays {
     private static final long GIGABYTE = 1L << 30;
 
     public static final ReplayMod MOD = Modules.add(new ReplayMod());
+    public static final Viewing VIEWING = new Viewing();
     private static volatile List<Replay> found = List.of();
     private static volatile boolean looking;
     /** Starred or named since the game started. What's on the disk about them can still be from before. */

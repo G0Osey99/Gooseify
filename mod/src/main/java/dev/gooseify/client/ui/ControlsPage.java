@@ -22,8 +22,11 @@ final class ControlsPage extends OptionPage {
     private static final List<String> FIRST = Stream.of("movement", "gameplay", "inventory", "multiplayer", "ui").map(each -> "key.categories." + each).toList(),
             LAST = List.of("key.categories.misc", "key.categories.stream");
 
-    /** One key that can be set. {@code used} is false for a mod that's off, whose key is free for something else. */
-    private record Bound(String id, String category, String name, String about, int code, int initial, boolean used, Consumer<Integer> set) {
+    /** One key that can be set. A mod that's off uses none in a game, so its key is free for something else. Replays can be watched with theirs off. */
+    private record Bound(String id, String category, String name, String about, int code, int initial, boolean inGame, boolean inReplays, Consumer<Integer> set) {
+        boolean clashes(Bound other) {
+            return code != Key.NONE && code == other.code && !id.equals(other.id) && (inGame && other.inGame || inReplays && other.inReplays);
+        }
     }
 
     ControlsPage() {
@@ -48,14 +51,14 @@ final class ControlsPage extends OptionPage {
     private Bound theirs(KeyBinding key) {
         // Nobody knows the mod by its name.
         String category = key.getCategory().equals("key.categories.cera") ? "Shaders" : Words.of(key.getCategory());
-        return new Bound(key.getName(), category, Words.of(key.getName()), "", key.getKeyCode(), key.getDefaultKeyCode(), true, code -> {
+        return new Bound(key.getName(), category, Words.of(key.getName()), "", key.getKeyCode(), key.getDefaultKeyCode(), true, ReplayKeys.works(key), code -> {
             options.setKeyCode(key, code);
             KeyBinding.resetMapping();
         });
     }
 
     private static Bound ours(Module module, Key key, String name, String about) {
-        return new Bound(module.id + "." + key.id, "Gooseify", name, about, key.get(), key.initial(), module.isOn(), key::set);
+        return new Bound(module.id + "." + key.id, "Gooseify", name, about, key.get(), key.initial(), module.isOn() && key.isInGame(), key.isInReplays(), key::set);
     }
 
     @Override
@@ -73,10 +76,7 @@ final class ControlsPage extends OptionPage {
 
     private static Card.Row row(Ui ui, Bound key, List<Bound> all) {
         String id = "key+" + key.id;
-        List<String> same = new ArrayList<>();
-        if (key.code != Key.NONE && key.used) {
-            for (Bound other : all) if (other.used && other.code == key.code && !other.id.equals(key.id)) same.add(other.name);
-        }
+        List<String> same = all.stream().filter(key::clashes).map(Bound::name).toList();
         return new Card.Row(id, key.name, key.about, SettingRows.KEY_W, (right, mid) -> {
             float top = mid - Ui.CONTROL / 2;
             ui.keyBox(id, key.code, !same.isEmpty(), right - SettingRows.KEY_W, top, SettingRows.KEY_W, key.set);

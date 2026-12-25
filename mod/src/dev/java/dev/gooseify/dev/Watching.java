@@ -4,6 +4,7 @@ import dev.gooseify.client.replay.CameraPath;
 import dev.gooseify.client.replay.Filming;
 import dev.gooseify.client.replay.Lens;
 import dev.gooseify.client.replay.Playback;
+import dev.gooseify.dev.mixin.ScreenInvoker;
 import net.minecraft.block.Block;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.client.Minecraft;
@@ -11,6 +12,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.living.LivingEntity;
 import net.minecraft.scoreboard.ScoreboardScore;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -54,9 +56,26 @@ final class Watching {
                 lens.yaw = Float.parseFloat(a[5]);
                 lens.pitch = Float.parseFloat(a[6]);
             }
+            // is <mode>: fails if it's seen in another way
+            case "is" -> {
+                if (lens.mode != Lens.Mode.valueOf(a[2])) Harness.say("CHECK FAILED: the camera is " + lens.mode + ", not " + a[2]);
+            }
+            // clear: fails if the camera is inside a block, or so near one that it's cut open
+            case "clear" -> {
+                double d = 0.1;
+                Box near = new Box(lens.x - d, lens.y - d, lens.z - d, lens.x + d, lens.y + d, lens.z + d);
+                if (!Minecraft.getInstance().world.getBlockCollisions(near).isEmpty()) Harness.say(String.format("CHECK FAILED: the camera is in a block at %.2f %.2f %.2f", lens.x, lens.y, lens.z));
+            }
+            // turn <right> <down>: as the mouse does, in its own steps
+            case "turn" -> {
+                Harness.turnX = Integer.parseInt(a[2]);
+                Harness.turnY = -Integer.parseInt(a[3]);
+            }
+            // click <0 or 1>: a mouse button on whatever is in the middle
+            case "click" -> ((ScreenInvoker) Minecraft.getInstance().screen).dev$mouseClicked(0, 0, Integer.parseInt(a[2]));
             case "path" -> lens.mode = Lens.Mode.PATH;
             case "point" -> CameraPath.put(replay.replay.info().path, lens.point(replay.time()));
-            case "fov" -> lens.fov = Float.parseFloat(a[2]);
+            case "fov" -> lens.wide = Float.parseFloat(a[2]);
             case "gui" -> replay.gui = a[2].equals("on");
             case "chat" -> replay.chat = a[2].equals("on");
             case "names" -> replay.names = a[2].equals("on");
@@ -87,7 +106,7 @@ final class Watching {
             case "at" -> {
                 Map<String, Integer> kinds = new TreeMap<>();
                 for (Entity entity : Minecraft.getInstance().world.getEntities()) kinds.merge(entity.getName(), 1, Integer::sum);
-                Harness.say(String.format("REPLAY at %d of %d, %s at %.2f %.2f %.2f looking %.1f %.1f, with %s", replay.time(), replay.length, lens.mode, lens.x, lens.y, lens.z, lens.yaw, lens.pitch, kinds));
+                Harness.say(String.format("REPLAY at %d of %d%s, %s at %.2f %.2f %.2f looking %.1f %.1f, %.0f wide, with %s", replay.time(), replay.length, replay.playing ? "" : " paused", lens.mode, lens.x, lens.y, lens.z, lens.yaw, lens.pitch, lens.fov, kinds));
                 List<String> scores = new ArrayList<>();
                 for (ScoreboardScore score : Minecraft.getInstance().world.getScoreboard().getScores()) scores.add(score.getObjective().getName() + " " + score.getOwner() + " " + score.get());
                 Harness.say("REPLAY scores " + scores);

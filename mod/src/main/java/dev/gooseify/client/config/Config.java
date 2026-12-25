@@ -9,6 +9,7 @@ import dev.gooseify.client.Gooseify;
 import dev.gooseify.client.hud.HudModule;
 import dev.gooseify.client.module.Module;
 import dev.gooseify.client.module.Modules;
+import dev.gooseify.client.replay.Replays;
 import dev.gooseify.client.setting.Setting;
 import dev.gooseify.client.ui.Notices;
 import dev.gooseify.core.stats.GameMode;
@@ -149,6 +150,7 @@ public final class Config {
             JsonElement name = client.get("profile");
             if (name != null && name.isJsonPrimitive()) profile = name.getAsString();
             loadSettings(Modules.GENERAL, object(client, "settings"), false);
+            loadSettings(Replays.VIEWING, object(client, "viewing"), false);
             // Someone from before there were hints has found the menu by now.
             JsonElement hints = client.get("menu-hints");
             if (hints != null && hints.isJsonPrimitive() && hints.getAsJsonPrimitive().isNumber()) menuHints = Math.clamp(hints.getAsInt(), 0, HINTS);
@@ -194,6 +196,7 @@ public final class Config {
         for (GameMode game : GameMode.values()) if (BY_GAME.chosen(game) != null) games.addProperty(game.id(), BY_GAME.chosen(game));
         json.add("game-profiles", games);
         json.add("settings", saveSettings(Modules.GENERAL));
+        json.add("viewing", saveSettings(Replays.VIEWING));
         return json;
     }
 

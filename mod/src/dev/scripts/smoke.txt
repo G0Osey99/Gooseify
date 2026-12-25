@@ -224,15 +224,30 @@ wait 40
 screen ReplayScreen
 key ESCAPE
 wait 10
+screen ReplayScreen
+key ESCAPE
+wait 10
 screen Menu
 shot 8-replays
 tap Watch
 wait 20
 key P
+hold W on
+wait 3
+hold W off
+wait 2
+replay is EYES
+hold W on
+wait 12
+hold W off
+replay is FREE
 replay to 2000
 replay around Runner_3
 wait 3
 shot 8-replay
+key ESCAPE
+wait 8
+shot 8-replay-controls
 replay film 1500 2500 1 WIDE
 filmed
 wait 5

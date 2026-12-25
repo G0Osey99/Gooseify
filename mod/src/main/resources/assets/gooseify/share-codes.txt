@@ -656,3 +656,16 @@ colour kill-feed style-label
 toggle kill-feed style-shadow
 toggle kill-feed style-bold
 on auto-text
+key replay watch-play
+key replay watch-back
+key replay watch-on
+key replay watch-slower
+key replay watch-faster
+key replay watch-tick-back
+key replay watch-tick-on
+key replay watch-before
+key replay watch-after
+key replay watch-point
+key replay watch-clip-from
+key replay watch-clip-to
+key replay watch-hide

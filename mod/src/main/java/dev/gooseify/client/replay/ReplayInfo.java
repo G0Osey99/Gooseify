@@ -21,6 +21,8 @@ public final class ReplayInfo {
     public long started;
     /** In milliseconds. */
     public int length;
+    /** How long the server took to answer, in milliseconds, or -1 if that isn't known. */
+    public int ping = -1;
     /** Never deleted to make room. */
     public boolean kept;
     public final List<Mark> marks = new ArrayList<>();
@@ -42,6 +44,7 @@ public final class ReplayInfo {
         json.addProperty("version", version);
         json.addProperty("started", started);
         json.addProperty("length", length);
+        json.addProperty("ping", ping);
         json.addProperty("kept", kept);
         JsonArray moments = new JsonArray();
         for (Mark mark : marks) {
@@ -69,6 +72,8 @@ public final class ReplayInfo {
         info.version = text(json, "version");
         info.started = json.get("started").getAsLong();
         info.length = Math.max(0, json.get("length").getAsInt());
+        // Older ones don't say.
+        if (json.has("ping")) info.ping = json.get("ping").getAsInt();
         info.kept = json.get("kept").getAsBoolean();
         for (JsonElement each : json.getAsJsonArray("marks")) info.marks.add(new Mark(each.getAsJsonObject().get("at").getAsInt(), text(each.getAsJsonObject(), "label")));
         for (JsonElement each : json.getAsJsonArray("path")) info.path.add(CameraPath.Point.load(each.getAsJsonObject()));

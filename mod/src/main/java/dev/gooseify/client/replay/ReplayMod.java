@@ -11,12 +11,22 @@ import dev.gooseify.client.setting.Toggle;
 import dev.gooseify.client.ui.Notices;
 import dev.gooseify.client.util.Keys;
 
+import java.util.List;
+
 /** Records games to watch again from anywhere in them. The box says that it's recording. */
 public final class ReplayMod extends TextHud {
     final Toggle automatic = toggle("automatic", "Record every game", true).about("On servers. In Hypixel's lobbies it waits for a game to start");
     private final Toggle shown = toggle("shown", "Show that it's recording", true);
     private final Key record = key("record", "Start or stop", Key.NONE).group("Controls").about("From where you are, in singleplayer too");
-    private final Key mark = key("mark", "Mark this moment", Keys.M).group("Controls").about("To find it again. Kills, beds and deaths in Bed Wars are marked for you");
+    public final Key mark = key("mark", "Mark this moment", Keys.M).group("Controls").about("To find it again, here or in a replay. Kills, beds and deaths in Bed Wars are marked for you").inReplays(true);
+    /** For the viewer only. */
+    public final Key play = watching("play", "Play or pause", Keys.P), back = watching("back", "5 seconds back", Keys.LEFT), on = watching("on", "5 seconds on", Keys.RIGHT),
+            slower = watching("slower", "Slower", Keys.DOWN), faster = watching("faster", "Faster", Keys.UP),
+            tickBack = watching("tick-back", "One tick back", Keys.COMMA), tickOn = watching("tick-on", "One tick on", Keys.PERIOD),
+            before = watching("before", "Moment before", Keys.B), after = watching("after", "Next moment", Keys.N),
+            point = watching("point", "Add a camera point", Keys.C),
+            clipFrom = watching("clip-from", "Start a clip here", Keys.I), clipTo = watching("clip-to", "End a clip here", Keys.O),
+            hide = watching("hide", "Hide the controls", Keys.H);
     final Slider room = slider("room", "Room for replays", 5, 1, 50, 1).unit(" GB").group("Storage").about("The oldest go first. Ones you rename or keep stay");
 
     ReplayMod() {
@@ -24,6 +34,15 @@ public final class ReplayMod extends TextHud {
         keywords("replay record recording video clip camera path export flashback spectate marker");
         boxShownBy(shown);
         styled();
+    }
+
+    private Key watching(String id, String name, int code) {
+        return key("watch-" + id, name, code).group("While watching a replay").inReplays(false);
+    }
+
+    /** What a key can do in the viewer, in the order it's shown. */
+    public List<Key> watching() {
+        return List.of(play, mark, back, on, tickBack, tickOn, before, after, slower, faster, clipFrom, clipTo, point, hide);
     }
 
     @Override
