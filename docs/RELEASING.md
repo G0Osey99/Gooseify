@@ -1,11 +1,16 @@
 # Releasing
 
+New work goes on the `beta` branch, and betas are tagged there. `main` is what the last full release is made of. When a
+beta is ready for everyone, merge `beta` into `main` and tag the full version. A fix that 1.0 can't wait for goes on
+`main`, and from there into `beta`.
+
 1. Write the notes in `docs/releases/v0.1.0-beta.1.md`.
 2. Tag it: `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`. The Build workflow builds and tests it, and makes a
    release called "(being tested)". Launchers and the website don't look at it yet.
 3. Download the installer from that release, install it over your own and play a game.
-4. On GitHub: Actions, Go live, Run workflow, with the version `0.1.0-beta.1`. Now everyone gets it, the website offers
-   it and Discord hears about it. A version without a `-` also becomes the latest stable release.
+4. On GitHub: Actions, Go live, Run workflow on `main`, with the version `0.1.0-beta.1`. Now everyone on the Beta channel
+   gets it and Discord hears about it. A version without a `-` also becomes the latest stable release: everyone gets
+   that one, and the website offers it.
    GitHub can list a new version below older ones from the same day. Its list then goes on those too, as launchers read
    the first one.
 
