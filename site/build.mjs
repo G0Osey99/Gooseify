@@ -8,7 +8,7 @@ import { pages } from './src/pages.mjs'
 
 const here = (path) => new URL(path, import.meta.url)
 const data = (name) => JSON.parse(readFileSync(here(`data/${name}.json`), 'utf8'))
-const base = (process.env.SITE_URL || 'https://g0osey99.github.io/Gooseify/').replace(/\/*$/, '/')
+const base = (process.env.SITE_URL || 'https://gooseify.dev/').replace(/\/*$/, '/')
 const release = data('release')
 // The launcher's picture shows the release's own news: the bold start of each point in its notes.
 const notes = here(`../docs/releases/v${release.version}.md`)

@@ -69,6 +69,11 @@ another name. It takes a few minutes. The Updates workflow runs it on Windows an
 `main` changes and again when a version goes live, so the downloads and "New in" list are always the newest ones. The list
 comes from the bold start of each point in `docs/releases/`. It needs Settings, Pages, Source set to "GitHub Actions" once.
 
+It lives at [gooseify.dev](https://gooseify.dev), and the old address on github.io leads there. The domain is Settings, Pages,
+Custom domain. Its DNS is at Cloudflare: GitHub's four `A` and four `AAAA` addresses for `gooseify.dev`, and `www` as a
+`CNAME` to `g0osey99.github.io`. Leave them all on "DNS only". Through Cloudflare's proxy GitHub can't renew the certificate,
+and browsers never open a `.dev` address without one.
+
 To see it here: `node site/build.mjs`, then `python3 -m http.server --directory site/dist`. The speeds on it come from
 `tools/bench/`; after a new run, `node site/bench.mjs results.txt` averages what it printed into the site.
 
