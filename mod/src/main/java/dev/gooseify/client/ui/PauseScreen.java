@@ -98,10 +98,16 @@ public final class PauseScreen extends GooseScreen {
         Minecraft minecraft = Minecraft.getInstance();
         boolean alone = minecraft.isIntegratedServerRunning(), realms = minecraft.isConnectedToRealms();
         TitleScreen title = new TitleScreen();
-        minecraft.world.disconnect();
-        minecraft.setWorld(null);
+        disconnect();
         if (realms) new RealmsBridge().createMainMenuScreen(title);
         else minecraft.openScreen(alone ? title : new MultiplayerScreen(title));
+    }
+
+    /** Out of the world or the server. Something else has to be opened after it. */
+    static void disconnect() {
+        Minecraft minecraft = Minecraft.getInstance();
+        minecraft.world.disconnect();
+        minecraft.setWorld(null);
     }
 
     /** As Minecraft's own does, so a world played alone waits. */

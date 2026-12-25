@@ -100,9 +100,7 @@ final class DialogScreen extends GooseScreen {
     }
 
     private static void leave() {
-        Minecraft minecraft = Minecraft.getInstance();
-        minecraft.world.disconnect();
-        minecraft.setWorld(null);
-        minecraft.openScreen(new TitleScreen());
+        PauseScreen.disconnect();
+        Minecraft.getInstance().openScreen(new TitleScreen());
     }
 }

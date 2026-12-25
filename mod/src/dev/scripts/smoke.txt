@@ -186,10 +186,17 @@ busy 8
 wait 60
 key J
 wait 20
-leave
-title
 menu Replays
 wait 10
+tap Watch
+wait 5
+sees Leave this world to watch it?
+tap Leave and watch
+wait 40
+screen ReplayScreen
+key ESCAPE
+wait 10
+screen Menu
 shot 8-replays
 tap Watch
 wait 20

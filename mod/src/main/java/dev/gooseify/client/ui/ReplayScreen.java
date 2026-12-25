@@ -51,9 +51,18 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
     private static int pace = 2;
     private static Filming.Shape shape = Filming.Shape.WIDE;
 
-    /** From the menu. */
+    /** From the menu. In a world, it leaves that first. */
     static void watch(Replays.Replay replay) {
         if (!(Minecraft.getInstance().screen instanceof GooseScreen screen)) return;
+        if (Minecraft.getInstance().world != null) {
+            screen.later("Leaving", () -> {
+                PauseScreen.disconnect();
+                Menu.open(Menu.REPLAYS);
+                // Not in the same go: the server's last packets are still waiting, and they'd end up in the replay.
+                watch(replay);
+            });
+            return;
+        }
         screen.later("Opening the replay", () -> {
             try {
                 Playback.open(replay);

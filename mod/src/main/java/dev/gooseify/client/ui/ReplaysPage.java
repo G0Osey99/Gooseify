@@ -26,7 +26,7 @@ final class ReplaysPage implements Page {
             YEAR = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
 
     private boolean looked, clips;
-    private Replay renaming, deleting;
+    private Replay renaming, deleting, leaving;
     private String renameTo = "";
 
     @Override
@@ -116,14 +116,26 @@ final class ReplaysPage implements Page {
             if (ui.button("replay-delete+no", "Keep", right - 164, mid - 15, 72, 30, Ui.Style.QUIET)) deleting = null;
             return;
         }
+        boolean inWorld = Minecraft.getInstance().world != null;
+        if (inWorld && leaving != null && replay.file().equals(leaving.file())) {
+            c.text(Minecraft.getInstance().isSingleplayer() ? "Leave this world to watch it?" : "Leave the server to watch it?", x + 16, mid, 14, Weight.STRONG, Theme.TEXT);
+            float leaveW = ui.buttonWidth("Leave and watch", (char) 0);
+            if (ui.button("watch+ok", "Leave and watch", right - leaveW, mid - 15, leaveW, 30, Ui.Style.ACCENT)) {
+                leaving = null;
+                ReplayScreen.watch(replay);
+            }
+            if (ui.button("watch+no", "Stay", right - leaveW - 80, mid - 15, 72, 30, Ui.Style.QUIET)) leaving = null;
+            return;
+        }
         float room = w - 16 - 230;
         c.text(c.fit(info.title(), room, 14, Weight.STRONG), x + 16, mid - 9, 14, Weight.STRONG, Theme.TEXT);
         String about = when(info.started) + "  \u00b7  " + Replays.clock(info.length) + "  \u00b7  " + Replays.size(replay.size());
         c.text(c.fit(info.name.isEmpty() || info.game.isEmpty() ? about : about + "  \u00b7  " + info.game, room, 12, Weight.MEDIUM), x + 16, mid + 10, 12, Theme.MUTED);
 
-        boolean inWorld = Minecraft.getInstance().world != null;
-        if (ui.button("watch+" + id, "Watch", Icons.PLAY, right - 92, mid - 16, 92, 32, Ui.Style.PLAIN, !inWorld)) ReplayScreen.watch(replay);
-        if (inWorld && ui.hit(right - 92, mid - 16, 92, 32)) ui.tip("watch?" + id, "Leave the game first");
+        if (ui.button("watch+" + id, "Watch", Icons.PLAY, right - 92, mid - 16, 92, 32, Ui.Style.PLAIN, true)) {
+            if (inWorld) leaving = replay;
+            else ReplayScreen.watch(replay);
+        }
         if (ui.iconButton("replay-delete+" + id, Icons.TRASH_2, "Delete", right - 132, mid - 16, 32, Theme.MUTED)) deleting = replay;
         if (ui.iconButton("replay-name+" + id, Icons.PENCIL, "Rename", right - 166, mid - 16, 32, Theme.MUTED)) {
             renaming = replay;
@@ -157,6 +169,6 @@ final class ReplaysPage implements Page {
     /** For when it's opened again: there may be new ones. */
     void again() {
         looked = false;
-        renaming = deleting = null;
+        renaming = deleting = leaving = null;
     }
 }
