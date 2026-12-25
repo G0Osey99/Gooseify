@@ -186,6 +186,8 @@ public final class Ui {
     public void focus(String id) {
         blur();
         focused = id;
+        // A button that did this was clicked outside of the field, which would leave it again.
+        focusClicked = true;
         caret = anchor = Integer.MAX_VALUE;
         shift = 0;
     }
