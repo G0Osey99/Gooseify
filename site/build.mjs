@@ -17,11 +17,11 @@ const mods = modules()
 // An address that belongs to one mod is listed once that mod is in the client.
 const hosts = data('hosts').filter((h) => !h.mod || mods.some((m) => m.id === h.mod))
 const faq = data('faq').map((g) => ({ ...g, items: g.items.map((i) => (release.updates && i.selfUpdating ? { ...i, a: i.selfUpdating } : i)) }))
-const all = { release, news, mods, hosts, clients: data('clients'), faq, bench: data('bench') }
+const all = { release, news, mods, hosts, clients: data('clients'), faq, bench: data('bench'), next: data('next') }
 
 rmSync(here('dist/'), { recursive: true, force: true })
 cpSync(here('static/'), here('dist/'), { recursive: true })
-for (const file of ['site.css', 'site.js']) cpSync(here(`src/${file}`), here(`dist/${file}`))
+for (const file of ['site.css', 'site.js', 'match.js']) cpSync(here(`src/${file}`), here(`dist/${file}`))
 
 const list = pages(all)
 for (const page of list) {

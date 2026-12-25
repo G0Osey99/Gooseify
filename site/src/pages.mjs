@@ -61,6 +61,18 @@ const hostTable = (hosts) => `
   <tbody>${each(hosts, (h) => `<tr><th scope="row">${h.who}<span>${h.hosts.map((x) => `<i>${x}</i>`).join(', ')}</span></th><td>${h.why}</td><td>${h.when}</td></tr>`)}</tbody>
 </table>`
 
+/** What the beta has that the version on this page doesn't. It goes by itself once that version is out. */
+const soon = ({ next, release }) => (!next || (!isBeta(release) && parseFloat(release.version) >= parseFloat(next.version)) ? '' : `
+<section class="wrap section" id="beta">
+  <div class="split-head">
+    <h2>${next.title}</h2>
+    <p class="lead">${next.about}</p>
+  </div>
+  ${panel.replayBar()}
+  <ul class="next-mods">${each(next.mods, ([i, title, about]) => `<li>${icon(i, 20)}<b>${title}</b><span>${about}</span></li>`)}</ul>
+  <p class="fine under">To try it: ${next.how}</p>
+</section>`)
+
 const home = (d) => (link) => {
   const bw = d.bench.scenes[0]
   const times = (bw.runs.gooseify.avg / bw.runs.vanilla.avg).toFixed(1)
@@ -102,12 +114,13 @@ const home = (d) => (link) => {
 </section>
 
 <section class="screen" id="hud" aria-labelledby="hud-title">
-  <div class="screen-grid">
-    <div class="at-words"><h2 id="hud-title">Everything you'd check, already on screen</h2><p class="lead">Generators, resources, upgrades and how tonight is going. Move, resize or switch off any of it.</p></div>
+  <div class="screen-grid" data-match>
+    <div class="at-words"><h2 id="hud-title">Everything you'd check, already on screen</h2><p class="lead">Generators, resources, upgrades and how tonight is going. Move, resize or switch off any of it.</p>
+      <p class="playing" data-playing hidden><button type="button" class="btn small" data-play>${icon('pause', 16)}${icon('play', 16)}<span>Pause</span></button><span class="fine">A made-up game, at the speed of a real one</span></p></div>
     <div class="at-tl">${panel.playerTable()}</div>
     <div class="at-tr">${panel.sessionPanel()}</div>
     <div class="at-bl">${panel.upgradesPanel()}${panel.resourcesPanel()}</div>
-    <div class="at-bc">${panel.alertPanel()}</div>
+    <div class="at-bc">${panel.alertPanel(undefined, undefined, undefined, undefined, ' data-alert="trap"')}${panel.alertPanel('bed', 'Red bed destroyed', 'Was iced by YouAndTheGoose!', 'gold', ' data-alert="bed"').replace('alert-panel', 'alert-panel waiting')}</div>
     <div class="at-br">${panel.gamePanel()}</div>
   </div>
 </section>
@@ -117,10 +130,10 @@ const home = (d) => (link) => {
     <h2>${times} times the frames of vanilla</h2>
     <p class="lead">Measured on one Mac, in the same Bed Wars map with the same settings. The speed mods and Java 25 come with it.</p>
   </div>
-  <div class="versus-shot">
-    <figure><img src="${link('img/fps-vanilla.webp')}" width="1200" height="750" alt="A Bed Wars island in vanilla Minecraft 1.8.9" loading="lazy" decoding="async"><figcaption>Vanilla 1.8.9<b>${n(bw.runs.vanilla.avg)} FPS</b></figcaption></figure>
-    <figure><img src="${link('img/fps-gooseify.webp')}" width="1200" height="750" alt="The same island in Gooseify" loading="lazy" decoding="async"><figcaption>Gooseify<b>${n(bw.runs.gooseify.avg)} FPS</b></figcaption></figure>
-  </div>
+  <dl class="rates">
+    <div><dt>Vanilla 1.8.9</dt><dd>${n(bw.runs.vanilla.avg)}<span>FPS</span></dd></div>
+    <div class="us"><dt>Gooseify</dt><dd>${n(bw.runs.gooseify.avg)}<span>FPS</span></dd></div>
+  </dl>
   <div class="charts">${each(d.bench.scenes, (s) => chart(d.bench, s, ['vanilla', 'gooseify']))}</div>
   <p class="fine">Average of ${d.bench.rounds} runs on ${d.bench.machine}. The dark part of a bar is the slowest 1% of frames. Your numbers will differ, and on Windows the gap may be smaller. <a href="${link('compare/#method')}">How we measured</a></p>
 </section>
@@ -156,6 +169,7 @@ const home = (d) => (link) => {
   </div>
 </section>
 
+${soon(d)}
 <section class="wrap section faq-home" id="questions">
   <div class="stick"><h2>Questions players ask</h2><p><a class="more" href="${link('faq/')}">All questions</a></p></div>
   <div class="answers">${each(d.faq.flatMap((g) => g.items).filter((i) => i.home), faqItem(link))}</div>
@@ -163,7 +177,7 @@ const home = (d) => (link) => {
 
 <section class="wrap section get" id="get">
   <h2>Get ${isBeta(d.release) ? called(d.release) : `Gooseify ${d.release.version}`}</h2>
-  ${downloads(d, link)}
+  <div class="get-list"><img src="${link('img/goose-get.webp')}" width="288" height="411" alt="" loading="lazy" decoding="async">${downloads(d, link)}</div>
   <p class="fine" data-files>Your computer warns you the first time, because the app isn't signed yet. <a href="${link('download/#first-open')}">How to open it</a></p>
 </section>`
 }
@@ -295,7 +309,7 @@ npm run tauri dev</code></pre></div>
 </div></section>`
 
 const missing = () => (link) => `
-<div class="wrap page-head lost">${goose(96, 1.2)}<h1>This page flew off</h1><p class="lead">The address is wrong or the page moved.</p><p><a class="btn" href="${link('')}">Go to the home page</a></p></div>`
+<div class="wrap page-head lost"><img src="${link('img/goose-lost.webp')}" width="460" height="509" alt=""><h1>This page flew off</h1><p class="lead">The address is wrong or the page moved.</p><p><a class="btn" href="${link('')}">Go to the home page</a></p></div>`
 
 export const pages = (d) => [
   { path: '', title: 'Gooseify', about: 'A free, open-source Minecraft 1.8.9 client for Bed Wars and duels. Stats in Tab, 61 mods, no ads and no tracking. For macOS and Windows.'.replace('61', d.mods.length), body: home(d) },

@@ -1,0 +1,15 @@
+{
+  "version": "1.1",
+  "title": "Watch your games again",
+  "about": "Replays, clips and more are in the 1.1 beta now. A script has tested it more than people have, so 1.0 is still the one to have.",
+  "how": "Open Settings, Updates in the launcher and set Channel to Beta.",
+  "mods": [
+    ["clapperboard", "Replays", "See a game from anyone's eyes, circle a player or fly around. Kills, beds and deaths are marked for you."],
+    ["scissors", "Clips", "Pick a part and save it as a video with sound, wide or for phones."],
+    ["heart-pulse", "Teammates", "Your team's health in Bed Wars, and who's out."],
+    ["music", "Custom sounds", "For your hits, kills, final kills and beds. Use ours or your own files."],
+    ["shirt", "Skins", "Keep your skins in the launcher and change with a click."],
+    ["layers", "A profile for each game", "It comes on by itself in Bed Wars, and goes away when you leave."],
+    ["hand", "Held item", "Change its size and where it sits."]
+  ]
+}

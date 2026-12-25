@@ -1,0 +1,17 @@
+
+/* On top of the website's own styles. */
+html { background: var(--window); }
+html[data-clear], html[data-clear] body { background: transparent; }
+body { position: relative; }
+.back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#over { position: absolute; inset: 0; }
+.mark { display: flex; align-items: center; gap: 0.32em; font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; white-space: nowrap; }
+.mark .goose { color: var(--accent); }
+:root { --ink: #ededed; --quiet: #a1a1a6; }
+#over { color: var(--ink); }
+/* A panel may hold its own colours again, whatever the words around it are. */
+.hud, .menu, .launcher, .readout, .keys { color: #ededed; }
+.hud, .readout, .keys kbd { border: 1px solid var(--hairline-strong); background: var(--sidebar); }
+.keys .down { background: var(--hud-key); }
+.readout { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
+.at { position: absolute; }

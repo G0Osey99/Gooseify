@@ -1,8 +1,9 @@
 {
-  "version": "0.1.0-beta.6",
+  "version": "1.0.0",
   "files": {
-    "macos-arm64.dmg": 5445786,
-    "macos-x64.dmg": 5900454,
-    "windows-x64-setup.exe": 4484594
-  }
+    "macos-arm64.dmg": 5772837,
+    "macos-x64.dmg": 6256176,
+    "windows-x64-setup.exe": 4744952
+  },
+  "updates": true
 }
