@@ -232,13 +232,11 @@ shot 8-replays
 tap Watch
 wait 20
 key P
-hold W on
-wait 3
-hold W off
-wait 2
+hold W 2
+wait 5
 replay is EYES
 hold W on
-wait 12
+wait 30
 hold W off
 replay is FREE
 replay to 2000

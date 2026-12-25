@@ -163,7 +163,8 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
         if (any && lens.mode != Lens.Mode.FREE) {
             if (letGo) return;
             if (heldFor == 0) say("Hold it to fly off", 1.5f);
-            heldFor += seconds;
+            // Not all of a slow frame: a tap while the game hangs for a moment isn't a long hold.
+            heldFor += Math.min(seconds, 0.1f);
             if (heldFor < HOLD) return;
             lens.free();
             said = "";

@@ -100,6 +100,8 @@ public final class Harness {
     private static int wait;
     /** Frames drawn since the last command, and how many it takes before the next one. */
     private static int drawn, needed;
+    /** A key held for so many frames more. */
+    private static int tapped, tapFor;
     private static String shot;
     private static Text screenshot;
     private static String fpsLabel;
@@ -353,11 +355,14 @@ public final class Harness {
                 if (mc.screen != null) ((ScreenInvoker) mc.screen).dev$keyPressed(typed, key);
                 else KeyBinding.click(key);
             }
-            // Held for the game's own keys and for ours, which are read straight from the keyboard.
+            // hold <key> <on, off or frames>: held for the game's own keys and for ours, which are read straight from the
+            // keyboard. For so many frames it's as short a tap on a slow machine as on a fast one.
             case "hold" -> {
-                int key = code(a[1]);
-                KeyBinding.set(key, a[2].equals("on"));
-                Key.test(a[2].equals("on") ? key : Key.NONE);
+                hold(code(a[1]), !a[2].equals("off"));
+                if (Character.isDigit(a[2].charAt(0))) {
+                    tapped = code(a[1]);
+                    tapFor = Integer.parseInt(a[2]);
+                }
             }
             // A mouse button in the world: 0 attacks, 1 uses. The game only listens while it has the mouse.
             case "mouse" -> {
@@ -702,8 +707,14 @@ public final class Harness {
         c.end();
     }
 
+    private static void hold(int key, boolean on) {
+        KeyBinding.set(key, on);
+        Key.test(on ? key : Key.NONE);
+    }
+
     public static void frame(Minecraft mc) {
         drawn++;
+        if (tapFor > 0 && --tapFor == 0) hold(tapped, false);
         Labels.frame();
         Trace.frame(mc);
         Duel.frame(mc);
