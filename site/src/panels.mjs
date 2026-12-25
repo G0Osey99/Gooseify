@@ -31,12 +31,12 @@ const ratio = (v) => (v == null ? '<span class="c-dim">-</span>' : `<span class=
 const pinged = (v) => (v == null ? '' : `<span class="c-${v < 100 ? 'good' : v < 200 ? 'warm' : 'bad'}">${v} ms</span>`)
 
 const PLAYERS = [
-  { team: 'b', name: 'VoidWaddler', face: 'swan', stars: 1184, fkdr: 13.06, mfkdr: 15.24, wlr: 4.36, finals: '51,200', wins: '9,640', ws: 37, ping: 61, tag: ['S', 'gold', 'Sniper'] },
-  { team: 'b', name: 'MidIsMine_404', face: 'mallard', stars: 404, fkdr: 4.12, mfkdr: 4.81, wlr: 1.62, finals: '9,880', wins: '2,110', ws: 6, ping: 118 },
+  { team: 'b', name: 'YouAndTheGoose', face: 'goose', me: true, stars: 214, fkdr: 2.53, mfkdr: 2.96, wlr: 1.49, finals: '4,120', wins: '1,310', ws: 4, ping: 34 },
+  { team: 'b', name: 'PondPatroller', face: 'mallard', stars: 96, fkdr: 1.03, mfkdr: 1.19, wlr: 0.77, finals: '610', wins: '240', ws: 0, ping: 24 },
   { team: 'g', name: 'DowntimeDuck', face: 'hen', stars: 59, fkdr: 0.64, mfkdr: 0.74, wlr: 0.47, finals: '210', wins: '70', ws: '?', ping: 236 },
   { team: 'g', name: 'TwoBlocksWide_', face: 'gander', nick: true, ping: 480 },
-  { team: 'r', name: 'YouAndTheGoose', face: 'goose', me: true, stars: 214, fkdr: 2.53, mfkdr: 2.96, wlr: 1.49, finals: '4,120', wins: '1,310', ws: 4, ping: 34 },
-  { team: 'r', name: 'PondPatroller', face: 'mallard', stars: 96, fkdr: 1.03, mfkdr: 1.19, wlr: 0.77, finals: '610', wins: '240', ws: 0, ping: 24 },
+  { team: 'r', name: 'VoidWaddler', face: 'swan', stars: 1184, fkdr: 13.06, mfkdr: 15.24, wlr: 4.36, finals: '51,200', wins: '9,640', ws: 37, ping: 61, tag: ['S', 'gold', 'Sniper'] },
+  { team: 'r', name: 'MidIsMine_404', face: 'mallard', stars: 404, fkdr: 4.12, mfkdr: 4.81, wlr: 1.62, finals: '9,880', wins: '2,110', ws: 6, ping: 118 },
   { team: 'y', name: 'GanderGambit', face: 'gander', stars: 1036, fkdr: 7.49, mfkdr: 8.77, wlr: 2.8, finals: '22,100', wins: '4,810', ws: 12, ping: 204, tag: ['CH', 'bad', 'Confirmed cheater'] },
   { team: 'y', name: 'MossyMallard_3', face: 'hen', stars: 146, fkdr: 1.1, mfkdr: 1.32, wlr: 0.85, finals: '1,220', wins: '400', ws: 1, ping: 73 },
 ]
@@ -63,47 +63,62 @@ export const playerList = () => `
 
 /** The table that stays on screen, by team. */
 export const playerTable = () => {
-  const teams = [['b', 'bed', '8.59', 'hot'], ['y', 'user', '4.30', 'warm'], ['r', 'bed', '1.78', 'text'], ['g', 'x', '0.64', 'dim']]
+  const teams = [['r', 'bed', '8.59', 'hot'], ['y', 'user', '4.30', 'warm'], ['b', 'bed', '1.78', 'text'], ['g', 'x', '0.64', 'dim']]
   const rows = ['VoidWaddler', 'MidIsMine_404', 'YouAndTheGoose', 'PondPatroller', 'GanderGambit', 'MossyMallard_3', 'DowntimeDuck', 'TwoBlocksWide_'].map((n) => PLAYERS.find((p) => p.name === n))
   return `
 <div class="hud table-panel">
   <p class="hud-title">${icon('swords')} <b>Bed Wars</b> <span>8 players</span></p>
   <p class="hud-line"><span>Average</span> <b>${stars(448)}</b> <span><i class="c-warm">4.28</i> FKDR</span> <i class="c-bad">2 tagged</i> <i class="c-gold">1 nicked</i></p>
-  <p class="hud-line"><span>Teams</span> ${each(teams, ([t, i, v, c]) => `<span class="t-${t}"><b class="team">${t.toUpperCase()}</b> <span class="c-${i === 'x' ? 'bad' : i === 'bed' ? 'good' : 'warm'}">${icon(i, 14)}</span> <i class="c-${c}">${v}</i></span>`)}</p>
+  <p class="hud-line"><span>Teams</span> ${each(teams, ([t, i, v, c]) => `<span class="t-${t}"><b class="team">${t.toUpperCase()}</b> <span class="standing" data-team="${t}" data-now="${i}">${each(['bed', 'user', 'x'], (k) => icon(k, 14))}</span> <i class="c-${c}">${v}</i></span>`)}</p>
   <table>
     <thead><tr><th scope="col">Player</th><th scope="col">Stars</th><th scope="col">FKDR</th><th scope="col">WLR</th><th scope="col">WS</th></tr></thead>
-    <tbody>${each(rows, (p) => `<tr class="t-${p.team}${p.me ? ' me' : ''}${p.team === 'g' ? ' out' : ''}"><th scope="row">${team(p)} <span class="name">${p.name}</span></th>${p.nick ? '<td><span class="nick">Nick</span></td><td></td><td></td><td></td>' : `<td>${stars(p.stars)}</td><td>${ratio(p.fkdr)}</td><td>${p.wlr.toFixed(2)}</td><td>${p.ws}</td>`}</tr>`)}</tbody>
+    <tbody>${each(rows, (p) => `<tr class="t-${p.team}${p.me ? ' me' : ''}${p.team === 'g' ? ' out' : ''}" data-player="${p.name}"><th scope="row">${team(p)} <span class="name">${p.name}</span></th>${p.nick ? '<td><span class="nick">Nick</span></td><td></td><td></td><td></td>' : `<td>${stars(p.stars)}</td><td>${ratio(p.fkdr)}</td><td>${p.wlr.toFixed(2)}</td><td>${p.ws}</td>`}</tr>`)}</tbody>
   </table>
 </div>`
 }
 
 export const sessionPanel = () => `
 <div class="hud session-panel">
-  <p class="hud-title">${icon('trophy')} <b>Session</b> <span>3:14:09, 17 games</span></p>
+  <p class="hud-title">${icon('trophy')} <b>Session</b> <span data-at="played">3:14:09, 17 games</span></p>
   <table>
     <thead><tr><td></td><th scope="col">Session</th><th scope="col">Overall</th></tr></thead>
-    <tbody>${each([['FKDR', '3.29', '2.53'], ['WLR', '1.83', '1.49'], ['BBLR', '2.71', '1.99']], ([k, a, b]) => `<tr><th scope="row">${k}</th><td class="c-good">${a}</td><td class="c-soft">${b}</td></tr>`)}
-    ${each([['Finals', '46 / 14'], ['Wins', '11 / 6'], ['Beds', '19 / 7']], ([k, a]) => `<tr><th scope="row">${k}</th><td>${a}</td><td></td></tr>`)}</tbody>
+    <tbody>${each([['FKDR', '3.29', '2.53'], ['WLR', '1.83', '1.49'], ['BBLR', '2.71', '1.99']], ([k, a, b]) => `<tr><th scope="row">${k}</th><td class="c-good" data-at="${k.toLowerCase()}">${a}</td><td class="c-soft">${b}</td></tr>`)}
+    ${each([['Finals', '46 / 14'], ['Wins', '11 / 6'], ['Beds', '19 / 7']], ([k, a]) => `<tr><th scope="row">${k}</th><td data-at="all-${k.toLowerCase()}">${a}</td><td></td></tr>`)}</tbody>
   </table>
 </div>`
 
 export const gamePanel = () => `
 <div class="hud game-panel">
-  <p class="hud-title">${icon('bed')} <b>Game</b> <span data-count="up" data-from="638">10:38</span></p>
-  <p class="hud-line"><span>Next</span> Emerald II <i data-count="down" data-from="82">1:22</i></p>
-  <p class="hud-line"><span>Kills <i>6</i></span> <span>Finals <i>3</i></span> <span>Beds <i>2</i></span></p>
-  <p class="hud-line gen"><i class="c-diamond">Diamond</i> <span>II</span> <i data-count="down" data-from="18" data-loop="23">18s</i></p>
-  <p class="hud-line gen"><i class="c-emerald">Emerald</i> <span>I</span> <i data-count="down" data-from="41" data-loop="55">41s</i></p>
+  <p class="hud-title">${icon('bed')} <b>Game</b> <span data-at="time" data-count="up" data-from="684">11:24</span></p>
+  <p class="hud-line"><span>Next</span> <b data-at="next">Emerald II</b> <i data-at="next-in" data-count="down" data-from="36">0:36</i></p>
+  <p class="hud-line"><span>Kills <i data-at="kills">6</i></span> <span>Finals <i data-at="finals">3</i></span> <span>Beds <i data-at="beds">2</i></span></p>
+  <p class="hud-line gen"><i class="c-diamond">Diamond</i> <span>II</span> <i data-at="diamond-in" data-count="down" data-from="18" data-loop="23">18s</i></p>
+  <p class="hud-line gen"><i class="c-emerald">Emerald</i> <span data-at="emerald-tier">I</span> <i data-at="emerald-in" data-count="down" data-from="34" data-loop="55">34s</i></p>
 </div>`
 
 export const resourcesPanel = () => `
-<div class="hud resources-panel" aria-label="Resources">${each([['iron', 'Iron', 48], ['gold', 'Gold', 12], ['diamond', 'Diamonds', 4], ['emerald', 'Emeralds', 2]], ([c, name, n]) => `<span><span class="gem gem-${c}">${icon('gem')}</span><span class="sr">${name} </span>${n}</span>`)}</div>`
+<div class="hud resources-panel" aria-label="Resources">${each([['iron', 'Iron', 48], ['gold', 'Gold', 12], ['diamond', 'Diamonds', 4], ['emerald', 'Emeralds', 2]], ([c, name, n]) => `<span><span class="gem gem-${c}">${icon('gem')}</span><span class="sr">${name} </span><span data-at="${c}">${n}</span></span>`)}</div>`
 
 export const upgradesPanel = () => `
-<div class="hud upgrades-panel"><span>Sharpness</span><span>Prot II</span><span>Haste I</span><span>Forge II</span><span class="c-warm">Alarm</span></div>`
+<div class="hud upgrades-panel"><span>Sharpness</span><span>Prot II</span><span data-at="haste">Haste I</span><span>Forge II</span><span class="c-warm" data-at="trap">Alarm</span></div>`
 
-export const alertPanel = (name = 'triangle-alert', title = 'Trap set off', detail = 'An enemy walked into your base', tone = 'gold') => `
-<div class="hud alert-panel"><span class="c-${tone}">${icon(name, 20)}</span><p><b>${title}</b><span>${detail}</span></p></div>`
+export const alertPanel = (name = 'triangle-alert', title = 'Trap set off', detail = 'An enemy walked into your base', tone = 'gold', more = '') => `
+<div class="hud alert-panel"${more}><span class="c-${tone}">${icon(name, 20)}</span><p><b>${title}</b><span>${detail}</span></p></div>`
+
+/** The controls under a replay, from the 1.1 beta. */
+export const replayBar = () => {
+  const marks = [[9, 'good'], [21, 'good'], [27, 'bad'], [38, 'good'], [52, 'warn'], [55, 'good'], [71, 'good'], [83, 'warn'], [92, 'good']]
+  const button = (name, on = '') => `<span class="tool${on}">${icon(name, 17)}</span>`
+  return `
+<div class="hud replay" role="img" aria-label="The controls of a replay: a timeline with the kills, beds and deaths marked, whose eyes you see through, play and pause, and the button for a clip">
+  <div class="replay-line"><b>5:12</b><svg viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><rect class="rail" y="14" width="100" height="4"/><rect class="part" x="46" y="8" width="14" height="16"/><rect class="gone" y="14" width="53" height="4"/>${each(marks, ([x, tone]) => `<rect class="mark-${tone}" x="${x}" y="2" width=".34" height="8"/>`)}<rect class="end" x="46" y="8" width=".34" height="16"/><rect class="end" x="59.7" y="8" width=".34" height="16"/></svg><i></i><span>9:48</span></div>
+  <div class="replay-tools">
+    <div><span class="replay-modes"><b>Eyes</b><span>Around</span><span>Free</span></span><span class="replay-who">${face('goose')}YouAndTheGoose${icon('chevron-up', 13)}</span>${button('video')}</div>
+    <div>${button('skip-back')}${button('step-back')}${button('rewind')}<span class="tool go">${icon('pause', 18)}</span>${button('fast-forward')}${button('step-forward')}${button('skip-forward')}</div>
+    <div><span class="replay-rate">0.5x${icon('chevron-down', 13)}</span>${button('scissors', ' on')}${button('flag')}${button('eye')}${button('circle-question-mark')}${button('x')}</div>
+  </div>
+</div>`
+}
 
 export const keystrokes = () => `
 <span class="keys" aria-hidden="true"><kbd data-key="KeyW" class="k-w">W</kbd><kbd data-key="KeyA">A</kbd><kbd data-key="KeyS">S</kbd><kbd data-key="KeyD">D</kbd><kbd data-button="0" class="k-m">LMB</kbd><kbd data-button="2" class="k-m">RMB</kbd><kbd data-key="Space" class="k-s"><i></i></kbd></span>`

@@ -27,13 +27,18 @@ ${path === '404.html' ? '<meta name="robots" content="noindex">' : `<link rel="c
 <meta property="og:image" content="${base}img/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Gooseify's menu and player list">
+<meta property="og:image:alt" content="Our goose beside a bed, with Gooseify's session, alert and game panels">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${link('img/icon.svg')}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${link('img/icon-180.png')}">
 <link rel="preload" href="${link('fonts/inter-medium.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${link('fonts/inter-semibold.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${link('site.css')}">
+${path === '' ? `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Gooseify', description: about, url: base, image: `${base}img/share.png`, softwareVersion: version,
+    applicationCategory: 'GameApplication', operatingSystem: 'Windows 10, Windows 11, macOS 11 or later', downloadUrl: `${base}download/`, isAccessibleForFree: true,
+    license: 'https://opensource.org/license/mit', offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, sameAs: [REPO, DISCORD],
+  }).replaceAll('<', '\\u003c')}</script>` : ''}
 <script type="module" src="${link('site.js')}"></script>
 </head>
 <body>

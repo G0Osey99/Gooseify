@@ -178,9 +178,36 @@ if (huds) {
   }
 }
 
-/* The game's timers run, slowly enough to read. */
-const timers = $$('[data-count]').map((el) => ({ el, left: Number(el.dataset.from), step: el.dataset.count === 'up' ? 1 : -1, loop: Number(el.dataset.loop) || Number(el.dataset.from) }))
-if (timers.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+/* The HUD section plays a small game while it's on screen. Under reduced motion it waits for its button. */
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+const field = $('[data-match]')
+if (field) {
+  import('./match.js').then(({ match }) => {
+    const draw = match(field), button = $('[data-play]', field), label = $('span', button)
+    let at = 0, last = 0, playing = !still, seen = false, asked = 0
+    function frame(now) {
+      // A long gap means the tab was away, and the game waited.
+      at += Math.min(Math.max(now - last, 0), 100) / 1000
+      last = now
+      draw(at)
+      asked = requestAnimationFrame(frame)
+    }
+    function run() {
+      cancelAnimationFrame(asked)
+      last = performance.now()
+      if (playing && seen) asked = requestAnimationFrame(frame)
+      label.textContent = playing ? 'Pause' : 'Play'
+      button.classList.toggle('paused', !playing)
+    }
+    button.addEventListener('click', () => { playing = !playing; run() })
+    new IntersectionObserver(([on]) => { seen = on.isIntersecting; run() }).observe(field)
+    $('[data-playing]', field).hidden = false
+  })
+}
+
+/* Timers anywhere else run too, slowly enough to read. */
+const timers = $$('[data-count]').filter((el) => !el.closest('[data-match]')).map((el) => ({ el, left: Number(el.dataset.from), step: el.dataset.count === 'up' ? 1 : -1, loop: Number(el.dataset.loop) || Number(el.dataset.from) }))
+if (timers.length && !still) {
   setInterval(() => {
     if (document.hidden) return
     for (const t of timers) {
