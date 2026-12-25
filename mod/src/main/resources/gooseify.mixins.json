@@ -12,6 +12,7 @@
     "GameGuiMixin",
     "GameMenuScreenMixin",
     "GameRendererMixin",
+    "IntegratedServerMixin",
     "KeyBindingMixin",
     "LocalClientPlayerEntityMixin",
     "MinecraftAccessor",
