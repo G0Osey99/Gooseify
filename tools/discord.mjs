@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 
-const SITE = 'https://g0osey99.github.io/Gooseify/'
+const SITE = 'https://gooseify.dev/'
 const CODE = 'https://github.com/G0Osey99/Gooseify'
 
 // --- The server ---
