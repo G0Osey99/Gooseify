@@ -102,17 +102,21 @@ pub async fn asset(
         .ok_or_else(|| AppError::download("There is no release yet"))
 }
 
-fn newest(a: Manifest, b: Option<Manifest>) -> Manifest {
-    match b {
-        Some(b) if b.sequence > a.sequence => b,
-        _ => a,
-    }
+/// Whether a list may give the stable channel its files. A beta's launcher ships with a beta's.
+fn is_for(channel: ReleaseChannel, list: &Manifest) -> bool {
+    let beta = list.gooseify_version().is_some_and(|v| v.contains('-'));
+    channel == ReleaseChannel::Beta || !beta
 }
 
-/// Whether a download takes the place of what's here. An older file is still correctly signed, so saving it
-/// would let whoever serves it move a player back to files that have since been replaced.
-fn replaces(local: &Manifest, fetched: &Manifest) -> bool {
-    fetched.sequence > local.sequence
+/// Whether another list takes the place of what's here. An older file is still correctly signed, so using it
+/// would let whoever serves it move a player back to files that have since been replaced. But on the stable channel
+/// a beta's list only stands in until there's a full version's, however old that is.
+fn replaces(channel: ReleaseChannel, local: &Manifest, other: &Manifest) -> bool {
+    match (is_for(channel, local), is_for(channel, other)) {
+        (false, true) => true,
+        (true, false) => false,
+        _ => other.sequence > local.sequence,
+    }
 }
 
 /// Each channel keeps its own, so going back to stable leaves the beta behind.
@@ -124,7 +128,7 @@ fn saved(paths: &Paths, channel: ReleaseChannel) -> [PathBuf; 2] {
     [name.to_owned(), format!("{name}.sig")].map(|n| paths.cache().join(n))
 }
 
-/// The channel's last good download, if it's newer than the shipped one.
+/// The channel's last good download, or the shipped list if that's newer.
 pub fn cached(paths: &Paths, source: &Source, channel: ReleaseChannel) -> Result<Manifest> {
     let shipped = Manifest::parse(SHIPPED.as_bytes())?;
     if source.public_key.is_empty() {
@@ -135,8 +139,9 @@ pub fn cached(paths: &Paths, source: &Source, channel: ReleaseChannel) -> Result
     let signature = std::fs::read_to_string(sig).ok();
     let saved = data
         .zip(signature)
-        .and_then(|(d, s)| verified(&source.public_key, &d, &s).ok());
-    Ok(newest(shipped, saved))
+        .and_then(|(d, s)| verified(&source.public_key, &d, &s).ok())
+        .filter(|saved| replaces(channel, &shipped, saved));
+    Ok(saved.unwrap_or(shipped))
 }
 
 /// Fetches the channel's manifest. Any failure falls back to what's already here.
@@ -156,15 +161,16 @@ pub async fn current(
         let data = get(http, &file).await?;
         let signature = String::from_utf8_lossy(&get(http, &sig).await?).into_owned();
         let manifest = verified(&source.public_key, &data, &signature)?;
-        if replaces(&local, &manifest) {
-            let [file, sig] = saved(paths, channel);
-            fsx::atomic_write(&file, &data)?;
-            fsx::atomic_write(&sig, signature.as_bytes())?;
+        if !replaces(channel, &local, &manifest) {
+            return Ok(None);
         }
-        Ok::<_, AppError>(manifest)
+        let [file, sig] = saved(paths, channel);
+        fsx::atomic_write(&file, &data)?;
+        fsx::atomic_write(&sig, signature.as_bytes())?;
+        Ok::<_, AppError>(Some(manifest))
     };
     match fetched.await {
-        Ok(manifest) => Ok(newest(local, Some(manifest))),
+        Ok(newer) => Ok(newer.unwrap_or(local)),
         Err(error) => {
             eprintln!("manifest: {error}");
             Ok(local)
@@ -175,6 +181,7 @@ pub async fn current(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::manifest::ModKind;
 
     // The published example from the minisign-verify documentation; no key of ours.
     const KEY: &str = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
@@ -192,16 +199,35 @@ wLMDjy9FLAuxZ3q4NlEvkgtyhrr0gtTu6KC4KBJdITbbOeAi1zBIYo0v4iTgt8jJpIidRJnp94ABQkJA
         assert!(verified(KEY, b"test", "junk").is_err());
     }
 
+    fn list(version: &str, sequence: u64) -> Manifest {
+        let mut list = Manifest::parse(SHIPPED.as_bytes()).unwrap();
+        list.sequence = sequence;
+        for ours in list.mods.iter_mut().filter(|m| m.kind == ModKind::Gooseify) {
+            ours.version = version.into();
+        }
+        assert_eq!(list.gooseify_version().as_deref(), Some(version));
+        list
+    }
+
     #[test]
     fn an_older_download_never_takes_the_place_of_a_newer_one() {
-        let at = |sequence| {
-            let mut manifest = Manifest::parse(SHIPPED.as_bytes()).unwrap();
-            manifest.sequence = sequence;
-            manifest
-        };
-        assert!(replaces(&at(5), &at(6)));
-        assert!(!replaces(&at(5), &at(5)));
-        assert!(!replaces(&at(5), &at(4)));
+        for channel in [ReleaseChannel::Stable, ReleaseChannel::Beta] {
+            let newer =
+                |local, other| replaces(channel, &list("1.0.0", local), &list("1.0.1", other));
+            assert!(newer(5, 6));
+            assert!(!newer(5, 5));
+            assert!(!newer(5, 4));
+        }
+    }
+
+    #[test]
+    fn going_back_to_stable_leaves_the_beta_behind() {
+        let (full, beta) = (list("1.0.0", 5), list("1.1.0-beta.1", 6));
+        // The beta's launcher has its own list, which is newer than the full version's.
+        assert!(replaces(ReleaseChannel::Stable, &beta, &full));
+        assert!(!replaces(ReleaseChannel::Stable, &full, &beta));
+        assert!(!replaces(ReleaseChannel::Beta, &beta, &full));
+        assert!(replaces(ReleaseChannel::Beta, &full, &beta));
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 New work goes on the `beta` branch, and betas are tagged there. `main` is what the last full release is made of. When a
 beta is ready for everyone, merge `beta` into `main` and tag the full version. A fix that 1.0 can't wait for goes on
-`main`, and from there into `beta`.
+`main`, and from there into `beta`. Tag a new beta after such a release, as the Beta channel gets whatever came last.
 
 1. Write the notes in `docs/releases/v0.1.0-beta.1.md`.
 2. Tag it: `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`. The Build workflow builds and tests it, and makes a
