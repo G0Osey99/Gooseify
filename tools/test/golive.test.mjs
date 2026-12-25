@@ -32,9 +32,10 @@ const key = makeKey('right.key'), other = makeKey('wrong.key')
 async function goLive(version, { secret = key.secret } = {}) {
   const folder = mkdtempSync(join(work, 'run-'))
   const step = (args, env) => promisify(execFile)(process.execPath, [TOOL, ...args], { env: { PATH: process.env.PATH, GITHUB_API_URL: github.base, ...env } })
-  await step(['prepare', version, folder], { GH_TOKEN: 't' })
+  const { stdout } = await step(['prepare', version, folder], { GH_TOKEN: 't' })
   await step(['sign', folder], { TAURI_SIGNING_PRIVATE_KEY: secret, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'throwaway', GOOSEIFY_UPDATE_PUBLIC_KEY: key.publicKey })
   await step(['publish', folder], { GH_TOKEN: 't' })
+  return stdout
 }
 
 /** What the Build workflow leaves on a release. */
@@ -181,4 +182,25 @@ test('a release reaches players on the first run when GitHub lists it below olde
   github.releases.splice(0, 6, day[1], day[0], ten, stable)
   await goLive('2.0.0')
   assert.equal(newest().list, '2.0.0')
+})
+
+test('a beta never goes to the players of a full version', async () => {
+  const lists = (...releases) => releases.map((r) => served(r).list)
+  const one = build('3.1.0-beta.1')
+  await goLive('3.1.0-beta.1')
+  const full = build('3.0.1')
+  await goLive('3.0.1')
+  const two = build('3.1.0-beta.2')
+  await goLive('3.1.0-beta.2')
+  assert.deepEqual(lists(two, full, one), ['3.1.0-beta.2', '3.0.1', '3.1.0-beta.1'])
+
+  // Going back to the first beta, from above the full version that came out in between.
+  assert.doesNotMatch(await goLive('3.1.0-beta.1'), /warning/)
+  assert.deepEqual(lists(two, full, one), ['3.1.0-beta.1', '3.0.1', '3.1.0-beta.1'])
+
+  // A new one that GitHub lists below it.
+  const three = build('3.1.0-beta.3')
+  github.releases.splice(0, 4, full, three, two, one)
+  assert.match(await goLive('3.1.0-beta.3'), /::warning.*stays on v3\.0\.1/)
+  assert.deepEqual(lists(full, three), ['3.0.1', '3.1.0-beta.3'])
 })

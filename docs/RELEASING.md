@@ -26,6 +26,8 @@ If a version turns out bad, run Go live again with the number of the last good o
 next time they press Play, and nobody else gets the bad launcher. It works because the good version's list is signed
 again with today's date, and launchers take whichever list is newest. Running it with the bad version's number undoes it.
 
+- Going back to a beta changes nothing for the Stable channel. Going back to a full version takes the Beta channel along,
+  so run Go live again with the newest beta if that one is fine.
 - **Never delete a release, or a file in one.** Each version's list points at files in its own release, so deleting one
   stops Play for everyone who hasn't finished downloading it. Leave "immutable releases" off in the repository's
   settings too, or the list can't be replaced.
