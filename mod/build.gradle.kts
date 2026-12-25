@@ -117,6 +117,7 @@ tasks.jar {
 tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
 tasks.test {
     useJUnitPlatform()
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL  // so GitHub's log says what was wrong
     // VideoSettingsTest compares the versions in them.
     inputs.files("gradle.properties", "../channel/client.json")
 }

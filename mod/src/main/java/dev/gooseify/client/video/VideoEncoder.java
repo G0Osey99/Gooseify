@@ -36,7 +36,7 @@ final class VideoEncoder {
     private Frame now;
     /** The frames that the next one may refer to, the latest first. */
     private final ArrayDeque<Frame> recent = new ArrayDeque<>();
-    private int row, sources, started, since, keys, sent;
+    private int row, sources, started, since, keys, sent, coded;
     private boolean finishing;
     private Throwable failure;
     private byte[] stateKey, stateNext;
@@ -80,12 +80,12 @@ final class VideoEncoder {
         notifyAll();
     }
 
-    /** Waits until all is encoded and handed on. */
+    /** Waits until all is encoded and handed on. A frame may be handed on before its last rows are smoothed, so it waits for both. */
     void finish() throws IOException {
         synchronized (this) {
             finishing = true;
             notifyAll();
-            while (failure == null && sent < started + waiting.size()) pause();
+            while (failure == null && Math.min(sent, coded) < started + waiting.size()) pause();
             check();
         }
         stop();
@@ -222,6 +222,7 @@ final class VideoEncoder {
             sink.rebuilt(f);
             synchronized (this) {
                 f.rowsDone = true;
+                coded++;
                 spare.push(f.source);
                 f.source = null;
                 for (Frame r : f.refs) release(r);
