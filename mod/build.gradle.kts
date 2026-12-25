@@ -68,6 +68,8 @@ dependencies {
 
     testImplementation(platform("org.junit:junit-bom:5.13.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    // Only reads back what our own video writer has written. It's in no release.
+    testImplementation("org.jcodec:jcodec:0.2.5")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

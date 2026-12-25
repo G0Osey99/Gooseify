@@ -179,4 +179,29 @@ wait 60
 shot 7-bed-wars
 fps world 5
 share
+on replay
+set replay record 36
+key J
+busy 8
+wait 60
+key J
+wait 20
+leave
+title
+menu Replays
+wait 10
+shot 8-replays
+tap Watch
+wait 20
+key P
+replay to 2000
+replay around Runner_3
+wait 3
+shot 8-replay
+replay film 1500 2500 1 WIDE
+filmed
+wait 5
+key ESCAPE
+wait 10
+screen Menu
 quit

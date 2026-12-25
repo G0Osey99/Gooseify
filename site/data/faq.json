@@ -4,6 +4,7 @@
     { "home": true, "q": "Do I need a Hypixel API key?", "a": "Only for player stats. Make one for free at <a href=\"https://developer.hypixel.net\">developer.hypixel.net</a> and paste it under Stats in the menu. It stays on your computer and is only sent to Hypixel. Everything else works without one." },
     { "q": "Which versions of Minecraft does it run?", "a": "1.8.9, and only 1.8.9. The mods are written for that version's combat and for Bed Wars, and one version done well was the point." },
     { "q": "Does it work on other servers?", "a": "Yes. The HUDs, the PvP mods and the speed work anywhere, on servers and in your own worlds. The stats and the Bed Wars timers need Hypixel." },
+    { "q": "Can I record my games?", "a": "Yes. Switch on Replays in the menu and every game on a server is kept on your computer, or choose a key to start and stop it yourself. Under Replays you watch it again from anyone's eyes or fly around, and make a video of any part, wide or for phones." },
     { "q": "Can I add my own mods?", "a": "Yes, mods made for Fabric or Ornithe on 1.8.9, and resource packs. The launcher finds both on Modrinth, or you drop a file on its Mods page. Forge mods don't work, and Hypixel doesn't allow every mod, so check its rules first." }
   ] },
   { "group": "Installing", "items": [

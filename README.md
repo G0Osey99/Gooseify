@@ -8,6 +8,7 @@ See it, compare it and download it at **[g0osey99.github.io/Gooseify](https://g0
 - **Fast.** Runs on Java 25 with Argentum, Cera, Sarcio and other speed mods set up for you, natively on Apple silicon.
 - **One menu.** Press Right Shift for every mod, the HUD editor and your profiles.
 - **Hypixel stats built in.** Stats for everyone in your lobby, Bed Wars timers, session stats, tags and notes. No injecting.
+- **Replays and clips.** Record your games, watch them again from anywhere, and save the best part as a video, wide or for phones.
 - **Your skins.** Keep them in the launcher and change with a click, capes too.
 - **Made for Bed Wars and duels.** Your resources and team upgrades on screen, blocks at the height limit darkened, and any game two clicks away on the Play page.
 

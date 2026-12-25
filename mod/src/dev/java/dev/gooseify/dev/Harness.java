@@ -19,6 +19,7 @@ import dev.gooseify.client.setting.Picks;
 import dev.gooseify.client.setting.Setting;
 import dev.gooseify.client.setting.Slider;
 import dev.gooseify.client.setting.Toggle;
+import dev.gooseify.client.replay.Filming;
 import dev.gooseify.client.ui.GooseScreen;
 import dev.gooseify.client.ui.HomeScreen;
 import dev.gooseify.client.ui.HudEditor;
@@ -26,6 +27,7 @@ import dev.gooseify.client.ui.Menu;
 import dev.gooseify.client.ui.Notices;
 import dev.gooseify.client.ui.OptionsWindow;
 import dev.gooseify.client.util.Pointer;
+import dev.gooseify.core.stats.GameMode;
 import dev.gooseify.dev.mixin.MinecraftInvoker;
 import dev.gooseify.dev.mixin.ScreenInvoker;
 import net.minecraft.client.Minecraft;
@@ -50,6 +52,8 @@ import net.minecraft.client.gui.screen.menu.world.SelectWorldScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.options.KeyBinding;
 import net.minecraft.client.options.ServerListEntry;
+import net.minecraft.entity.living.ArmorStandEntity;
+import net.minecraft.entity.living.LivingEntity;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
@@ -65,6 +69,8 @@ import javax.imageio.ImageIO;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
+import java.net.InetAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -128,6 +134,7 @@ public final class Harness {
             }
         }
         if (SCRIPT.isEmpty()) return;
+        Busy.tick(mc);
         if (System.nanoTime() > DEADLINE) {
             say("TIMEOUT at: " + SCRIPT.peek());
             SCRIPT.clear();
@@ -188,6 +195,10 @@ public final class Harness {
                     mc.getServer().getCommandHandler().run(mc.getServer(), command);
                 });
             }
+            // filmed: waits until the clip that's being made is done
+            case "filmed" -> {
+                if (Filming.on()) return false;
+            }
             // resolution <w> <h>: what pictures are drawn at. It can be larger than the window, which then shows a part.
             case "resolution" -> {
                 ((MinecraftInvoker) mc).dev$resize(Integer.parseInt(a[1]), Integer.parseInt(a[2]));
@@ -199,6 +210,15 @@ public final class Harness {
                 if (a.length > 2) server.ping = Long.parseLong(a[2]);
                 mc.openScreen(new ConnectScreen(new TitleScreen(), mc, server));
             }
+            // lan <port>: lets a second copy of the game on this machine into the world, with any name
+            case "lan" -> mc.getServer().executeTask(() -> {
+                mc.getServer().setOnlineMode(false);
+                try {
+                    mc.getServer().getConnection().bind(InetAddress.getLoopbackAddress(), Integer.parseInt(a[1]));
+                } catch (IOException e) {
+                    say("CHECK FAILED: " + e);
+                }
+            });
             // As on a computer that never had Gooseify, where a world says which key opens the menu.
             case "newcomer" -> Config.menuHints(1);
             case "inworld" -> {
@@ -226,8 +246,46 @@ public final class Harness {
             }
             case "hypixel" -> FakeHypixel.start(mc);
             case "crowd" -> FakeHypixel.crowd(mc, Integer.parseInt(a[1]));
+            // busy <players>: they run, swing and build around you until you leave
+            case "busy" -> Busy.start(mc, Integer.parseInt(a[1]));
             case "unlist" -> FakeHypixel.unlist(mc, a[1]);
             case "hearts" -> FakeHypixel.hearts(mc);
+            // health <player> <points>: what the list says after "hearts"
+            case "health" -> FakeHypixel.health(mc, a[1], Integer.parseInt(a[2]));
+            case "bed-lost" -> FakeHypixel.bedLost(mc);
+            // hit: whatever is nearest that can be hurt, as a click on it would
+            case "hit" -> {
+                LivingEntity nearest = null;
+                for (Object each : mc.world.entities) {
+                    if (each instanceof LivingEntity living && living != mc.player && !(living instanceof ArmorStandEntity)
+                            && (nearest == null || living.squaredDistanceTo(mc.player) < nearest.squaredDistanceTo(mc.player))) nearest = living;
+                }
+                if (nearest == null) say("CHECK FAILED: nobody to hit");
+                else mc.interactionManager.attackEntity(mc.player, nearest);
+            }
+            // hears <part of a sound's file name>, and silent <the same>: since the last of these two that found it
+            case "hears" -> {
+                if (Sounds.heard(a[1]) == 0) say("CHECK FAILED: no sound " + a[1] + " in " + Sounds.names());
+            }
+            case "silent" -> {
+                if (Sounds.heard(a[1]) > 0) say("CHECK FAILED: heard " + a[1]);
+            }
+            // sound-file <name>: a short beep where the player's own sounds go
+            case "sound-file" -> Sounds.beep(Config.folder().resolve("sounds").resolve(a[1]));
+            // profile <save, use, delete or is> <name>, or for <game> [name]
+            case "profile" -> {
+                switch (a[1]) {
+                    case "save" -> Config.saveAs(a[2]);
+                    case "use" -> Config.switchTo(a[2]);
+                    case "delete" -> Config.delete(a[2]);
+                    case "for" -> Config.profileFor(GameMode.valueOf(a[2]), a.length > 3 ? a[3] : null);
+                    default -> {
+                        if (!Config.profile().equals(a[2])) say("CHECK FAILED: the profile is " + Config.profile() + ", not " + a[2]);
+                    }
+                }
+            }
+            // replay <to, speed, play, pause, eyes, around, free, path, fov, point, gui, chat, names, at or players>: see Watching
+            case "replay" -> Watching.run(a);
             case "tagkey" -> ApiKeys.set(ApiKeys.Service.URCHIN, a[1]);
             case "apikey" -> ApiKeys.set(ApiKeys.Service.HYPIXEL, a.length > 1 ? a[1] : "");
             case "bedwars" -> FakeHypixel.game(mc);

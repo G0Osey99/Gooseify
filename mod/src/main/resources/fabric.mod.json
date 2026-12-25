@@ -8,6 +8,6 @@
   "environment": "client",
   "custom": { "gooseify:discord": "${discord}" },
   "entrypoints": { "client-init": ["dev.gooseify.client.Gooseify"] },
-  "mixins": ["gooseify.mixins.json", "gooseify.hud.mixins.json", "gooseify.pvp.mixins.json"],
+  "mixins": ["gooseify.mixins.json", "gooseify.hud.mixins.json", "gooseify.pvp.mixins.json", "gooseify.replay.mixins.json"],
   "depends": { "fabricloader": ">=0.19.4", "minecraft": "1.8.9", "java": ">=25" }
 }

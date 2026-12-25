@@ -169,6 +169,7 @@ public final class HypixelMods {
     static final PlayerTable TABLE = new PlayerTable();
     static final SessionHud SESSION = new SessionHud();
     static final GameHud GAME = new GameHud();
+    static final Teammates TEAMMATES = new Teammates();
     public static final HeightLimit HEIGHT_LIMIT = new HeightLimit();
     static final Resources RESOURCES = new Resources();
     static final Upgrades UPGRADES = new Upgrades();
@@ -183,7 +184,7 @@ public final class HypixelMods {
     }
 
     public static void register() {
-        for (Module module : new Module[]{STATS, TABLE, SESSION, GAME, HEIGHT_LIMIT, RESOURCES, UPGRADES, QUESTS,
+        for (Module module : new Module[]{STATS, TABLE, SESSION, GAME, TEAMMATES, HEIGHT_LIMIT, RESOURCES, UPGRADES, QUESTS,
                 CHAT, ALERTS, QUICKPLAY, AUTO_GG, REQUEUE}) Modules.add(module);
         Menu.addPage(QUICKPLAY.page());
         Menu.addPage(new StatsPage());

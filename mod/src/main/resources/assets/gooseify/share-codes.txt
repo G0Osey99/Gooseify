@@ -576,3 +576,50 @@ toggle requeue on-death
 on discord-status
 toggle discord-status game
 toggle discord-status time
+on custom-sounds
+choice custom-sounds hit off,ding,pling,pop,level_up,anvil,glass,firework,chicken,own
+slider custom-sounds hit-volume
+choice custom-sounds kill off,ding,pling,pop,level_up,anvil,glass,firework,chicken,own
+slider custom-sounds kill-volume
+choice custom-sounds final-kill off,ding,pling,pop,level_up,anvil,glass,firework,chicken,own
+slider custom-sounds final-kill-volume
+choice custom-sounds bed off,ding,pling,pop,level_up,anvil,glass,firework,chicken,own
+slider custom-sounds bed-volume
+choice custom-sounds bed-lost off,ding,pling,pop,level_up,anvil,glass,firework,chicken,own
+slider custom-sounds bed-lost-volume
+on held-item
+slider held-item size
+slider held-item across
+slider held-item up
+slider held-item away
+on teammates
+place teammates
+toggle teammates health
+toggle teammates own-style
+toggle teammates style-panel
+colour teammates style-background
+slider teammates style-radius
+toggle teammates style-outline
+colour teammates style-outline-colour
+colour teammates style-text
+colour teammates style-label
+toggle teammates style-shadow
+toggle teammates style-bold
+on replay
+place replay
+choice replay format value_first,label_first,brackets,value_only
+toggle replay automatic
+toggle replay shown
+key replay record
+key replay mark
+slider replay room
+toggle replay own-style
+toggle replay style-panel
+colour replay style-background
+slider replay style-radius
+toggle replay style-outline
+colour replay style-outline-colour
+colour replay style-text
+colour replay style-label
+toggle replay style-shadow
+toggle replay style-bold

@@ -13,6 +13,8 @@
 | `ui` | `Ui` is the toolkit (draw and handle in one call), `Menu` the window, `HudEditor`, `Notices`, `HomeScreen` the title screen, `OptionsWindow` the game's options with the video settings (`VideoPage`) and shader packs (`ShadersPage`). `CleanMenus` restyles the game's own buttons and backgrounds. |
 | `config` | Profiles and settings on disk. Every setting is saved by itself; a module does nothing for it. |
 | `hypixel` | Everything on `mod/core`, the stats engine: `StatsEngine` feeds it and shows what it finds, `HypixelMods` lists the modules, `StatsPage` is the menu's Stats page. |
+| `replay` | Replays. `Recorder` listens to what the server sends, `ReplayFile` is the file, `Playback` plays one as if a server sent it again, `Lens` is the camera, `Filming` makes a clip. `ReplaysPage` and `ReplayScreen` in `ui` are the list and the viewer. |
+| `video` | `Mp4Writer` turns pictures and sound into an MP4, in plain Java. It knows nothing of the game. |
 | `mixin` | Hooks into the game. They stay small: check `active()`, then call the module. |
 
 ## Adding a module
@@ -62,6 +64,19 @@ Then add a constant to the right list (`HudMods`, `PvpMods`); its order there is
 - Leave GL state as you found it, and change it only through `GlStateManager`.
 - Draw into the game's render target, before it is shown. On Macs Slipstream then takes that picture straight to the
   screen, so anything drawn to the window afterwards is never seen.
+
+## Replays
+
+- The recorder only listens. It never sends, delays or changes anything between the game and the server, which Hypixel
+  doesn't allow.
+- What it writes is the packets as they came, and what the player did themself (`Self`), which no server sends back. Every
+  few seconds of it are packed together, so a crash loses little.
+- Going back starts from the last `Playback.Place` before that moment, a copy of the world without its blocks, and plays
+  quickly from there. Blocks are put back one change at a time.
+- Everything drawn or heard while a replay is on asks `Playback.now()`. The Hypixel mods stay out of it: a replay is no game.
+- A clip has its own clock. While `Filming.on()`, the game's time, frame limit and sounds follow the clip, so it comes out
+  smooth on a slow computer too. It's drawn into its own render target, never the window's.
+- The free camera works in a replay only. Hypixel allows it there and not in a live game.
 
 ## Menus in place of Minecraft's
 
@@ -149,6 +164,10 @@ For Hypixel, `hypixel` starts the stats engine on made-up players with no networ
 
 `skin <player or me> <marks|full|glass> [slim]` dresses a made-up player in a skin with an outer layer. `screenshot` takes one
 the way F2 does, and `screenshot-click Copy` clicks that word in the chat line it gives. That replaces your clipboard.
+
+`busy <players>` sends players who run, swing and build, the way a server would. `replay` does things in a replay that's
+being watched (`Watching` lists them): `replay to 12000`, `replay around Duck`, `replay film 3000 9000 1 WIDE` and then
+`filmed`, which waits for the clip.
 
 `key` calls the open screen or the key bindings directly. To check a key that opens something, use `real-key N`, which
 goes the way a real press does: Minecraft gives the same press to the screen it just opened.

@@ -4,6 +4,8 @@ import dev.gooseify.client.Gooseify;
 import dev.gooseify.client.config.Config;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.module.pvp.PvpMods;
+import dev.gooseify.client.replay.Recorder;
+import dev.gooseify.client.ui.HudEditor;
 import dev.gooseify.client.ui.Menu;
 import dev.gooseify.client.ui.Notices;
 import dev.gooseify.client.util.Server;
@@ -15,6 +17,7 @@ import dev.gooseify.core.game.Snapshot;
 import dev.gooseify.core.game.TabEntry;
 import dev.gooseify.core.parse.Generators;
 import dev.gooseify.core.parse.Place;
+import dev.gooseify.core.parse.Sidebar;
 import dev.gooseify.core.stats.GameMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.PlayerInfo;
@@ -25,6 +28,7 @@ import net.minecraft.scoreboard.ScoreboardObjective;
 import net.minecraft.scoreboard.ScoreboardScore;
 import net.minecraft.scoreboard.team.Team;
 import net.minecraft.text.LiteralText;
+import org.apache.commons.lang3.text.WordUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,6 +45,7 @@ public final class StatsEngine {
     private static int settingsFrom = -1;
     private static boolean fed, everFed;
     private static int tick;
+    private static GameMode game;
     private static long tickedAt;
     private static final Map<String, String> TAB_NAMES = new HashMap<>();
 
@@ -101,6 +106,7 @@ public final class StatsEngine {
     public static void tick() {
         if (core == null) return;
         tick++;
+        profiles();
         if (settingsFrom != Config.changes()) {
             settingsFrom = Config.changes();
             settings = HypixelMods.settings(everFed);
@@ -122,6 +128,9 @@ public final class StatsEngine {
         core.tick();
         for (Effect effect : core.effects()) apply(effect);
         ChatTagger.tick();
+        Snapshot game = inBedWars() ? snapshot() : null;
+        PvpMods.CUSTOM_SOUNDS.follow(game);
+        Recorder.follow(game);
         tickedAt = System.currentTimeMillis();
     }
 
@@ -142,18 +151,49 @@ public final class StatsEngine {
     }
 
     private static void sidebar() {
+        ScoreboardObjective shown = MC.world.getScoreboard().getDisplayObjective(1);
+        core.sidebar(lines(shown), shown == null ? "" : shown.getDisplayName());
+    }
+
+    /** What the sidebar says, from the top. */
+    private static List<String> lines(ScoreboardObjective shown) {
+        if (shown == null) return List.of();
         Scoreboard board = MC.world.getScoreboard();
-        ScoreboardObjective shown = board.getDisplayObjective(1);
-        if (shown == null) {
-            core.sidebar(List.of(), "");
-            return;
-        }
         List<String> lines = new ArrayList<>();
         for (ScoreboardScore score : board.getScores(shown)) {
             String owner = score.getOwner();
             if (owner != null && !owner.startsWith("#")) lines.add(Team.getMemberDisplayName(board.getTeamOfMember(owner), owner));
         }
-        core.sidebar(lines.reversed(), shown.getDisplayName());  // the highest score is at the top
+        return lines.reversed();  // the highest score is at the top
+    }
+
+    /** What Hypixel's sidebar says now, with the player's stats on or off. Not for every tick. */
+    public static Sidebar readSidebar() {
+        ScoreboardObjective shown = MC.world.getScoreboard().getDisplayObjective(1);
+        return shown == null ? Sidebar.NONE : Sidebar.read(lines(shown).stream().map(Sidebar::text).toList(), Sidebar.text(shown.getDisplayName()));
+    }
+
+    /** Which game that sidebar says it is, "Murder Mystery" say, or "" without one. */
+    public static String sidebarTitle() {
+        ScoreboardObjective shown = MC.world.getScoreboard().getDisplayObjective(1);
+        return shown == null ? "" : WordUtils.capitalizeFully(Sidebar.text(shown.getDisplayName()).strip());
+    }
+
+    /**
+     * Changes profile with the game. It reads the sidebar itself, since a profile can have the player's stats off, and
+     * waits while the menu or the HUD editor is open: what's being changed there belongs to the profile it was opened in.
+     */
+    private static void profiles() {
+        if (tick % 10 != 0 || !Config.switchesByGame() || MC.screen instanceof Menu || MC.screen instanceof HudEditor) return;
+        GameMode now = null;
+        if (MC.world != null && Server.onHypixel()) {
+            Sidebar read = readSidebar();
+            if (read.place() == Place.UNKNOWN) return;  // it's gone for a moment between two servers
+            if (read.place() != Place.HUB) now = read.mode();
+        }
+        // Twice in a row, since a sidebar can be caught half written.
+        if (now == game) Config.playing(now);
+        game = now;
     }
 
     private static List<Generators.FloatingText> floatingTexts() {

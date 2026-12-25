@@ -1,12 +1,13 @@
 package dev.gooseify.client.module.hud;
 
+import dev.gooseify.client.module.pvp.PvpMods;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.living.LivingEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
-/** Follows the player's hits for the combo and reach readouts. It only watches: nothing about an attack changes. */
+/** Follows the player's hits for the combo and reach readouts and the hit sound. It only watches: nothing about an attack changes. */
 public final class Hits {
     static final HitTracker TRACKER = new HitTracker();
     private static long connection;
@@ -15,7 +16,7 @@ public final class Hits {
     }
 
     private static boolean unwatched() {
-        return !HudMods.COMBO.active() && !HudMods.REACH.active();
+        return !HudMods.COMBO.active() && !HudMods.REACH.active() && !PvpMods.CUSTOM_SOUNDS.wantsHits();
     }
 
     /** The player is attacking this. */
@@ -32,7 +33,7 @@ public final class Hits {
     public static void hurt(Entity entity) {
         if (unwatched()) return;
         if (entity == Minecraft.getInstance().player) TRACKER.selfHurt();
-        else TRACKER.hurt(entity.getNetworkId(), System.currentTimeMillis());
+        else if (TRACKER.hurt(entity.getNetworkId(), System.currentTimeMillis())) PvpMods.CUSTOM_SOUNDS.hit();
     }
 
     /** From the eye to the hitbox along the look, the way the game itself picks what's in reach. */

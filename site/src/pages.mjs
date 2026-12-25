@@ -198,8 +198,9 @@ const features = (d) => (link) => `
     <ul class="ticks">${each([
       ['Play page', 'Any Hypixel game two clicks away, with the ones you play most pinned on top. Press N in the game.'],
       ['HUD editor', 'Drag any HUD, resize it, and it snaps to the others.'],
+      ['Replays', 'Record a game, watch it again from anyone\'s eyes or anywhere in the map, and make a video of the best part.'],
       ['Skins', 'Keep your skins in the launcher and change with a click, capes too.'],
-      ['Profiles', 'A set of mods and places for each way you play. Copy one and a friend can paste it.'],
+      ['Profiles', 'A set of mods and places for each way you play, and one that comes on by itself in Bed Wars if you like. Copy one and a friend can paste it.'],
       ['Notes', 'Mark a player to avoid or to queue with, and see it the next time you meet.'],
       ['Import', 'Your old client\'s keys, servers and resource packs, copied over.'],
     ], ([a, b]) => `<li>${icon('check')}<b>${a}</b><span>${b}</span></li>`)}</ul></div>

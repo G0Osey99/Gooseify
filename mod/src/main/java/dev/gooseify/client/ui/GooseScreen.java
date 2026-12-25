@@ -5,6 +5,7 @@ import dev.gooseify.client.config.Config;
 import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Theme;
+import dev.gooseify.client.replay.Filming;
 import dev.gooseify.client.util.Keys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
@@ -134,8 +135,8 @@ public abstract class GooseScreen extends Screen {
         if (!pressed) return;
         boolean choosing = ui.capturing();
         if (Keyboard.getEventKeyState()) keyPressed(Keyboard.getEventCharacter(), Keyboard.getEventKey());
-        // A key picked for screenshots shouldn't take one.
-        if (!choosing) minecraft.handleGuiKeyBindings();
+        // A key picked for screenshots shouldn't take one, and full screen changes the size of what a clip is drawn into.
+        if (!choosing && !Filming.on()) minecraft.handleGuiKeyBindings();
     }
 
     @Override
@@ -173,7 +174,7 @@ public abstract class GooseScreen extends Screen {
     }
 
     /** In Finder, Explorer or whatever there is. */
-    static void openFolder(Path folder) {
+    public static void openFolder(Path folder) {
         String path = folder.toAbsolutePath().toString();
         if (!open(path, "explorer.exe")) Notices.show(Notices.Kind.BAD, "Can't open the folder", path);
     }

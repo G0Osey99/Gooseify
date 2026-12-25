@@ -40,6 +40,7 @@ public final class Icons {
     public static final char CIRCLE_DOT = '\ue348';
     public static final char CIRCLE_HELP = '\ue082';
     public static final char CIRCLE_X = '\ue088';
+    public static final char CLAPPERBOARD = '\ue29a';
     public static final char CLIPBOARD = '\ue089';
     public static final char CLOCK = '\ue08b';
     public static final char CLOUD = '\ue08c';
@@ -60,7 +61,9 @@ public final class Icons {
     public static final char EXTERNAL_LINK = '\ue0bd';
     public static final char EYE = '\ue0be';
     public static final char EYE_OFF = '\ue0bf';
+    public static final char FAST_FORWARD = '\ue0c1';
     public static final char FILE_TEXT = '\ue0d0';
+    public static final char FLAG = '\ue0d6';
     public static final char FLAME = '\ue0d7';
     public static final char FLASK_CONICAL = '\ue0da';
     public static final char FOCUS = '\ue29d';
@@ -131,14 +134,17 @@ public final class Icons {
     public static final char REDO_2 = '\ue29f';
     public static final char REFRESH_CW = '\ue148';
     public static final char REPEAT = '\ue149';
+    public static final char REWIND = '\ue14a';
     public static final char ROTATE_3D = '\ue2e9';
     public static final char ROTATE_CCW = '\ue14b';
+    public static final char ROUTE = '\ue542';
     public static final char RULER = '\ue14e';
     public static final char SAVE = '\ue150';
     public static final char SCALING = '\ue2eb';
     public static final char SCAN = '\ue256';
     public static final char SCAN_EYE = '\ue53a';
     public static final char SCAN_SEARCH = '\ue53b';
+    public static final char SCISSORS = '\ue151';
     public static final char SCROLL_TEXT = '\ue463';
     public static final char SEARCH = '\ue154';
     public static final char SEND = '\ue155';
@@ -149,6 +155,8 @@ public final class Icons {
     public static final char SHIELD_CHECK = '\ue1fe';
     public static final char SHIRT = '\ue1c9';
     public static final char SKULL = '\ue220';
+    public static final char SKIP_BACK = '\ue162';
+    public static final char SKIP_FORWARD = '\ue163';
     public static final char SLIDERS_HORIZONTAL = '\ue299';
     public static final char SMILE = '\ue167';
     public static final char SNOWFLAKE = '\ue168';
@@ -156,6 +164,8 @@ public final class Icons {
     public static final char SQUARE = '\ue16a';
     public static final char SQUARE_DASHED = '\ue1ca';
     public static final char STAR = '\ue179';
+    public static final char STEP_BACK = '\ue3ec';
+    public static final char STEP_FORWARD = '\ue3ed';
     public static final char STRETCH_HORIZONTAL = '\ue27b';
     public static final char SUN = '\ue17b';
     public static final char SUNRISE = '\ue17c';
@@ -178,6 +188,7 @@ public final class Icons {
     public static final char USER = '\ue19e';
     public static final char USER_PLUS = '\ue1a1';
     public static final char USERS = '\ue1a3';
+    public static final char VIDEO = '\ue1a4';
     public static final char VOLUME_2 = '\ue1aa';
     public static final char VOLUME_X = '\ue1ab';
     public static final char WAND_SPARKLES = '\ue35a';

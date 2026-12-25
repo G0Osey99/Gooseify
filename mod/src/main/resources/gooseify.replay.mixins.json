@@ -1,0 +1,37 @@
+{
+  "required": true,
+  "package": "dev.gooseify.client.mixin.replay",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ClientChunkCacheAccessor",
+    "ClientPlayNetworkHandlerAccessor",
+    "ClientPlayNetworkHandlerMixin",
+    "ClientPlayerEntityMixin",
+    "ClientPlayerInteractionManagerMixin",
+    "ConnectionMixin",
+    "EntityMixin",
+    "EntityRenderDispatcherMixin",
+    "GameGuiAccessor",
+    "GameGuiMixin",
+    "GameRendererMixin",
+    "LocalClientPlayerEntityMixin",
+    "MinecraftAccessor",
+    "MinecraftMixin",
+    "MinecraftTasks",
+    "NameTagMixin",
+    "PacketDecoderMixin",
+    "ParticleManagerMixin",
+    "PlayerEntityAccessor",
+    "PlayerEntityMixin",
+    "PlayerInfoInvoker",
+    "SoundEngineInvoker",
+    "SoundManagerMixin",
+    "TickTimerMixin",
+    "TrackedEntityInvoker",
+    "WorldInvoker",
+    "WorldMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

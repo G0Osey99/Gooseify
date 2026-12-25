@@ -32,6 +32,10 @@ public final class Spots {
         return new Place(0, 0, 186, EDGE);
     }
 
+    public static Place replay() {
+        return new Place(0, 0, 256, EDGE);
+    }
+
     public static Place playerTable() {
         return new Place(0, 0, EDGE, EDGE + STEP);
     }
@@ -110,6 +114,11 @@ public final class Spots {
 
     static Place pack() {
         return new Place(2, 0, SECOND_COLUMN, 90 + STEP * 4);
+    }
+
+    /** Under the small readouts of the second column. */
+    public static Place teammates() {
+        return new Place(2, 0, SECOND_COLUMN, 90 + STEP * 5 + 4);
     }
 
     /** A few pixels lower than vanilla's, so the longest list still fits between the session stats and the keys. */

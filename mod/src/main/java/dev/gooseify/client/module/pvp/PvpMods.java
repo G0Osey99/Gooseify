@@ -10,6 +10,7 @@ public final class PvpMods {
     public static final Crosshair CROSSHAIR = add(new Crosshair());
     public static final Hitboxes HITBOXES = add(new Hitboxes());
     public static final TntTimer TNT_TIMER = add(new TntTimer());
+    public static final CustomSounds CUSTOM_SOUNDS = add(new CustomSounds());
 
     public static final Zoom ZOOM = add(new Zoom());
     public static final BlockOutline BLOCK_OUTLINE = add(new BlockOutline());
@@ -17,6 +18,7 @@ public final class PvpMods {
     public static final TimeChanger TIME_CHANGER = add(new TimeChanger());
     public static final Weather WEATHER = add(new Weather());
     public static final Fov FOV = add(new Fov());
+    public static final HeldItem HELD_ITEM = add(new HeldItem());
     public static final HurtCamera HURT_CAMERA = add(new HurtCamera());
     public static final ViewBobbing VIEW_BOBBING = add(new ViewBobbing());
     public static final Overlays OVERLAYS = add(new Overlays());

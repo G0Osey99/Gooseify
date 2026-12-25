@@ -12,6 +12,7 @@ import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.setting.Setting;
 import dev.gooseify.client.setting.Text;
 import dev.gooseify.client.ui.Notices;
+import dev.gooseify.core.stats.GameMode;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -50,6 +51,7 @@ public final class Config {
         return thread;
     });
 
+    private static final ProfileSwitch BY_GAME = new ProfileSwitch();
     private static String profile = FIRST;
     private static int menuHints;
     private static boolean ready;
@@ -140,6 +142,11 @@ public final class Config {
             // Someone from before there were hints has found the menu by now.
             JsonElement hints = client.get("menu-hints");
             if (hints != null && hints.isJsonPrimitive() && hints.getAsJsonPrimitive().isNumber()) menuHints = Math.clamp(hints.getAsInt(), 0, HINTS);
+            JsonObject games = object(client, "game-profiles");
+            for (GameMode game : GameMode.values()) {
+                JsonElement wanted = games.get(game.id());
+                if (wanted != null && wanted.isJsonPrimitive() && valid(wanted.getAsString())) BY_GAME.choose(game, wanted.getAsString());
+            }
         } else {
             menuHints = HINTS;
         }
@@ -171,8 +178,11 @@ public final class Config {
     private static JsonObject clientJson() {
         JsonObject json = new JsonObject();
         json.addProperty("version", VERSION);
-        json.addProperty("profile", profile);
+        json.addProperty("profile", BY_GAME.lasting(profile));
         json.addProperty("menu-hints", menuHints);
+        JsonObject games = new JsonObject();
+        for (GameMode game : GameMode.values()) if (BY_GAME.chosen(game) != null) games.addProperty(game.id(), BY_GAME.chosen(game));
+        json.add("game-profiles", games);
         json.add("settings", saveSettings(Modules.GENERAL));
         return json;
     }
@@ -286,6 +296,27 @@ public final class Config {
         changed();
     }
 
+    /** The profile a game changes to, or null if it doesn't. */
+    public static String profileFor(GameMode game) {
+        return BY_GAME.chosen(game);
+    }
+
+    public static void profileFor(GameMode game, String name) {
+        BY_GAME.choose(game, name);
+        changed();
+    }
+
+    /** Whether it matters which game is being played. */
+    public static boolean switchesByGame() {
+        return BY_GAME.any();
+    }
+
+    /** The player is in this game now, or null for anywhere else. */
+    public static void playing(GameMode game) {
+        String next = BY_GAME.next(game, profile);
+        if (next != null && profiles().contains(next)) switchTo(next);
+    }
+
     /** A new profile with everything as it is now. */
     public static void saveAs(String name) {
         if (!valid(name) || exists(name)) return;
@@ -300,6 +331,7 @@ public final class Config {
         if (!valid(name) || exists(name)) return;
         flush();
         Path old = file(profile);
+        BY_GAME.renamed(profile, name);
         profile = name;
         changed();
         saveSoon();
@@ -318,6 +350,8 @@ public final class Config {
     /** Any but the current one. */
     public static void delete(String name) {
         if (name.equals(profile) || !valid(name)) return;
+        BY_GAME.deleted(name);
+        changed();
         WRITER.execute(() -> {
             try {
                 Files.deleteIfExists(file(name));

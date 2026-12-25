@@ -7,6 +7,7 @@ import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.module.pvp.PvpMods;
 import dev.gooseify.client.ui.HudEditor;
 import dev.gooseify.client.ui.Menu;
+import dev.gooseify.client.replay.Recorder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.ornithemc.osl.entrypoints.api.client.ClientModInitializer;
@@ -40,7 +41,9 @@ public final class Gooseify implements ClientModInitializer {
         Modules.tick();
         Menu.hint();
         StatsEngine.tick();
+        Recorder.tick();
         PvpMods.DISCORD_STATUS.update();
+        PvpMods.CUSTOM_SOUNDS.preview();
         Config.tick();
     }
 

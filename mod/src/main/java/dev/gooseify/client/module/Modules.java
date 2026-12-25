@@ -4,6 +4,7 @@ import dev.gooseify.client.hud.HudModule;
 import dev.gooseify.client.hypixel.HypixelMods;
 import dev.gooseify.client.module.hud.HudMods;
 import dev.gooseify.client.module.pvp.PvpMods;
+import dev.gooseify.client.replay.Replays;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ public final class Modules {
         HudMods.register();
         PvpMods.register();
         HypixelMods.register();
+        Replays.register();
     }
 
     private Modules() {

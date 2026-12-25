@@ -20,7 +20,8 @@ import java.util.Map;
 /** The client's one window: a sidebar of pages and the page itself. */
 public final class Menu extends WindowScreen {
     private static final ModsPage MODS = new ModsPage();
-    private static final List<Page> PAGES = new java.util.ArrayList<>(List.of(MODS, new ProfilesPage(), new SettingsPage()));
+    static final ReplaysPage REPLAYS = new ReplaysPage();
+    private static final List<Page> PAGES = new java.util.ArrayList<>(List.of(MODS, new ProfilesPage(), REPLAYS, new SettingsPage()));
     private static Page current = MODS;
 
     /** How far down each page is, for the next time it opens. */
@@ -37,11 +38,12 @@ public final class Menu extends WindowScreen {
     public Menu(Screen back) {
         this.back = back;
         ui.keepScrolls(PLACES);
+        REPLAYS.again();
     }
 
     /** Adds a page after Mods. */
     public static void addPage(Page page) {
-        PAGES.add(PAGES.size() - 2, page);
+        PAGES.add(PAGES.size() - 3, page);
     }
 
     public static void open() {

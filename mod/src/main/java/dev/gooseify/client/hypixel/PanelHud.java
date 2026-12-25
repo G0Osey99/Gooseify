@@ -7,10 +7,13 @@ import dev.gooseify.client.hud.Place;
 import dev.gooseify.client.module.Category;
 import dev.gooseify.core.game.Snapshot;
 
+import java.util.Objects;
+
 /** A HUD made from what the stats engine knows. It's worked out again only when that changes. */
 abstract class PanelHud extends HudModule {
     private Panel panel;
     private Snapshot from;
+    private Object with;
     private int settings;
     private float scale;
 
@@ -26,12 +29,19 @@ abstract class PanelHud extends HudModule {
         return true;
     }
 
+    /** Whatever else it's made from, so it's worked out again when that changes too. */
+    protected Object also() {
+        return null;
+    }
+
     @Override
     public final boolean layout(Canvas c, boolean sample) {
         if (!sample && (!StatsEngine.running() || !wanted())) return false;
         Snapshot now = sample ? Sample.snapshot() : StatsEngine.snapshot();
-        if (now != from || settings != Config.changes() || scale != c.scale()) {
+        Object also = sample ? null : also();
+        if (now != from || !Objects.equals(also, with) || settings != Config.changes() || scale != c.scale()) {
             from = now;
+            with = also;
             settings = Config.changes();
             scale = c.scale();
             Panel next = new Panel();

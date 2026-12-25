@@ -1,0 +1,226 @@
+package dev.gooseify.client.replay;
+
+import dev.gooseify.client.mixin.replay.PlayerEntityAccessor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.living.ArmorStandEntity;
+import net.minecraft.entity.living.LivingEntity;
+import net.minecraft.entity.living.player.PlayerEntity;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+
+import java.util.List;
+
+/**
+ * Where a replay is seen from. Minecraft can only look from an entity and only draws the hand of the player at the keys,
+ * so the player at the keys is put where the camera is, with the arm and the item of whoever is being watched.
+ */
+public final class Lens {
+    public enum Mode {
+        /** Through someone's eyes. */
+        EYES,
+        /** Around someone, always looking at them. */
+        AROUND,
+        /** Flying freely. */
+        FREE,
+        /** Along the points the player set. */
+        PATH
+    }
+
+    private static final Minecraft MC = Minecraft.getInstance();
+
+    public Mode mode = Mode.EYES;
+    /** The network id of who is being watched. */
+    public int target;
+    public double x, y, z;
+    private double distance = 5;
+    public float yaw, pitch;
+    /** How wide it sees, in degrees from top to bottom. */
+    public float fov;
+    private float seen;
+    /** In blocks a second. */
+    public float speed = 12;
+    private double vx, vy, vz;
+
+    Lens(int target) {
+        this.target = target;
+        fov = MC.options.fov;
+    }
+
+    /** Null while they're out of sight. */
+    public LivingEntity watched() {
+        return MC.world != null && MC.world.getEntity(target) instanceof LivingEntity living && !living.removed ? living : null;
+    }
+
+    boolean throughEyes() {
+        return mode == Mode.EYES && watched() != null;
+    }
+
+    public void watch(Entity entity, Mode how) {
+        if (how == Mode.AROUND && mode != Mode.AROUND) pitch = Math.max(pitch, 15);
+        target = entity.getNetworkId();
+        mode = how;
+    }
+
+    /** Stops following, right here. */
+    public void free() {
+        mode = Mode.FREE;
+        vx = vy = vz = 0;
+    }
+
+    /** One each: 1, 0 or -1. Seconds since the last time. */
+    public void fly(int forward, int right, int up, float seconds) {
+        if ((forward | right | up) != 0 && mode != Mode.FREE) free();
+        if (mode != Mode.FREE) return;
+        Vec3d ahead = ahead(), side = side();
+        double length = Math.max(1, Math.sqrt(forward * forward + right * right + up * up)), pace = speed / length, ease = Math.min(1, seconds * 12);
+        vx += ((ahead.x * forward + side.x * right) * pace - vx) * ease;
+        vy += ((ahead.y * forward + up) * pace - vy) * ease;
+        vz += ((ahead.z * forward + side.z * right) * pace - vz) * ease;
+        x += vx * seconds;
+        y += vy * seconds;
+        z += vz * seconds;
+    }
+
+    /** In degrees. Turning away from someone's eyes goes around them instead. */
+    public void turn(float right, float down) {
+        if (mode == Mode.EYES && watched() != null) mode = Mode.AROUND;
+        else if (mode == Mode.PATH || mode == Mode.EYES) free();
+        yaw += right;
+        pitch = Math.clamp(pitch + down, -90, 90);
+    }
+
+    /** One notch of the wheel. */
+    public void wheel(int notches) {
+        if (mode == Mode.AROUND || mode == Mode.EYES) {
+            if (mode == Mode.EYES && notches < 0 && watched() != null) mode = Mode.AROUND;
+            distance = Math.clamp(distance * Math.pow(0.87, notches), 1.5, 64);
+        } else speed = (float) Math.clamp(speed * Math.pow(1.25, notches), 1, 200);
+    }
+
+    public CameraPath.Point point(int time) {
+        return new CameraPath.Point(time, x, y, z, yaw, pitch, fov);
+    }
+
+    /** Works out where it is for this frame, and puts the player there. */
+    void place(List<CameraPath.Point> path, double time, float partial) {
+        LivingEntity watched = watched();
+        if (mode == Mode.PATH) {
+            CameraPath.Point at = CameraPath.at(path, time);
+            if (at == null) free();
+            else {
+                x = at.x();
+                y = at.y();
+                z = at.z();
+                yaw = at.yaw();
+                pitch = at.pitch();
+                fov = at.fov();
+            }
+        } else if (watched != null && (mode == Mode.EYES || mode == Mode.AROUND)) {
+            x = watched.prevX + (watched.x - watched.prevX) * partial;
+            y = watched.prevY + (watched.y - watched.prevY) * partial + watched.getEyeHeight();
+            z = watched.prevZ + (watched.z - watched.prevZ) * partial;
+            if (mode == Mode.EYES) {
+                yaw = watched.lastYaw + near(watched.yaw - watched.lastYaw) * partial;
+                pitch = watched.lastPitch + (watched.pitch - watched.lastPitch) * partial;
+            } else {
+                Vec3d ahead = ahead();
+                x -= ahead.x * distance;
+                y -= ahead.y * distance;
+                z -= ahead.z * distance;
+            }
+        }
+        // The game only looks for what's in view again once the camera has moved or turned.
+        if (fov != seen) MC.worldRenderer.onViewChanged();
+        seen = fov;
+        LocalClientPlayerEntity player = MC.player;
+        player.noClip = true;
+        player.setPositionAndAngles(x, y - player.getEyeHeight(), z, yaw, pitch);
+        player.lastYaw = yaw;
+        player.lastPitch = pitch;
+    }
+
+    /** Once a tick: the arm, the item and the way they walk of whoever it looks through, or none of it. */
+    void copy() {
+        LocalClientPlayerEntity player = MC.player;
+        LivingEntity from = throughEyes() ? watched() : null;
+        PlayerEntityAccessor using = (PlayerEntityAccessor) player;
+        player.inventory.items[player.inventory.selectedSlot] = from == null ? null : from.getEquipment(0);
+        player.lastBob = player.bob;
+        player.lastTilt = player.tilt;
+        player.lastWalkDistance = player.walkDistance;
+        player.lastEasedYaw = player.easedYaw;
+        player.lastEasedPitch = player.easedPitch;
+        if (from == null) {
+            using.gooseify$itemInUse(null);
+            using.gooseify$itemUseTimer(0);
+            player.armSwinging = false;
+            player.attackAnimationProgress = player.lastAttackAnimationProgress = 0;
+            player.damagedTimer = 0;
+            player.bob = player.tilt = player.lastBob = player.lastTilt = 0;
+            return;
+        }
+        PlayerEntityAccessor used = from instanceof PlayerEntity ? (PlayerEntityAccessor) from : null;
+        using.gooseify$itemInUse(used == null ? null : used.gooseify$itemInUse());
+        using.gooseify$itemUseTimer(used == null ? 0 : used.gooseify$itemUseTimer());
+        player.armSwinging = from.armSwinging;
+        player.armSwingingTicks = from.armSwingingTicks;
+        player.attackAnimationProgress = from.attackAnimationProgress;
+        player.lastAttackAnimationProgress = from.lastAttackAnimationProgress;
+        player.damagedTimer = from.damagedTimer;
+        player.damagedTime = from.damagedTime;
+        player.damagedSwingDir = from.damagedSwingDir;
+        // What Minecraft works out from its own player's speed. Of others it only knows where they are.
+        double across = Math.hypot(from.x - from.prevX, from.z - from.prevZ), up = from.y - from.prevY;
+        if (across > 4) across = 0;
+        player.walkDistance += (float) (across * 0.6);
+        player.bob += ((from.onGround ? (float) Math.min(0.1, across * 0.546) : 0) - player.bob) * 0.4f;
+        player.tilt += ((from.onGround ? 0 : (float) Math.atan(-up * 0.2) * 15) - player.tilt) * 0.8f;
+        player.easedYaw = from.yaw - near(from.yaw - player.easedYaw) * 0.5f;
+        player.lastEasedYaw = player.easedYaw - near(player.easedYaw - player.lastEasedYaw);
+        player.easedPitch += (from.pitch - player.easedPitch) * 0.5f;
+    }
+
+    /** Who is under the mouse, or null. Across and down go from -1 to 1. */
+    public LivingEntity under(float across, float down) {
+        double tall = Math.tan(Math.toRadians(fov / 2)), wide = tall * MC.width / MC.height;
+        Vec3d ahead = ahead(), side = side(), eye = new Vec3d(x, y, z);
+        double sin = Math.sin(Math.toRadians(pitch)), cos = Math.cos(Math.toRadians(pitch)), turn = Math.toRadians(yaw);
+        Vec3d up = new Vec3d(-Math.sin(turn) * sin, cos, Math.cos(turn) * sin);
+        double a = across * wide, b = -down * tall, far = 300;
+        Vec3d end = eye.add((ahead.x + side.x * a + up.x * b) * far, (ahead.y + up.y * b) * far, (ahead.z + side.z * a + up.z * b) * far);
+        LivingEntity nearest = null;
+        double least = Double.MAX_VALUE;
+        for (Entity entity : MC.world.getEntities()) {
+            if (entity == MC.player || !(entity instanceof LivingEntity living) || entity instanceof ArmorStandEntity || Playback.hides(entity)) continue;
+            Box box = entity.getShape().grown(0.3, 0.3, 0.3);
+            if (box.clip(eye, end) == null) continue;
+            double away = eye.squaredDistanceTo(new Vec3d(entity.x, entity.y, entity.z));
+            if (away >= least) continue;
+            least = away;
+            nearest = living;
+        }
+        return nearest;
+    }
+
+    private Vec3d ahead() {
+        double turn = Math.toRadians(yaw), tip = Math.toRadians(pitch);
+        return new Vec3d(-Math.sin(turn) * Math.cos(tip), -Math.sin(tip), Math.cos(turn) * Math.cos(tip));
+    }
+
+    private Vec3d side() {
+        double turn = Math.toRadians(yaw);
+        return new Vec3d(-Math.cos(turn), 0, -Math.sin(turn));
+    }
+
+    /** How far to the right of the camera something is, in blocks. To the left it's below 0. */
+    double across(double dx, double dz) {
+        Vec3d side = side();
+        return dx * side.x + dz * side.z;
+    }
+
+    private static float near(float degrees) {
+        return (float) Math.IEEEremainder(degrees, 360);
+    }
+}

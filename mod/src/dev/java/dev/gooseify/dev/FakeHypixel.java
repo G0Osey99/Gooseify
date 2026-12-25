@@ -159,6 +159,16 @@ final class FakeHypixel {
         board.setDisplayObjective(0, shown);
     }
 
+    static void health(Minecraft mc, String name, int points) {
+        var board = mc.world.getScoreboard();
+        board.getScore(name, board.getDisplayObjective(0)).set(points);
+    }
+
+    static void bedLost(Minecraft mc) {
+        sidebar(mc, "&e&lBED WARS", "&712/22/26  &8m12A", "", "&fEmerald II in &a1:22", "", "&cR &fRed: &a2 &7YOU", "&9B &fBlue: &a\u2713",
+                "&aG &fGreen: &c\u2717", "&eY &fYellow: &a2", "", "&ewww.hypixel.net");
+    }
+
     static void gameTime(Minecraft mc, int seconds) {
         for (int i = 0; i < 3; i++) mc.world.removeEntity(-1000 - i);
         String[] events = {"Diamond II", "Emerald II", "Diamond III", "Emerald III"};

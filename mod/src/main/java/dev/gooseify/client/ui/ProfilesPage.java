@@ -5,8 +5,10 @@ import dev.gooseify.client.gfx.Canvas;
 import dev.gooseify.client.gfx.Fonts.Weight;
 import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.gfx.Theme;
+import dev.gooseify.core.stats.GameMode;
 import net.minecraft.client.gui.screen.Screen;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Sets of mods and HUD places to switch between, share and import. */
@@ -60,7 +62,25 @@ final class ProfilesPage implements Page {
         c.rect(x, at, w, listH, 10, Theme.CARD);
         c.border(x, at, w, listH, 10, 1, Theme.HAIRLINE);
         for (int i = 0; i < profiles.size(); i++) row(ui, profiles.get(i), x, at + i * ROW, w, i > 0);
-        ui.endScroll("profiles", x, at, w + 14, view, listH + 24);
+        float byGame = games(ui, profiles, x, at + listH + 24, w);
+        ui.endScroll("profiles", x, at, w + 14, view, listH + 24 + byGame + 24);
+    }
+
+    /** Which profile each game on Hypixel changes to. Returns the height used. */
+    private static float games(Ui ui, List<String> profiles, float x, float y, float w) {
+        float h = Card.heading(ui, "Change with the game", x, y);
+        ui.c.text("On Hypixel, and back to the one you had when you leave", x + 2, y + h + 4, 12, Theme.MUTED);
+        h += 22;
+        List<String> names = new ArrayList<>(profiles);
+        names.addFirst("No change");
+        String[] labels = names.toArray(String[]::new);
+        List<Card.Row> rows = new ArrayList<>();
+        for (GameMode game : GameMode.values()) {
+            String chosen = Config.profileFor(game);
+            int at = chosen == null ? 0 : 1 + Math.max(-1, profiles.indexOf(chosen));
+            rows.add(Card.choice(ui, "game+" + game.id(), game.title(), "", labels, at, i -> Config.profileFor(game, i == 0 ? null : labels[i])));
+        }
+        return h + Card.draw(ui, rows, x, y + h, w);
     }
 
     private void row(Ui ui, String profile, float x, float y, float w, boolean line) {

@@ -5,6 +5,7 @@ import dev.gooseify.client.gfx.Icons;
 import dev.gooseify.client.hud.HudModule;
 import dev.gooseify.client.hud.HudStyle;
 import dev.gooseify.client.module.Category;
+import dev.gooseify.client.replay.Playback;
 import dev.gooseify.client.setting.Toggle;
 import dev.gooseify.client.util.GameText;
 import net.minecraft.client.render.TextRenderer;
@@ -51,7 +52,7 @@ public final class Sidebar extends HudModule {
     /** The one vanilla would show: the player's team colour can have its own. */
     private static ScoreboardObjective objective() {
         Scoreboard scoreboard = mc.world.getScoreboard();
-        Team team = scoreboard.getTeamOfMember(mc.player.getName());
+        Team team = scoreboard.getTeamOfMember(Playback.on() ? Playback.recordedBy() : mc.player.getName());
         int colour = team == null ? -1 : team.getColor().getId();
         ScoreboardObjective own = colour >= 0 ? scoreboard.getDisplayObjective(3 + colour) : null;
         return own != null ? own : scoreboard.getDisplayObjective(1);

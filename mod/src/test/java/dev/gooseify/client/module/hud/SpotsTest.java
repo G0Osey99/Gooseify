@@ -31,6 +31,7 @@ class SpotsTest {
         hud("FPS", Spots.fps(), 78, 22);
         hud("CPS", Spots.cps(), 92, 22);
         hud("Ping", Spots.ping(), 60, 22);
+        hud("Replays", Spots.replay(), 84, 22);
         // Four effects, as many as a match usually gives.
         hud("Potion effects", Spots.effects(), 200, 4 * 22 + 4);
         hud("Coordinates", Spots.coordinates(), 110, 4 * 18 + 6);
@@ -53,6 +54,8 @@ class SpotsTest {
         hud("Player table", Spots.playerTable(), 430, 250);
         hud("Session stats", Spots.sessionStats(), 257, 166);
         hud("Bed Wars game", Spots.game(), 180, 112);
+        // Three of them, as many as there can be.
+        hud("Teammates", Spots.teammates(), 210, 3 * 18 + 38);
         hud("Height limit", Spots.heightLimit(), 112, 22);
         hud("Resources", Spots.resources(), 200, 26);
         // Four upgrades and two traps.

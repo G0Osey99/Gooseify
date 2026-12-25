@@ -25,7 +25,7 @@ function jar(folder) {
   return join(folder, name)
 }
 
-const env = { ...process.env, GOOSEIFY_DATA: DATA, GOOSEIFY_DEV_OFFLINE: 'Goose,Duck,Swan', GOOSEIFY_MOD_JAR: jar(join(ROOT, 'mod/build/libs')) }
+const env = { ...process.env, GOOSEIFY_DATA: DATA, GOOSEIFY_DEV_OFFLINE: process.env.GOOSEIFY_DEV_OFFLINE ?? 'Goose,Duck,Swan', GOOSEIFY_MOD_JAR: jar(join(ROOT, 'mod/build/libs')) }
 function cargo(args, more) {
   const run = spawnSync('cargo', args, { cwd: RUST, env: { ...env, ...more }, encoding: 'utf8', maxBuffer: 1 << 28 })
   if (run.error) throw run.error

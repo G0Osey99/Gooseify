@@ -18,10 +18,10 @@ NAMES = """
 activity align-center align-left align-right anchor archive arrow-down arrow-left arrow-right arrow-up at-sign award axe
 bed bell bird blend blocks bot box bug
 calendar camera chart-line chart-no-axes-column check chevron-down chevron-left chevron-right chevron-up circle circle-check
-circle-dot circle-help circle-x clipboard clock cloud cloud-rain cloud-sun compass contrast copy cpu crosshair crown
+circle-dot circle-help circle-x clapperboard clipboard clock cloud cloud-rain cloud-sun compass contrast copy cpu crosshair crown
 diamond download droplet droplets
 earth ellipsis external-link eye eye-off
-file-text flame flask-conical focus folder frame
+fast-forward file-text flag flame flask-conical focus folder frame
 gauge gamepad-2 gem gift globe grip grip-vertical
 hand hash heart heart-pulse history hourglass house
 image info
@@ -30,12 +30,12 @@ layers layout-dashboard layout-grid layout-list layout-template lightbulb list l
 magnet map map-pin maximize medal megaphone menu message-square minus monitor moon mouse mouse-pointer-2 move move-diagonal-2 music
 navigation network
 package paintbrush palette panels-top-left pause pencil person-standing pickaxe pin pipette play plug plus power
-radar redo-2 refresh-cw repeat rotate-3d rotate-ccw ruler
-save scaling scan scan-eye scan-search scroll-text search send server settings shield shield-alert shield-check shirt skull
-sliders-horizontal smile snowflake sparkles square square-dashed star stretch-horizontal sun sunrise sword swords
+radar redo-2 refresh-cw repeat rewind rotate-3d rotate-ccw route ruler
+save scaling scan scan-eye scan-search scissors scroll-text search send server settings shield shield-alert shield-check shirt skull
+skip-back skip-forward sliders-horizontal smile snowflake sparkles square square-dashed star step-back step-forward stretch-horizontal sun sunrise sword swords
 table-2 tag target text-cursor-input thermometer timer toggle-right trash-2 trending-up triangle-alert trophy type
 undo-2 upload user user-plus users
-volume-2 volume-x
+video volume-2 volume-x
 wand-sparkles waves wifi wind
 x
 zap zoom-in
