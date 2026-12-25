@@ -339,13 +339,11 @@ public final class Ui {
         };
         c.push(0, 0, 1, enabled ? 1 : 0.45f);
         c.rect(x, y, w, h, 8, fill);
-        float textW = c.width(label, BODY), total = textW + (icon != 0 ? 22 : 0);
-        float at = x + (w - total) / 2;
-        if (icon != 0) {
-            c.icon(icon, at + 7.5f, y + h / 2, 15, ink);
-            at += 22;
-        }
-        c.text(label, at, y + h / 2, BODY, style == Style.ACCENT ? Weight.STRONG : Weight.MEDIUM, ink);
+        Weight weight = style == Style.ACCENT ? Weight.STRONG : Weight.MEDIUM;
+        // The icon, and the space after it if there's a label.
+        float before = icon == 0 ? 0 : label.isEmpty() ? 15 : 22, at = x + (w - before - c.width(label, BODY, weight)) / 2;
+        if (icon != 0) c.icon(icon, at + 7.5f, y + h / 2, 15, ink);
+        c.text(label, at + before, y + h / 2, BODY, weight, ink);
         c.pop();
         return enabled && clicked(x, y, w, h);
     }
