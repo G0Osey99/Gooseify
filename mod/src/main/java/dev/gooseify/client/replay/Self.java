@@ -6,6 +6,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /** What changed about the player who records, from one tick to the next. Nobody else's client is told less than their own. */
@@ -66,6 +67,14 @@ final class Self {
         byte[] out = new byte[bytes.readableBytes()];
         bytes.readBytes(out);
         return out;
+    }
+
+    /** Where they looked, or null if they didn't move. */
+    static float[] look(byte[] step) {
+        ByteBuffer from = ByteBuffer.wrap(step);
+        int at = Short.BYTES + 3 * Double.BYTES;
+        if (step.length < at + 2 * Float.BYTES || (from.getShort() & MOVED) == 0) return null;
+        return new float[]{from.getFloat(at), from.getFloat(at + Float.BYTES)};
     }
 
     /** At once, if nothing is going to tick them there. */

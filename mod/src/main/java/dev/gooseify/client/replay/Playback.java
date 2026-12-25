@@ -84,7 +84,7 @@ public final class Playback {
     private static Playback now;
 
     /** Somewhere to go back to: everything but the blocks, and how many of their changes there had been. */
-    private record Place(int tick, Track.Spot spot, int changes, int lines, byte[] state, int length) {
+    private record Place(int tick, Track.Spot spot, Steps.Mark steps, int changes, int lines, byte[] state, int length) {
     }
 
     private record Line(int tick, Text text) {
@@ -124,6 +124,8 @@ public final class Playback {
 
     private final ReplayFile file;
     private final Track track;
+    /** What the player who recorded did, which has its own pace. */
+    private final Steps steps;
     private final GameProfile who;
     private final int id;
     private final ClientPlayNetworkHandler handler;
@@ -156,6 +158,7 @@ public final class Playback {
         file = ReplayFile.open(replay.file());
         try {
             track = new Track(file);
+            steps = new Steps(file);
             if (!track.next() || track.type() != Packets.START) throw new IOException("It doesn't say how it starts");
             var start = WorldState.Start.read(Packets.wrap(track.bytes(), track.from(), track.size()));
             id = start.id();
@@ -266,7 +269,7 @@ public final class Playback {
         MC.player.noClip = true;
         appear();
         play(0);
-        lens.place(replay.info().path, 0, 0);
+        place();
     }
 
     /** Writes down what the player changed about the one that's open. */
@@ -320,7 +323,7 @@ public final class Playback {
         Filming filming = Filming.now();
         if (filming != null) {
             watching.play(Math.min(filming.before(), watching.length));
-            watching.lens.place(watching.replay.info().path, watching.time, watching.partial());
+            watching.place();
             timer.partialTick = timer.tickDelta = watching.partial();
             return;
         }
@@ -345,7 +348,11 @@ public final class Playback {
 
     private void look(double seconds) {
         if (MC.screen instanceof Viewer viewer) viewer.steer((float) seconds);
-        lens.place(replay.info().path, time, partial());
+        place();
+    }
+
+    private void place() {
+        lens.place(replay.info().path, time, partial(), lens.target == id ? steps.look(done - 1, partial()) : null);
     }
 
     /** On to a time that's no earlier than now, tick by tick. */
@@ -434,7 +441,7 @@ public final class Playback {
     private void after() {
         if (places.isEmpty() || done - places.getLast().tick >= EVERY) {
             Records state = WorldState.withoutBlocks(handler, world, self, who);
-            places.add(new Place(done, spot(), changes.size(), lines.size(), Arrays.copyOf(state.bytes, state.length), state.length));
+            places.add(new Place(done, spot(), steps.mark(), changes.size(), lines.size(), Arrays.copyOf(state.bytes, state.length), state.length));
         }
         done++;
     }
@@ -442,12 +449,14 @@ public final class Playback {
     /** Applies what had come by the tick that's next. */
     private void records(boolean skipping) throws IOException {
         ((GameGuiAccessor) MC.gui).gooseify$ticks(done);
-        int until = done * TICK;
+        steps.to(done);
+        double until = Math.max(0, done * TICK - steps.shift());
         while (waiting || track.next()) {
             waiting = track.time() > until;
-            if (waiting) return;
-            apply(track.type(), track.bytes(), track.from(), track.size(), skipping);
+            if (waiting) break;
+            if (track.type() != Packets.SELF) apply(track.type(), track.bytes(), track.from(), track.size(), skipping);
         }
+        for (byte[] step; (step = steps.take(done)) != null; ) apply(Packets.SELF, step, 0, step.length, skipping);
     }
 
     // --- Going back ---
@@ -473,6 +482,7 @@ public final class Playback {
             MC.gui.getChat().addMessage(line.text);
         }
         track.to(place.spot);
+        steps.back(place.steps);
         waiting = broken = false;
         done = place.tick + 1;
     }

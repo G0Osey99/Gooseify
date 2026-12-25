@@ -247,6 +247,12 @@ public final class Harness {
             }
             case "hypixel" -> FakeHypixel.start(mc);
             case "crowd" -> FakeHypixel.crowd(mc, Integer.parseInt(a[1]));
+            // trace <name>, or end: every frame's camera into <name>.csv, with the pictures. sway <on, off>: the mouse from side to side.
+            case "trace" -> {
+                if (a[1].equals("end")) Trace.end();
+                else Trace.start(a[1]);
+            }
+            case "sway" -> Trace.sway(a[1].equals("on"));
             // busy <players>: they run, swing and build around you until you leave
             case "busy" -> Busy.start(mc, Integer.parseInt(a[1]));
             case "unlist" -> FakeHypixel.unlist(mc, a[1]);
@@ -383,12 +389,20 @@ public final class Harness {
                 String[] files = new File(mc.gameDir, "screenshots").list();
                 say("SCREENSHOTS " + (files == null ? 0 : files.length));
             }
+            // leave [slowly]: slowly, a world's own server has begun to stop before the game asks it to
             case "leave" -> {
                 mc.world.disconnect();
+                if (a.length > 1) java.util.concurrent.locks.LockSupport.parkNanos(48_000_000);
                 mc.setWorld(null);
                 mc.openScreen(new TitleScreen());
             }
             case "resize" -> mc.gui.getChat().reset();
+            // cap <fps>
+            case "cap" -> {
+                mc.options.fpsLimit = Integer.parseInt(a[1]);
+                mc.options.vsync = false;
+                Display.setVSyncEnabled(false);
+            }
             // Without this the frame rate is the screen's, and two runs can't be told apart.
             case "uncap" -> {
                 mc.options.fpsLimit = 100_000;
@@ -684,6 +698,7 @@ public final class Harness {
     public static void frame(Minecraft mc) {
         drawn++;
         Labels.frame();
+        Trace.frame(mc);
         long now = System.nanoTime();
         if (fpsLabel != null) {
             // By the clock, so every run sees the same view at the same moment however fast it draws.

@@ -103,8 +103,8 @@ public final class Lens {
         return new CameraPath.Point(time, x, y, z, yaw, pitch, fov);
     }
 
-    /** Works out where it is for this frame, and puts the player there. */
-    void place(List<CameraPath.Point> path, double time, float partial) {
+    /** Works out where it is for this frame, and puts the player there. If it's known better than from who is watched, own is where they look. */
+    void place(List<CameraPath.Point> path, double time, float partial, Steps.Look own) {
         LivingEntity watched = watched();
         if (mode == Mode.PATH) {
             CameraPath.Point at = CameraPath.at(path, time);
@@ -121,7 +121,11 @@ public final class Lens {
             x = watched.prevX + (watched.x - watched.prevX) * partial;
             y = watched.prevY + (watched.y - watched.prevY) * partial + watched.getEyeHeight();
             z = watched.prevZ + (watched.z - watched.prevZ) * partial;
-            if (mode == Mode.EYES) {
+            if (mode == Mode.EYES && own != null) {
+                // Theirs goes on past a full turn. The hand's sway is worked out from the one that doesn't.
+                yaw = watched.yaw + near(own.yaw() - watched.yaw);
+                pitch = own.pitch();
+            } else if (mode == Mode.EYES) {
                 yaw = watched.lastYaw + near(watched.yaw - watched.lastYaw) * partial;
                 pitch = watched.lastPitch + (watched.pitch - watched.lastPitch) * partial;
             } else {

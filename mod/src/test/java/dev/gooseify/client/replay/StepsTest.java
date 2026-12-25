@@ -1,0 +1,148 @@
+package dev.gooseify.client.replay;
+
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class StepsTest {
+    @TempDir
+    Path folder;
+
+    /** The ticks given to moves at these times. */
+    private static int[] paced(int... times) {
+        Pace pace = new Pace();
+        int[] ticks = new int[times.length], ahead = new int[Pace.MOST];
+        for (int i = 0; i < times.length; i++) {
+            int count = 0;
+            while (count < ahead.length && i + count < times.length && times[i + count] <= times[i] + Pace.AHEAD) ahead[count] = times[i + count++];
+            ticks[i] = pace.next(ahead, count);
+        }
+        return ticks;
+    }
+
+    private static void evenly(int[] ticks) {
+        for (int i = 1; i < ticks.length; i++) assertEquals(ticks[i - 1] + 1, ticks[i], "move " + i);
+    }
+
+    /** At 60 FPS a tick is up to a frame late, and here its time is close to where one tick of the replay ends. */
+    @Test
+    void movesThatAreALittleLateStayATickApart() {
+        Random random = new Random(1);
+        int[] times = new int[2000];
+        for (int i = 0; i < times.length; i++) times[i] = 1040 + i * 50 + random.nextInt(17);
+        int[] ticks = paced(times);
+        evenly(ticks);
+        assertEquals(times[1999] / 50.0, ticks[1999], 1.5);
+    }
+
+    /** After a slow frame the game does the ticks it missed all at once. */
+    @Test
+    void movesThatCameTogetherAreSpreadOut() {
+        int[] times = new int[100];
+        for (int i = 0; i < times.length; i++) times[i] = 1000 + (i > 40 && i < 47 ? 47 : i) * 50;
+        int[] ticks = paced(times);
+        evenly(ticks);
+        assertEquals(times[99] / 50, ticks[99], 1);
+    }
+
+    /** Standing still writes nothing down, so the next move is only as far on as the clock says. */
+    @Test
+    void aPauseStaysAsLong() {
+        int[] ticks = paced(1000, 1050, 1100, 9100, 9150, 9200);
+        assertEquals(160, ticks[3] - ticks[2], 1);
+        assertEquals(1, ticks[4] - ticks[3]);
+        assertEquals(1, ticks[5] - ticks[4]);
+    }
+
+    /** The game's ticks and the clock never keep exactly the same pace. */
+    @Test
+    void aLongReplayStaysWithTheClock() {
+        for (double tick : new double[]{49.96, 50.04}) {
+            int[] times = new int[60_000];
+            for (int i = 0; i < times.length; i++) times[i] = 1000 + (int) (i * tick);
+            int[] ticks = paced(times);
+            for (int i = 1; i < ticks.length; i++) assertEquals(times[i] / 50.0, ticks[i], 2, "move " + i);
+        }
+    }
+
+    private static ByteBuf step(float yaw, float pitch) {
+        return Unpooled.buffer().writeShort(1).writeDouble(1).writeDouble(2).writeDouble(3).writeFloat(yaw).writeFloat(pitch);
+    }
+
+    private ReplayFile turning(int count) throws IOException {
+        Path path = folder.resolve("turning" + ReplayFile.EXTENSION);
+        try (ReplayFile file = ReplayFile.create(path, new ReplayInfo())) {
+            Records records = new Records(16);
+            records.add(0, Packets.SELF, step(350, 0));
+            for (int i = 1; i <= count; i++) records.add(50, Packets.SELF, step(350 + i * 6, i / 10f));
+            file.add(records.bytes, records.length, 0, count * 50);
+        }
+        return ReplayFile.open(path);
+    }
+
+    /** Turning at a steady pace is just as steady between ticks, and past a full turn. */
+    @Test
+    void theViewTurnsSmoothly() throws IOException {
+        try (ReplayFile file = turning(200)) {
+            Steps steps = new Steps(file);
+            List<Float> yaws = new ArrayList<>();
+            for (int tick = 0; tick < 100; tick++) {
+                steps.to(tick);
+                while (steps.take(tick) != null) ;
+                if (tick < 5) continue;
+                for (int part = 0; part < 10; part++) yaws.add(steps.look(tick, part / 10f).yaw());
+            }
+            for (int i = 1; i < yaws.size(); i++) assertEquals(0.6, yaws.get(i) - yaws.get(i - 1), 0.01, "frame " + i);
+        }
+    }
+
+    @Test
+    void goingBackGivesTheSame() throws IOException {
+        try (ReplayFile file = turning(300)) {
+            Steps steps = new Steps(file);
+            Steps.Mark mark = null;
+            List<byte[]> first = new ArrayList<>(), again = new ArrayList<>();
+            List<Steps.Look> looks = new ArrayList<>(), looksAgain = new ArrayList<>();
+            for (int tick = 0; tick < 400; tick++) {
+                steps.to(tick);
+                for (byte[] step; (step = steps.take(tick)) != null; ) if (tick > 50) first.add(step);
+                if (tick > 50) looks.add(steps.look(tick, 0.3f));
+                if (tick == 50) mark = steps.mark();
+            }
+            assertNull(steps.take(1000));
+            steps.back(mark);
+            for (int tick = 51; tick < 400; tick++) {
+                steps.to(tick);
+                for (byte[] step; (step = steps.take(tick)) != null; ) again.add(step);
+                looksAgain.add(steps.look(tick, 0.3f));
+            }
+            assertTrue(first.size() > 200);
+            assertEquals(first.size(), again.size());
+            for (int i = 0; i < first.size(); i++) assertArrayEquals(first.get(i), again.get(i));
+            assertEquals(looks, looksAgain);
+        }
+    }
+
+    /** A flick that stops must not swing past where it stopped. */
+    @Test
+    void theCurveNeverGoesPastItsEnds() {
+        for (float at = 0; at <= 1; at += 0.05f) {
+            assertEquals(90, Steps.curve(0, 90, 90, 90, at), 1e-3);
+            float value = Steps.curve(0, 0, 90, 90, at);
+            assertTrue(value >= 0 && value <= 90);
+            assertEquals(10 + 10 * at, Steps.curve(0, 10, 20, 30, at), 1e-3);
+        }
+    }
+}
