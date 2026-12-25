@@ -56,6 +56,11 @@ public abstract class Setting<T> {
     /** Throws if the saved value makes no sense; the caller then keeps the initial one. */
     public abstract void load(JsonElement json);
 
+    /** Typed by the player, so it isn't shared with a profile, and never taken from someone else's. */
+    public boolean isPersonal() {
+        return false;
+    }
+
     public final String about() {
         return about;
     }

@@ -10,6 +10,7 @@ import dev.gooseify.client.module.Module;
 import dev.gooseify.client.setting.Choice;
 import dev.gooseify.client.setting.Colour;
 import dev.gooseify.client.setting.Key;
+import dev.gooseify.client.setting.Messages;
 import dev.gooseify.client.setting.Picks;
 import dev.gooseify.client.setting.Setting;
 import dev.gooseify.client.setting.Slider;
@@ -67,7 +68,7 @@ public final class SettingRows {
 
     /** Whether there's something to put back. Words that were typed only go when they're deleted by hand. */
     private static boolean changed(Setting<?> setting) {
-        return !setting.isInitial() && !(setting instanceof Text text && text.initial().isEmpty());
+        return !setting.isInitial() && !(setting instanceof Text text && text.initial().isEmpty()) && !(setting instanceof Messages);
     }
 
     /**
@@ -92,7 +93,35 @@ public final class SettingRows {
 
     private static float rowHeight(Ui ui, Setting<?> setting, float w) {
         float h = setting.about().isEmpty() ? 44 : 58;
-        return setting instanceof Picks picks ? h + chips(ui, null, picks, 0, 0, w - PAD * 2) + 4 : h;
+        return switch (setting) {
+            case Picks picks -> h + chips(ui, null, picks, 0, 0, w - PAD * 2) + 4;
+            case Messages messages -> h + messages.get().size() * MESSAGE;
+            default -> h;
+        };
+    }
+
+    private static final float MESSAGE = 42;
+
+    /** Each on a line of its own: what it says, its key, and a button to delete it. */
+    private static void messages(Ui ui, String id, Messages messages, float x, float y, float w) {
+        float keyX = x + w - 38 - KEY_W;
+        for (int i = 0; i < messages.get().size(); i++) {
+            int index = i;
+            Messages.Message message = messages.get().get(i);
+            String mine = id + "+" + i;
+            float top = y + i * MESSAGE;
+            String text = ui.field(mine, message.text(), "A message or a /command", (char) 0, x, top, keyX - 8 - x, Ui.CONTROL, Messages.LENGTH);
+            if (!text.equals(message.text())) messages.put(i, new Messages.Message(message.key(), text));
+            boolean taken = messages.isTaken(i);
+            ui.keyBox(mine + "+key", message.key(), taken, keyX, top, KEY_W, key -> {
+                if (index < messages.get().size()) messages.put(index, new Messages.Message(key, messages.get().get(index).text()));
+            });
+            if (taken && ui.hit(keyX, top, KEY_W, Ui.CONTROL)) ui.tip(mine + "+taken", "Another message has this key, so this one isn't sent");
+            if (ui.iconButton(mine + "+delete", Icons.TRASH_2, "Delete", x + w - Ui.CONTROL, top, Ui.CONTROL, Theme.MUTED)) {
+                messages.remove(i);
+                return;
+            }
+        }
     }
 
     private static final float CHIP = 28, CHIP_GAP = 6;
@@ -146,9 +175,14 @@ public final class SettingRows {
             chips(ui, id, picks, x + PAD, y + labelH - 8, w - PAD * 2);
             h = labelH - 4;
         }
+        if (setting instanceof Messages messages) {
+            h = setting.about().isEmpty() ? 44 : 58;
+            messages(ui, id, messages, x + PAD, y + h, w - PAD * 2);
+        }
         float mid = y + h / 2, right = x + w - PAD;
         float controlW = switch (setting) {
             case Picks ignored -> 0;
+            case Messages ignored -> ui.buttonWidth("Add", Icons.PLUS);
             case Toggle ignored -> Ui.SWITCH_W;
             case Slider ignored -> 6 + TRACK_W + 14 + VALUE_W;
             case Choice<?> s -> choiceWidth(ui, labels(s));
@@ -181,6 +215,12 @@ public final class SettingRows {
             case Key s -> ui.keyBox(id, s.get(), right - KEY_W, top, KEY_W, s::set);
             case Text s -> s.set(ui.field(id, s.get(), s.placeholder(), (char) 0, right - CONTROL_W, top, CONTROL_W, Ui.CONTROL, s.maxLength, s.isSecret()));
             case Picks s -> {
+            }
+            case Messages s -> {
+                if (ui.button(id, "Add", Icons.PLUS, right - controlW, top, controlW, Ui.CONTROL, Ui.Style.PLAIN, s.get().size() < Messages.MOST)) {
+                    s.add();
+                    ui.focus(id + "+" + (s.get().size() - 1));
+                }
             }
             default -> throw new IllegalStateException("No control for " + setting.getClass());
         }

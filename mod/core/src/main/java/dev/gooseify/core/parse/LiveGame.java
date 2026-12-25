@@ -2,7 +2,6 @@ package dev.gooseify.core.parse;
 
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -11,8 +10,6 @@ import java.util.function.Predicate;
 public final class LiveGame {
     public static final long RESPAWN_MS = 5000;
     private static final String BED = "BED DESTRUCTION > ";
-    private static final List<String> NOT_DEATHS = List.of("disconnected", "reconnected", "purchased", "activated", "joined",
-            "quit", "left", "has", "is");
 
     public record Tally(int kills, int finals, int beds) {
         public static final Tally NONE = new Tally(0, 0, 0);
@@ -45,15 +42,12 @@ public final class LiveGame {
             if (!line.startsWith("Your Bed", BED.length()) && ChatLines.hasName(line, self, BED.length())) ++beds;
             return;
         }
-        // Deaths start with who died: "Bob was killed by Alice.", "Bob's heart was broken by Alice."
-        int end = 0;
-        while (end < line.length() && ChatLines.nameChar(line.charAt(end))) ++end;
-        String dead = line.substring(0, end);
-        if (dead.isEmpty() || !isPlayer.test(dead)) return;
-        boolean last = line.endsWith("FINAL KILL!");
-        if (!last && !death(line, end)) return;
-        boolean yours = !dead.equals(self) && ChatLines.hasName(line, self, end);
-        if (last) {
+        var kill = Kill.read(line, isPlayer).orElse(null);
+        if (kill == null) return;
+        String dead = kill.dead();
+        // Under a nick you can be missing from the player list, so your own name is looked for by itself.
+        boolean yours = !dead.equals(self) && ChatLines.hasName(line, self, dead.length());
+        if (kill.last()) {
             out.add(dead);
             back.remove(dead);
             if (yours) ++finals;
@@ -61,13 +55,5 @@ public final class LiveGame {
             back.put(dead, now + RESPAWN_MS);
             if (yours) ++kills;
         }
-    }
-
-    private static boolean death(String line, int end) {
-        if (!line.endsWith(".") || line.contains("your party") || line.contains("the party")) return false;
-        int from = line.indexOf(' ', end);
-        if (from < 0) return false;
-        String verb = line.substring(from + 1).split("[ .]", 2)[0];
-        return !NOT_DEATHS.contains(verb);
     }
 }

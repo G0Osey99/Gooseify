@@ -67,7 +67,9 @@ public abstract class ChatGuiMixin implements ChatLines {
     }
 
     @ModifyExpressionValue(method = GOOSEIFY$ADD, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/TextRenderUtils;wrapText(Lnet/minecraft/text/Text;ILnet/minecraft/client/render/TextRenderer;ZZ)Ljava/util/List;"))
-    private List<Text> gooseify$added(List<Text> lines, @Local(argsOnly = true) boolean relaid) {
+    private List<Text> gooseify$added(List<Text> lines, @Local(argsOnly = true) Text message, @Local(argsOnly = true, ordinal = 0) int id, @Local(argsOnly = true) boolean relaid) {
+        // Without lines it isn't shown, and is still there for the tab that has it.
+        if (!PvpMods.CHAT_TABS.has(message, id, relaid)) return List.of();
         if (!relaid) PvpMods.CHAT.added(lines.size());
         return lines;
     }

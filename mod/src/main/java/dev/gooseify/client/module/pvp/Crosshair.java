@@ -112,12 +112,29 @@ public final class Crosshair extends HudModule {
         }
         Canvas c = Canvas.get();
         c.begin();
-        // Whole pixels, or the arms blur.
-        c.push(c.width() / 2, c.height() / 2, Math.max(1, Math.round(Hud.baseScale())), 1);
+        c.push(c.width() / 2, c.height() / 2, step(), 1);
         paint(c, onPlayer() ? aimingColour.argb() : colour.argb());
         c.pop();
         c.end();
         GlStateManager.enableBlend();
+    }
+
+    /**
+     * Where the middle of whichever crosshair shows is, on a screen this wide or high, in pixels. Minecraft's own is half
+     * a step of its GUI scale past the screen's middle, and so is one of ours that's an odd number of steps thick.
+     */
+    float middle(int screen) {
+        if (!active()) {
+            int step = new net.minecraft.client.render.Window(mc).getScale();
+            return (Math.ceilDiv(screen, step) / 2 + 0.5f) * step;
+        }
+        boolean odd = !shape.is(Shape.CIRCLE) && thickness.asInt() % 2 != 0;
+        return screen / 2 + (odd ? step() / 2f : 0);
+    }
+
+    /** Whole pixels, or the arms blur. */
+    static int step() {
+        return Math.max(1, Math.round(Hud.baseScale()));
     }
 
     /** Never says anything about a player who can't be seen. */
@@ -191,8 +208,7 @@ public final class Crosshair extends HudModule {
         GlStateManager.pushMatrix();
         GlStateManager.scalef(1f / guiScale, 1f / guiScale, 1);
         GlStateManager.translatef(mc.width / 2, mc.height / 2, 0);
-        float scale = Math.max(1, Math.round(Hud.baseScale()));
-        GlStateManager.scalef(scale, scale, 1);
+        GlStateManager.scalef(step(), step(), 1);
         GlStateManager.disableTexture();
         GlStateManager.disableCull();
         BufferBuilder buffer = Tesselator.getInstance().getBuffer();

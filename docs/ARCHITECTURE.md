@@ -43,8 +43,8 @@ Switching in the launcher sets who the next game starts as. The open game keeps 
 
 - MIT licence. OneLauncher and OneClient are GPL-3.0: never copy their code. Reading them to learn what an API expects is fine.
 - Hypixel's rules: nothing that plays for you, shows hidden information, or finds who is behind a nick. Features its
-  rules name (freelook, and anything that shows who is in range) are left out or switch themselves off there. What the
-  rules don't mention stays on.
+  rules name (freelook, chat macros, and anything that shows who is in range) are left out or switch themselves off
+  there. What the rules don't mention stays on.
 - No backend of our own, no telemetry. Requests go only to Mojang, Microsoft, Hypixel, Modrinth, Adoptium, Fabric, Ornithe, GitHub,
   and the stats services a player turns on. Discord status, off until a player wants it, talks to the Discord app on
   their computer and to nothing else. A new address goes in `site/data/hosts.json` too, which the website shows.

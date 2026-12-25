@@ -171,13 +171,41 @@ edit-huds
 wait 3
 shot 6-hud-editor
 close
+on auto-text
+set auto-text messages [{"key":34,"text":"one key"}]
+key G
+wait 20
+said one key
 hypixel
 wait 5
+set auto-text messages [{"key":34,"text":"not on Hypixel"}]
+key G
+wait 20
+unsaid not on Hypixel
 receive &7Protect your bed and destroy the enemy beds.
 bedwars
 wait 60
 shot 7-bed-wars
 fps world 5
+on kill-feed
+on hit-marker
+on chat-tabs
+on waypoints
+key B
+receive &9VoidWaddler &7was killed by &aDowntimeDuck&7.
+receive &9Party &8> &b[MVP+] Gooseling&f: rush red
+open-chat
+wait 5
+sees Guild
+tap Party
+wait 5
+shot 7-chat-tabs
+key ESCAPE
+wait 5
+menu Waypoints
+wait 5
+sees Waypoint 1
+close
 share
 on replay
 set replay record 36

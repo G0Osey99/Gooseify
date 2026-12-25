@@ -56,6 +56,8 @@ class SpotsTest {
         hud("Bed Wars game", Spots.game(), 180, 112);
         // Three of them, as many as there can be.
         hud("Teammates", Spots.teammates(), 210, 3 * 18 + 38);
+        // Four rows of two long names.
+        hud("Kill feed", Spots.killFeed(), 290, 4 * 24);
         hud("Height limit", Spots.heightLimit(), 112, 22);
         hud("Resources", Spots.resources(), 200, 26);
         // Four upgrades and two traps.

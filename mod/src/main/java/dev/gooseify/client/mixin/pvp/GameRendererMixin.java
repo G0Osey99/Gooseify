@@ -92,8 +92,9 @@ public class GameRendererMixin {
 
     /** Once everything in the world is drawn, stained glass included. */
     @Inject(method = "render(IFJ)V", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V", args = "ldc=hand"))
-    private void gooseify$topBlocks(int pass, float tickDelta, long limit, CallbackInfo ci) {
+    private void gooseify$overWorld(int pass, float tickDelta, long limit, CallbackInfo ci) {
         HypixelMods.HEIGHT_LIMIT.renderBlocks(tickDelta);
+        PvpMods.WAYPOINTS.render(tickDelta);
     }
 
     @Inject(method = "renderWorld", at = @At("HEAD"))

@@ -206,9 +206,9 @@ const features = (d) => (link) => `
     ], ([a, b]) => `<li>${icon('check')}<b>${a}</b><span>${b}</span></li>`)}</ul></div>
   <div><h2>Left out on purpose</h2>
     <ul class="ticks no">${each([
-      ['Anything that plays for you', 'No autoclicker, no reach, no macros.'],
+      ['Anything that plays for you', 'No autoclicker, no reach. One key press sends one chat message, never more.'],
       ['Who is behind a nick', 'Gooseify marks a nick and stops there.'],
-      ['Freelook on Hypixel', 'It works elsewhere. Hypixel forbids it, so it switches itself off there.'],
+      ['Freelook and auto text on Hypixel', 'They work elsewhere. Hypixel forbids them, so they switch themselves off there.'],
       ['Ads and cosmetics', 'No shop and no capes.'],
     ], ([a, b]) => `<li>${icon('x')}<b>${a}</b><span>${b}</span></li>`)}</ul></div>
 </section>`

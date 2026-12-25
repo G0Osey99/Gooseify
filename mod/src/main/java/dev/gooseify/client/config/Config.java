@@ -10,7 +10,6 @@ import dev.gooseify.client.hud.HudModule;
 import dev.gooseify.client.module.Module;
 import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.setting.Setting;
-import dev.gooseify.client.setting.Text;
 import dev.gooseify.client.ui.Notices;
 import dev.gooseify.core.stats.GameMode;
 import net.fabricmc.loader.api.FabricLoader;
@@ -106,6 +105,17 @@ public final class Config {
             write(CLIENT, client);
             write(file, modules);
         });
+    }
+
+    /** Another file in the folder, for what isn't a setting. Null if there is none. */
+    public static JsonObject read(String name) {
+        return read(ROOT.resolve(name));
+    }
+
+    /** On another thread. */
+    public static void write(String name, JsonObject json) {
+        String text = GSON.toJson(json);
+        WRITER.execute(() -> write(ROOT.resolve(name), text));
     }
 
     /** Writes what's left before the game closes. */
@@ -218,7 +228,7 @@ public final class Config {
     /** From someone else, text is left out as it is when sharing: it can be a message the game sends, or a command. */
     private static void loadSettings(Module module, JsonObject json, boolean shared) {
         for (Setting<?> setting : module.settings()) {
-            if (shared && setting instanceof Text) continue;
+            if (shared && setting.isPersonal()) continue;
             JsonElement value = json.get(setting.id);
             if (value == null) continue;
             try {
@@ -397,7 +407,7 @@ public final class Config {
         for (Module module : Modules.all()) {
             JsonObject json = new JsonObject(), settings = new JsonObject();
             for (Setting<?> setting : module.settings()) {
-                if (!setting.isInitial() && !(setting instanceof Text)) settings.add(setting.id, setting.save());
+                if (!setting.isInitial() && !setting.isPersonal()) settings.add(setting.id, setting.save());
             }
             if (module.isOn() != module.isInitiallyOn()) json.addProperty("on", module.isOn());
             if (module instanceof HudModule hud && hud.isMoved()) json.add("place", hud.savePlace());

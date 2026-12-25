@@ -21,7 +21,7 @@ import java.util.Map;
 public final class Menu extends WindowScreen {
     private static final ModsPage MODS = new ModsPage();
     static final ReplaysPage REPLAYS = new ReplaysPage();
-    private static final List<Page> PAGES = new java.util.ArrayList<>(List.of(MODS, new ProfilesPage(), REPLAYS, new SettingsPage()));
+    private static final List<Page> PAGES = new java.util.ArrayList<>(List.of(MODS, new WaypointsPage(), new ProfilesPage(), REPLAYS, new SettingsPage()));
     private static Page current = MODS;
 
     /** How far down each page is, for the next time it opens. */
@@ -43,7 +43,7 @@ public final class Menu extends WindowScreen {
 
     /** Adds a page after Mods. */
     public static void addPage(Page page) {
-        PAGES.add(PAGES.size() - 3, page);
+        PAGES.add(PAGES.size() - 4, page);
     }
 
     public static void open() {
@@ -105,7 +105,9 @@ public final class Menu extends WindowScreen {
         Brand.mark(c, 20, 19, 26);
         c.text("Gooseify", 54, 32, 16, Weight.STRONG, Theme.TEXT);
         float y = 66;
+        if (!current.shown()) current = MODS;
         for (Page page : PAGES) {
+            if (!page.shown()) continue;
             boolean mine = page == current;
             if (navigate(ui, page.title(), page.icon(), mine, y, 36)) {
                 if (mine && page == MODS) MODS.show(null);

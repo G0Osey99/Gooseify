@@ -284,11 +284,12 @@ public final class Harness {
             case "sound-gone" -> new File(Config.folder().resolve("sounds").toFile(), a[1]).delete();
             // reload: as after a change of resource packs, which starts the sound system again
             case "reload" -> mc.reloadResources();
-            // said <text>: fails unless a message in the chat has it
-            case "said" -> {
+            // said <text>: fails unless a message in the chat has it. unsaid <text>: fails if one does.
+            case "said", "unsaid" -> {
+                String text = line.split(" ", 2)[1];
                 boolean found = false;
-                for (var message : ((ChatGuiAccessor) mc.gui.getChat()).gooseify$messages()) found |= message.getText().getString().contains(line.substring(5));
-                if (!found) say("CHECK FAILED: the chat doesn't have " + line.substring(5));
+                for (var message : ((ChatGuiAccessor) mc.gui.getChat()).gooseify$messages()) found |= message.getText().getString().contains(text);
+                if (found != a[0].equals("said")) say("CHECK FAILED: the chat " + (found ? "has " : "doesn't have ") + text);
             }
             // profile <save, use, delete or is> <name>, or for <game> [name]
             case "profile" -> {
@@ -650,7 +651,7 @@ public final class Harness {
         List<String> all = new ArrayList<>();
         for (Module module : Modules.all()) {
             all.add(module.id + " on=" + module.isOn() + (module instanceof HudModule hud ? " place=" + hud.savePlace() : ""));
-            for (Setting<?> setting : module.settings()) if (!(setting instanceof dev.gooseify.client.setting.Text)) all.add(module.id + " " + setting.id + "=" + setting.save());
+            for (Setting<?> setting : module.settings()) if (!setting.isPersonal()) all.add(module.id + " " + setting.id + "=" + setting.save());
         }
         return all;
     }

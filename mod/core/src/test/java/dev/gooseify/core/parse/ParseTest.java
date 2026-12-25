@@ -189,6 +189,32 @@ class ParseTest {
     }
 
     @Test
+    void kills() {
+        java.util.function.Predicate<String> player = Set.of("Me", "Bob", "Al_1")::contains;
+        assertEquals(new Kill("Bob", "Al_1", false, 18), Kill.read("Bob was killed by Al_1.", player).orElseThrow());
+        assertEquals(new Kill("Bob", "Al_1", true, 26), Kill.read("Bob's heart was broken by Al_1. FINAL KILL!", player).orElseThrow());
+        assertEquals("Al_1", Kill.read("Bob was Al_1's final #1,204. FINAL KILL!", player).orElseThrow().killer());
+        assertEquals(new Kill("Al_1", "", false, -1), Kill.read("Al_1 fell into the void.", player).orElseThrow());
+        // Somebody the player list doesn't have did it: still a death.
+        assertEquals("", Kill.read("Bob was killed by Stranger.", player).orElseThrow().killer());
+        for (String other : List.of("", " ", "Bob", "Bob.", "Bob disconnected.", "Bob joined the party.", "Bob has left the party.", "Stranger was killed by Bob.",
+                "[VIP] Bob: Me was killed by Al_1.", "Bob: Me was killed by Al_1.", "Bob was killed by Al_1", "BED DESTRUCTION > Red Bed was iced by Bob!")) {
+            assertTrue(Kill.read(other, player).isEmpty(), other);
+        }
+    }
+
+    @Test
+    void colourOfAWord() {
+        String line = "\u00a7cBob \u00a77was killed by \u00a79\u00a7lAl\u00a77. \u00a7b\u00a7lFINAL KILL!";
+        String plain = ChatLines.clean(line);
+        assertEquals('c', ChatLines.colourAt(line, 0));
+        assertEquals('9', ChatLines.colourAt(line, plain.indexOf("Al")));
+        assertEquals('b', ChatLines.colourAt(line, plain.indexOf("FINAL")));
+        assertEquals('f', ChatLines.colourAt("Bob", 1));
+        assertEquals('f', ChatLines.colourAt("\u00a7cRed \u00a7rBob", 4));
+    }
+
+    @Test
     void partyList() {
         var p = new PartyList();
         java.util.function.Consumer<String> say = line -> p.onLine(line, "Me");

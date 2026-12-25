@@ -7,6 +7,7 @@ import dev.gooseify.client.hud.HudStyle;
 import dev.gooseify.client.hud.TextHud;
 import dev.gooseify.client.module.Category;
 import dev.gooseify.client.module.hud.Spots;
+import dev.gooseify.client.module.pvp.PvpMods;
 import dev.gooseify.client.setting.Toggle;
 import dev.gooseify.client.util.ItemIcon;
 import dev.gooseify.client.util.Steady;
@@ -64,6 +65,8 @@ final class Resources extends HudModule {
 
     @Override
     public boolean layout(Canvas c, boolean sample) {
+        // The chat's tabs are where it starts out.
+        if (!sample && !isMoved() && PvpMods.CHAT_TABS.shown()) return false;
         if (!sample && !everywhere.on() && !StatsEngine.inBedWars()) return false;
         int shown = 0;
         float total = 0, widest = 0;

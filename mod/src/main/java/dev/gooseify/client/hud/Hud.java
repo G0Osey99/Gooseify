@@ -5,6 +5,7 @@ import dev.gooseify.client.hypixel.HypixelMods;
 import dev.gooseify.client.mixin.ToastGuiAccessor;
 import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.module.hud.HudMods;
+import dev.gooseify.client.module.pvp.PvpMods;
 import dev.gooseify.client.replay.Playback;
 import dev.gooseify.client.ui.HudEditor;
 import dev.gooseify.client.ui.Notices;
@@ -36,6 +37,7 @@ public final class Hud {
         float scale = scale();
         c.push(0, 0, scale, 1);
         float screenW = c.width() / scale, screenH = c.height() / scale;
+        PvpMods.WAYPOINTS.draw(c, screenW, screenH);
         // The others are about the player, who isn't in a replay.
         boolean replay = Playback.on();
         for (HudModule hud : Modules.huds()) {

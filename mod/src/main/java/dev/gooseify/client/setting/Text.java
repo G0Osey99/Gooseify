@@ -51,6 +51,11 @@ public final class Text extends Setting<String> {
     }
 
     @Override
+    public boolean isPersonal() {
+        return true;
+    }
+
+    @Override
     protected String check(String next) {
         return next.length() > maxLength ? next.substring(0, maxLength) : next;
     }

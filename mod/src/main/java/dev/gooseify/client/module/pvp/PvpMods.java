@@ -8,6 +8,7 @@ public final class PvpMods {
     public static final ToggleSneak TOGGLE_SNEAK = add(new ToggleSneak());
     public static final OldAnimations OLD_ANIMATIONS = add(new OldAnimations());
     public static final Crosshair CROSSHAIR = add(new Crosshair());
+    public static final HitMarker HIT_MARKER = add(new HitMarker());
     public static final Hitboxes HITBOXES = add(new Hitboxes());
     public static final TntTimer TNT_TIMER = add(new TntTimer());
     public static final CustomSounds CUSTOM_SOUNDS = add(new CustomSounds());
@@ -34,6 +35,9 @@ public final class PvpMods {
     public static final Freelook FREELOOK = add(new Freelook());
 
     public static final Chat CHAT = add(new Chat());
+    public static final Waypoints WAYPOINTS = add(new Waypoints());
+    public static final ChatTabs CHAT_TABS = add(new ChatTabs());
+    public static final AutoText AUTO_TEXT = add(new AutoText());
     public static final ChatFilter CHAT_FILTER = add(new ChatFilter());
     public static final Screenshots SCREENSHOTS = add(new Screenshots());
     public static final Tooltips TOOLTIPS = add(new Tooltips());

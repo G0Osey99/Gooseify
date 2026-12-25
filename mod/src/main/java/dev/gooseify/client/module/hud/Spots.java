@@ -8,7 +8,7 @@ import dev.gooseify.client.hud.Place;
  */
 public final class Spots {
     /** Left, top and right margins. */
-    private static final float EDGE = 8;
+    public static final float EDGE = 8;
     /** From one small readout to the one under it. */
     private static final float STEP = 26;
     /** Beside the session panel and the scoreboard on the right. */
@@ -57,6 +57,11 @@ public final class Spots {
 
     static Place direction() {
         return new Place(1, 0, 0, 64);
+    }
+
+    /** Right of the player table, over the crosshair, and growing down. */
+    public static Place killFeed() {
+        return new Place(0, 0, 530, 94);
     }
 
     static Place armour() {

@@ -623,3 +623,36 @@ colour replay style-text
 colour replay style-label
 toggle replay style-shadow
 toggle replay style-bold
+on hit-marker
+place hit-marker
+slider hit-marker length
+slider hit-marker gap
+slider hit-marker thickness
+slider hit-marker stay
+colour hit-marker colour
+toggle hit-marker outline
+on waypoints
+key waypoints add
+toggle waypoints distance
+toggle waypoints beam
+slider waypoints size
+slider waypoints furthest
+on chat-tabs
+toggle chat-tabs send
+on kill-feed
+place kill-feed
+slider kill-feed rows
+slider kill-feed stay
+toggle kill-feed finals
+toggle kill-feed hide
+toggle kill-feed own-style
+toggle kill-feed style-panel
+colour kill-feed style-background
+slider kill-feed style-radius
+toggle kill-feed style-outline
+colour kill-feed style-outline-colour
+colour kill-feed style-text
+colour kill-feed style-label
+toggle kill-feed style-shadow
+toggle kill-feed style-bold
+on auto-text

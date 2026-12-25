@@ -128,6 +128,22 @@ public final class ChatLines {
         return c == '_' || (c < 128 && Character.isLetterOrDigit(c));
     }
 
+    /** The colour code of the letter at index in the line without its codes. 'f' where there's none. */
+    public static char colourAt(String formatted, int index) {
+        char colour = 'f';
+        int seen = 0;
+        for (int i = 0; i < formatted.length(); ++i) {
+            if (formatted.charAt(i) == '\u00a7' && i + 1 < formatted.length()) {
+                char code = Character.toLowerCase(formatted.charAt(++i));
+                if (Character.digit(code, 16) >= 0) colour = code;
+                else if (code == 'r') colour = 'f';
+            } else if (seen++ == index) {
+                break;
+            }
+        }
+        return colour;
+    }
+
     /** A chat line as received, without colours and trailing space or line ends. */
     public static String clean(String text) {
         return Text.stripColors(text).replaceFirst("[\\r\\n ]+$", "");
