@@ -7,9 +7,10 @@
 //
 // The "Go live" workflow runs these three. Launchers read `client.json` (which files to install) and `latest.json`
 // (which launcher is newest) from the first release GitHub lists that has them, and a list counts only when it's newer
-// than the one they have. So a release starts out with its list under another name, for testing, and going back means
-// putting the older version's list, dated now, on every release above it. The launcher itself is never moved back:
-// that takes a new version. Nothing is ever deleted, because each list points at files in its own release.
+// than the one they have. The Stable channel looks at GitHub's latest full version only. So a release starts out with
+// its list under another name, for testing, and going back means putting the older version's list, dated now, on every
+// release above it, except a beta's on a full version. The launcher itself is never moved back: that takes a new
+// version. Nothing is ever deleted, because each list points at files in its own release.
 
 import { createHash } from 'node:crypto'
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -39,9 +40,11 @@ async function github(url, options = {}) {
 const asset = (release, name) => release.assets.find((a) => a.name === name)
 const isLive = (release) => Boolean(asset(release, 'client.json'))
 
+const isBeta = (version) => version.includes('-')
+
 const { compare } = new Intl.Collator('en', { numeric: true })
 /** Whether version `a` comes before `b`: beta.9 before beta.10, and 1.0.0-beta.10 before 1.0.0. */
-const before = (a, b) => compare(...[a, b].map((v) => (v.includes('-') ? v : `${v}-z`))) < 0
+const before = (a, b) => compare(...[a, b].map((v) => (isBeta(v) ? v : `${v}-z`))) < 0
 
 async function prepare(version, folder) {
   mkdirSync(folder, { recursive: true })
@@ -71,10 +74,17 @@ async function prepare(version, folder) {
   // GitHub's order isn't always newest first: from the same day, beta.10 comes below beta.9. So a new version's list
   // also goes on the releases above it, unless they offer a newer one. Going back replaces those too. The version's own
   // release comes last, so that a run that fails halfway can be started again.
+  // A full version's release never gets a beta's list, as the Stable channel looks at nothing else.
+  const above = releases.slice(0, releases.indexOf(release)).filter(isLive)
   const targets = []
-  for (const above of releases.slice(0, releases.indexOf(release)).filter(isLive)) {
-    const offered = mod(JSON.parse(await download(above, 'client.json'))).version
-    if (isLive(release) || !before(version, offered)) targets.push(above)
+  for (const other of above) {
+    if (isBeta(version) && !isBeta(other.tag_name)) continue
+    const offered = mod(JSON.parse(await download(other, 'client.json'))).version
+    if (isLive(release) || !before(version, offered)) targets.push(other)
+  }
+  // The Beta channel gets whatever is listed first.
+  if (isBeta(version) && above.length > 0 && !isBeta(above[0].tag_name)) {
+    console.log(`::warning title=Go live::The Beta channel stays on ${above[0].tag_name}, which GitHub lists above ${tag}. A new beta would come above it`)
   }
   targets.push(release)
 
@@ -151,7 +161,7 @@ async function publish(folder) {
     console.log(`${tag} now gives players ${version}`)
   }
   if (first) {
-    const stable = !version.includes('-')
+    const stable = !isBeta(version)
     const body = { name: `Gooseify v${version}`, prerelease: !stable, make_latest: String(stable) }
     await github(`${RELEASES}/${release}`, { method: 'PATCH', body: JSON.stringify(body) })
   }
