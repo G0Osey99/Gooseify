@@ -9,6 +9,7 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.PacketFlow;
 
 import java.io.IOException;
+import java.util.List;
 
 /** The kinds of record in a replay: the server's packets under their own numbers, and what only we know. */
 final class Packets {
@@ -19,7 +20,12 @@ final class Packets {
     /** A packet the player's own game made up: what it did by itself, which a server says later or only to the others. And what their screen showed. Both are about the {@link #SELF} that follows. */
     static final int OWN = 102, GLANCE = 103;
 
+    /** Some sound of another app on the computer: which of those in {@link ReplayInfo}, where it belongs in samples, and the packed sound. */
+    static final int APP = 104;
+
     private static final boolean[] KEPT = new boolean[128];
+    /** A block, how far one is mined, and an effect or a sound. */
+    private static final List<Integer> OWNED = List.of(0x23, 0x25, 0x28, 0x29);
 
     static {
         // What can be seen or heard in the world, and nothing about the player's own screens, chests or connection. It
@@ -50,6 +56,11 @@ final class Packets {
 
     static PacketByteBuf wrap(byte[] bytes, int from, int length) {
         return new PacketByteBuf(Unpooled.wrappedBuffer(bytes, from, length));
+    }
+
+    /** What the player's own game does by itself. Anything else has to come as the server's, where more is looked after. */
+    static boolean isOwn(int id) {
+        return OWNED.contains(id);
     }
 
     /** Null for one that isn't in replays. */

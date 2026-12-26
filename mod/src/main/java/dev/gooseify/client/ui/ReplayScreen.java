@@ -9,12 +9,14 @@ import dev.gooseify.client.replay.CameraPath;
 import dev.gooseify.client.replay.Filming;
 import dev.gooseify.client.replay.Lens;
 import dev.gooseify.client.replay.Playback;
+import dev.gooseify.client.replay.ReplayInfo.App;
 import dev.gooseify.client.replay.ReplayInfo.Mark;
 import dev.gooseify.client.replay.ReplayMod;
 import dev.gooseify.client.replay.Replays;
 import dev.gooseify.client.replay.Viewer;
 import dev.gooseify.client.replay.Viewing;
 import dev.gooseify.client.setting.Key;
+import dev.gooseify.client.setting.Levels;
 import dev.gooseify.client.util.Keys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.PlayerInfo;
@@ -27,6 +29,7 @@ import org.lwjgl.opengl.Display;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -416,6 +419,61 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
 
     private static final float MORE_W = 300;
 
+    private static final float SOUND_W = 330, SOUND_ROW = 40;
+
+    /** The game's own sound and that of each app that was recorded with it, each app once. */
+    private static List<App> sounds(Playback replay) {
+        List<App> all = new ArrayList<>();
+        all.add(new App(Viewing.GAME, "Game"));
+        for (App app : replay.replay.info().apps) if (all.stream().noneMatch(one -> one.id().equals(app.id()))) all.add(app);
+        return all;
+    }
+
+    private String soundHint() {
+        if (!replay.replay.info().apps.isEmpty()) return !Filming.hearsApps(replay.speed) ? "At this speed you only hear the game" : "";
+        return KEYS.recordsApps() ? "No other app is in this replay"
+                : KEYS.canRecordApps() ? "Music, Discord and other apps can be in your replays too, each by itself. Switch that on in the settings of Replays" : "";
+    }
+
+    private float soundHeight() {
+        return Math.min(7.5f, sounds(replay).size()) * SOUND_ROW + 12 + (soundHint().isEmpty() ? 0 : 14 + 16 * ui.wrap(soundHint(), 12, SOUND_W - 28).size());
+    }
+
+    private void sound(Ui ui) {
+        Canvas c = ui.c;
+        List<App> all = sounds(replay);
+        float tall = Math.min(7.5f, all.size()) * SOUND_ROW;
+        ui.beginScroll("replay-sounds", 0, 6, SOUND_W, tall);
+        for (int i = 0; i < all.size(); i++) {
+            App app = all.get(i);
+            float mid = 6 + (i + 0.5f) * SOUND_ROW;
+            Levels.Level level = KEPT.sound.of(app.id());
+            c.text(c.fit(app.name(), 112, 13, Weight.MEDIUM), 14, mid, 13, level.on() ? Theme.TEXT : Theme.MUTED);
+            float volume = ui.slider("sound-volume+" + app.id(), (float) level.volume(), 136, mid - 14, 120);
+            boolean on = ui.toggle("sound-on+" + app.id(), level.on(), SOUND_W - 14 - Ui.SWITCH_W, mid - Ui.SWITCH_H / 2);
+            // Whoever moves its slider wants to hear it.
+            boolean moved = volume != (float) level.volume();
+            if (moved || on != level.on()) KEPT.sound.put(app.id(), new Levels.Level(moved ? volume : level.volume(), on || moved));
+        }
+        ui.endScroll("replay-sounds", 0, 6, SOUND_W, tall, all.size() * SOUND_ROW);
+        String hint = soundHint();
+        if (hint.isEmpty()) return;
+        c.hairline(14, tall + 8, SOUND_W - 28, Theme.HAIRLINE);
+        float y = tall + 24;
+        for (String line : ui.wrap(hint, 12, SOUND_W - 28)) {
+            c.text(line, 14, y, 12, Theme.SOFT);
+            y += 16;
+        }
+    }
+
+    /** What's heard in the clip, in a few words. */
+    private String heard(float room) {
+        List<App> all = sounds(replay);
+        if (!Filming.hearsApps(PACES[pace])) all = all.subList(0, 1);
+        List<String> on = all.stream().filter(app -> KEPT.sound.volume(app.id()) > 0).map(App::name).toList();
+        return on.isEmpty() ? "None" : on.size() == all.size() && on.size() > 1 ? "Everything" : ui.c.fit(String.join(", ", on), room, 13, Weight.MEDIUM);
+    }
+
     /** From right to left. Returns where it begins. */
     private float right(Ui ui, float x, float mid) {
         float top = mid - 16;
@@ -425,11 +483,15 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
         if (ui.iconButton("replay-more", Icons.SETTINGS, "What's shown, camera and keys", x, top, 32, Theme.SOFT)) ui.openPopup("replay-more", x, top, 32, 32, MORE_W, 354, () -> more(ui));
         if (next.equals("replay-keys")) ui.openPopup(next, x, top, 32, 32, ReplayKeys.W, ReplayKeys.height(), () -> ReplayKeys.draw(ui));
         x -= 34;
+        boolean silent = sounds(replay).stream().allMatch(app -> KEPT.sound.volume(app.id()) <= 0);
+        if (ui.iconButton("replay-sound", silent ? Icons.VOLUME_X : Icons.VOLUME_2, "Sound", x, top, 32, Theme.SOFT)) next = "replay-sound";
+        if (next.equals("replay-sound")) ui.openPopup(next, x, top, 32, 32, SOUND_W, soundHeight(), () -> sound(ui));
+        x -= 34;
         if (ui.iconButton("replay-clip", Icons.SCISSORS, "Make a clip", x, top, 32, timeline.hasClip() ? Theme.accent() : Theme.SOFT)) {
             if (!timeline.hasClip()) timeline.endClip(replay.time());
             next = "replay-clip";
         }
-        if (next.equals("replay-clip")) ui.openPopup(next, x, top, 32, 32, 330, 252, () -> clip(ui));
+        if (next.equals("replay-clip")) ui.openPopup(next, x, top, 32, 32, 330, 290, () -> clip(ui));
         next = "";
         x -= 76;
         String[] labels = new String[SPEEDS.length];
@@ -470,6 +532,10 @@ public final class ReplayScreen extends GooseScreen implements Viewer {
         String[] labels = new String[PACES.length];
         for (int i = 0; i < labels.length; i++) labels[i] = label(PACES[i]);
         pace = ui.segments("clip-pace", labels, pace, 100, y - 14, 216);
+        y += 38;
+        c.text("Sound", 14, y, 13, Theme.TEXT);
+        c.text(heard(106), 100, y, 13, Theme.SOFT);
+        if (ui.button("clip-sound", "Change", 214, y - 14, 102, 28, Ui.Style.PLAIN)) next = "replay-sound";
         c.hairline(14, y + 26, 302, Theme.HAIRLINE);
         y += 46;
         int seconds = Math.max(1, Math.round(plan().length() / 1000f));

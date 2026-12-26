@@ -162,6 +162,9 @@ public final class Playback {
     private final Trails trails = new Trails();
     private final Pings pings = new Pings();
     private final Noise noise;
+    /** What the player's other apps played. */
+    final Tapes tapes;
+    private final Speaker speaker;
     private long last = System.nanoTime(), lastUpkeep = last;
     private int warnings;
 
@@ -184,6 +187,8 @@ public final class Playback {
         length = Math.max(1, file.blocks().getLast().end());
         lens = new Lens(id);
         noise = new Noise(world, lens, steps.told);
+        tapes = new Tapes(file, List.copyOf(replay.info().apps), Replays.VIEWING.sound::volume);
+        speaker = new Speaker(tapes);
         debug = MC.options.debugEnabled;
         hidden = MC.options.hideGui;
         perspective = MC.options.perspective;
@@ -296,6 +301,7 @@ public final class Playback {
         Playback closed = now;
         if (closed == null) return;
         Filming.close();
+        closed.speaker.close();
         save();
         now = null;
         MC.options.debugEnabled = closed.debug;
@@ -339,12 +345,15 @@ public final class Playback {
             watching.play(Math.min(filming.before(), watching.length));
             watching.place(1f / Filming.RATE);
             timer.partialTick = timer.tickDelta = watching.partial();
+            watching.speaker.stop();
             return;
         }
         if (watching.playing) {
             watching.play(Math.min(watching.time + passed * watching.speed, watching.length));
             if (watching.time >= watching.length) watching.playing = false;
         }
+        if (watching.playing) watching.speaker.play(watching.time, watching.speed);
+        else watching.speaker.stop();
         watching.look(passed / 1000);
         timer.partialTick = timer.tickDelta = watching.partial();
     }
@@ -465,6 +474,7 @@ public final class Playback {
         trails.add(world.getEntities());
         steps.aims.hits(world, steps.others, trails, pings, before, until, (player, seen) -> late(player.getUuid(), Trails.isRecorder(seen, self)));
         if (lens.throughEyes() && lens.target != id) steps.aims.tick(world, lens.watched(), steps.others, trails, until);
+        else steps.aims.clear();
         lens.copy(lens.target == id ? null : view(1), lens.target == id ? glance : null);
         MC.gui.tick();
         HudMods.SCOREBOARD.tick();
@@ -516,29 +526,37 @@ public final class Playback {
         steps.aims.after(before);
         noise.begin(self, until, quiet || done == 0);
         List<Steps.Step> theirs = steps.take(done);
-        // Their own game's doing comes first. If the server disagreed, it said so after that.
-        for (Steps.Step step : theirs) own(step.own());
         // What had come before their game's tick was in it. For anyone else's eyes the server's own beat matters more.
         double by = theirs.isEmpty() || lens.target != id ? until : Math.clamp(theirs.getLast().time(), until - TICK / 2.0, until + TICK / 2.0);
-        while (waiting || track.next()) {
-            waiting = track.time() > by;
-            if (waiting) break;
-            if (track.type() < Packets.SELF) apply(track.type(), track.bytes(), track.from(), track.size(), skipping);
+        // Their own game did it to the world as it was then. If the server disagreed, it said so after that.
+        for (Steps.Step step : theirs) {
+            for (Steps.Own own : step.own()) {
+                said(Math.min(by, own.time()), skipping);
+                own(own);
+            }
         }
+        said(by, skipping);
         for (Steps.Step step : theirs) {
             apply(Packets.SELF, step.body(), 0, step.body().length, skipping);
             if (step.glance() != null) glance = step.glance();
         }
     }
 
-    private void own(List<byte[]> packets) {
-        for (byte[] bytes : packets) {
-            try {
-                Packet<ClientPlayPacketHandler> packet = Packets.read(bytes[0], Packets.wrap(bytes, 1, bytes.length - 1));
-                if (packet != null) packet.handle(handler);
-            } catch (IOException | RuntimeException e) {
-                warn(bytes[0], e);
-            }
+    /** All the server has said by a time. */
+    private void said(double by, boolean skipping) throws IOException {
+        while (waiting || track.next()) {
+            waiting = track.time() > by;
+            if (waiting) return;
+            if (track.type() < Packets.SELF) apply(track.type(), track.bytes(), track.from(), track.size(), skipping);
+        }
+    }
+
+    private void own(Steps.Own own) {
+        try {
+            Packet<ClientPlayPacketHandler> packet = Packets.read(own.type(), Packets.wrap(own.body(), 0, own.body().length));
+            if (packet != null) packet.handle(handler);
+        } catch (IOException | RuntimeException e) {
+            warn(own.type(), e);
         }
     }
 
@@ -845,6 +863,11 @@ public final class Playback {
     /** True while it jumps to another time. */
     public static boolean isQuiet() {
         return now != null && now.quiet;
+    }
+
+    /** How loud the player wants the game itself, from 0 to 1. */
+    public static float loudness() {
+        return now == null ? 1 : (float) Replays.VIEWING.sound.volume(Viewing.GAME);
     }
 
     /** True if a sound isn't for now: while it jumps, and while there's a clip for it to go into. */

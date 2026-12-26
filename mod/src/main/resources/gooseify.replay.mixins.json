@@ -28,6 +28,7 @@
     "PlayerEntityMixin",
     "PlayerInfoInvoker",
     "SoundEngineInvoker",
+    "SoundEngineMixin",
     "SoundManagerMixin",
     "TickTimerMixin",
     "TrackedEntityInvoker",

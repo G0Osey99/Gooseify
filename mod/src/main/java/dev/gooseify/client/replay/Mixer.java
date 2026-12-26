@@ -69,7 +69,7 @@ final class Mixer {
         if (one == null || one.isStream()) return;
         SoundCategory category = pool.getCategory();
         float volume = (float) Math.clamp(sound.getVolume() * one.getVolume(), 0, 1);
-        if (category != null && category != SoundCategory.MASTER) volume *= Minecraft.getInstance().options.getSoundCategoryVolume(category);
+        if (category != null && category != SoundCategory.MASTER) volume *= Minecraft.getInstance().options.getSoundCategoryVolume(category) * Playback.loudness();
         Recorded recorded = known.computeIfAbsent(one.getLocation(), Mixer::read);
         if (volume <= 0 || recorded.length() == 0) return;
         double pitch = Math.clamp(sound.getPitch() * one.getPitch(), 0.5, 2);
@@ -103,10 +103,11 @@ final class Mixer {
     }
 
     /** The next part, as heard from the camera. Left and right after each other. */
-    void mix(short[] out, int length, Lens ear) {
+    void mix(short[] out, int length, Lens ear, Tapes tapes, double at, double speed) {
         if (mixed.length < length * 2) mixed = new float[length * 2];
         Arrays.fill(mixed, 0, length * 2, 0);
         voices.removeIf(voice -> voice.delay <= 0 && !play(voice, length, ear));
+        tapes.mix(mixed, length, at, speed);
         for (int i = 0; i < length * 2; i++) out[i] = (short) (soft(mixed[i]) * 32767);
     }
 

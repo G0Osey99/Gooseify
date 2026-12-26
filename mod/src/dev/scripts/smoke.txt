@@ -209,9 +209,12 @@ close
 share
 on replay
 set replay record 36
+set replay apps true
+set replay microphone true
 key J
 busy 8
-wait 60
+wait 100
+apps-real
 key J
 wait 20
 menu Replays

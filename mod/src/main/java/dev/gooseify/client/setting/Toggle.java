@@ -14,6 +14,12 @@ public final class Toggle extends Setting<Boolean> {
         return value;
     }
 
+    /** Switched off once, it's off whichever profile a game changes to. */
+    public Toggle everywhere() {
+        setEverywhere();
+        return this;
+    }
+
     public Toggle about(String text) {
         setAbout(text);
         return this;

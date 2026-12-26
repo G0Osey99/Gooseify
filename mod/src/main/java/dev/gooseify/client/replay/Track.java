@@ -64,6 +64,16 @@ final class Track {
         }
     }
 
+    /** Before everything from that time on, and some seconds earlier at most. */
+    void seek(int from) throws IOException {
+        var blocks = file.blocks();
+        int to = 0;
+        while (to + 1 < blocks.size() && blocks.get(to + 1).start() <= from) to++;
+        // One can begin just when the one before it ends.
+        while (to > 0 && blocks.get(to).start() == from) to--;
+        to(new Spot(to, 0, blocks.get(to).start()));
+    }
+
     Spot spot() {
         return new Spot(block, reader.at(), time);
     }

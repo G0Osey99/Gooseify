@@ -33,6 +33,7 @@ final class Recording {
     private Records block = new Records(1 << 16);
     private int start, last;
     private final AtomicLong queued = new AtomicLong();
+    private final List<String> apps = new ArrayList<>();
     private boolean begun, ended;
     private ReplayFile file;
     volatile boolean failed;
@@ -83,6 +84,22 @@ final class Recording {
         }));
         waiting.forEach(WORK::execute);
         waiting.clear();
+    }
+
+    /** Another app whose sound comes from now on. Returns its number, or -1 if there are too many or it's over. */
+    synchronized int app(String id, String name) {
+        if (ended || failed) return -1;
+        int number = apps.indexOf(id);
+        if (number >= 0) return number;
+        if (apps.size() == ReplayInfo.MOST_APPS) return -1;
+        apps.add(id);
+        write(() -> info.apps.add(new ReplayInfo.App(id, name)));
+        return apps.size() - 1;
+    }
+
+    /** Where a moment is in it, in samples of sound. */
+    long sample(long nanos) {
+        return Math.round((nanos - from) * (Tape.RATE / 1e9));
     }
 
     synchronized void mark(String label) {

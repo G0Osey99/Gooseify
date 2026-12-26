@@ -63,7 +63,7 @@ class ShareCodeTest {
             lines.add(new ShareCode.Line("on", module.id, "", List.of()));
             if (module instanceof HudModule) lines.add(new ShareCode.Line("place", module.id, "", List.of()));
             for (Setting<?> setting : module.settings()) {
-                if (setting.isPersonal()) continue;
+                if (setting.isPersonal() || setting.isEverywhere()) continue;
                 if (setting instanceof Slider slider) assertEquals(0, slider.step * 100 % 1, 1e-9, "Codes hold hundredths: " + module.id + " " + slider.id);
                 List<String> choices = switch (setting) {
                     case Choice<?> choice -> Arrays.stream(choice.options).map(o -> o.name().toLowerCase(Locale.ROOT)).toList();

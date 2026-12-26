@@ -14,6 +14,13 @@ public final class ReplayInfo {
     public record Mark(int at, String label) {
     }
 
+    /** Another app on the computer whose sound is in it. The id is the same for an app in every replay. */
+    public record App(String id, String name) {
+    }
+
+    /** As many as can be in one, however many come and go. */
+    static final int MOST_APPS = 32;
+
     /** What the player called it, or "" for the game and map. */
     public String name = "";
     public String game = "", map = "", server = "", player = "", version = "";
@@ -27,6 +34,7 @@ public final class ReplayInfo {
     public boolean kept;
     public final List<Mark> marks = new ArrayList<>();
     public final List<CameraPath.Point> path = new ArrayList<>();
+    public final List<App> apps = new ArrayList<>();
 
     public String title() {
         if (!name.isEmpty()) return name;
@@ -57,6 +65,14 @@ public final class ReplayInfo {
         JsonArray points = new JsonArray();
         path.forEach(point -> points.add(point.save()));
         json.add("path", points);
+        JsonArray others = new JsonArray();
+        for (App app : apps) {
+            JsonObject each = new JsonObject();
+            each.addProperty("id", app.id);
+            each.addProperty("name", app.name);
+            others.add(each);
+        }
+        json.add("apps", others);
         return json.toString();
     }
 
@@ -77,6 +93,12 @@ public final class ReplayInfo {
         info.kept = json.get("kept").getAsBoolean();
         for (JsonElement each : json.getAsJsonArray("marks")) info.marks.add(new Mark(each.getAsJsonObject().get("at").getAsInt(), text(each.getAsJsonObject(), "label")));
         for (JsonElement each : json.getAsJsonArray("path")) info.path.add(CameraPath.Point.load(each.getAsJsonObject()));
+        // Older ones have none.
+        if (json.has("apps")) {
+            for (JsonElement each : json.getAsJsonArray("apps")) {
+                if (info.apps.size() < MOST_APPS) info.apps.add(new App(text(each.getAsJsonObject(), "id"), text(each.getAsJsonObject(), "name")));
+            }
+        }
         return info;
     }
 

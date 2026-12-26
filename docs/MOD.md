@@ -14,7 +14,8 @@
 | `config` | Profiles and settings on disk. Every setting is saved by itself; a module does nothing for it. |
 | `hypixel` | Everything on `mod/core`, the stats engine: `StatsEngine` feeds it and shows what it finds, `HypixelMods` lists the modules, `StatsPage` is the menu's Stats page. |
 | `replay` | Replays. `Recorder` listens to what the server sends, `ReplayFile` is the file, `Playback` plays one as if a server sent it again, `Lens` is the camera, `Filming` makes a clip. `ReplaysPage` and `ReplayScreen` in `ui` are the list and the viewer. |
-| `video` | `Mp4Writer` turns pictures and sound into an MP4, in plain Java. It knows nothing of the game. |
+| `apps` | `AppSounds` records what other apps on the computer play, each by itself. Windows only, without any library: `WindowsSounds` talks to Windows itself. It knows nothing of the game. |
+| `video` | `Mp4Writer` turns pictures and sound into an MP4, in plain Java. `AacEncoder` packs the sound, and `AacDecoder` reads back what it packed, nothing else. It knows nothing of the game. |
 | `mixin` | Hooks into the game. They stay small: check `active()`, then call the module. |
 
 ## Adding a module
@@ -81,6 +82,15 @@ Then add a constant to the right list (`HudMods`, `PvpMods`); its order there is
   else's eyes that puts their crosshair beside whoever they hit. So `Sights` reads their moves ahead and has each turn end
   when the server said it did, and `Trails` draws everybody else where they were on that player's screen.
   `Trails.late` has the numbers, which were measured with two and three games playing each other over slow connections.
+- A server passes on where others look in steps of 1.4 degrees, and not at all for small turns. What they hit, place and mine says
+  more, so `Aims` turns their view onto that, by 12 degrees at most, and `Pings` works out from their hits how late they saw others.
+- The player who recorded is exact. `Glance` has the mouse in every frame, and `Packets.OWN` what their own game did before the
+  server said so, like a block that's there the moment they click. In their own view everything goes by the steps of their
+  game (`Steps`), and not by when packets came.
+- Other apps' sound is in the same file: `Overheard` captures it, `Tape` packs it, `Tapes` finds and mixes it, `Speaker` plays it in the
+  viewer, and `Mixer` puts it into a clip. Each app is by itself, so it can be switched off later. It's off until the player
+  switches it on. These settings are `everywhere()`: the same in every profile, so no change of profile and no shared one
+  can switch it on.
 - A server tells a player of a sound only within 16 blocks of them. So everywhere else `Noise` makes the sounds itself, out of
   what a replay does have: steps, falls, being hurt, blocks placed and mined, bows, explosions, chests, eating. `Told` knows what the
   server sent, so none is heard twice. A sound that only another player's own game got, like the ding of a kill, isn't in a
@@ -182,6 +192,8 @@ the way F2 does, and `screenshot-click Copy` clicks that word in the chat line i
 `busy <players>` sends players who run, swing and build, the way a server would. `replay` does things in a replay that's
 being watched (`Watching` lists them): `replay to 12000`, `replay around Duck`, `replay film 3000 9000 1 WIDE` and then
 `filmed`, which waits for the clip. `listen <file>` and `listen end` write down every sound, and where it was from the ears.
+`apps Spotify Discord` makes up two apps that play a tone each, to record on any computer, and `speaker <file>` writes down how far
+they are from the picture in the viewer. `apps-real` checks that a replay listens to the computer's own apps, on Windows.
 
 `key` calls the open screen or the key bindings directly. To check a key that opens something, use `real-key N`, which
 goes the way a real press does: Minecraft gives the same press to the screen it just opened.

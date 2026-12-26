@@ -151,6 +151,7 @@ public final class Config {
             if (name != null && name.isJsonPrimitive()) profile = name.getAsString();
             loadSettings(Modules.GENERAL, object(client, "settings"), false);
             loadSettings(Replays.VIEWING, object(client, "viewing"), false);
+            loadEverywhere(object(client, "everywhere"));
             // Someone from before there were hints has found the menu by now.
             JsonElement hints = client.get("menu-hints");
             if (hints != null && hints.isJsonPrimitive() && hints.getAsJsonPrimitive().isNumber()) menuHints = Math.clamp(hints.getAsInt(), 0, HINTS);
@@ -197,6 +198,7 @@ public final class Config {
         json.add("game-profiles", games);
         json.add("settings", saveSettings(Modules.GENERAL));
         json.add("viewing", saveSettings(Replays.VIEWING));
+        json.add("everywhere", everywhereJson());
         return json;
     }
 
@@ -218,8 +220,26 @@ public final class Config {
 
     private static JsonObject saveSettings(Module module) {
         JsonObject json = new JsonObject();
-        for (Setting<?> setting : module.settings()) json.add(setting.id, setting.save());
+        for (Setting<?> setting : module.settings()) if (!setting.isEverywhere()) json.add(setting.id, setting.save());
         return json;
+    }
+
+    /** The settings of mods that no profile changes. */
+    private static JsonObject everywhereJson() {
+        JsonObject json = new JsonObject();
+        for (Module module : Modules.all()) {
+            JsonObject settings = new JsonObject();
+            for (Setting<?> setting : module.settings()) if (setting.isEverywhere()) settings.add(setting.id, setting.save());
+            if (!settings.entrySet().isEmpty()) json.add(module.id, settings);
+        }
+        return json;
+    }
+
+    private static void loadEverywhere(JsonObject json) {
+        for (Module module : Modules.all()) {
+            JsonObject settings = object(json, module.id);
+            for (Setting<?> setting : module.settings()) if (setting.isEverywhere()) load(module, setting, settings);
+        }
     }
 
     /** What's under a name, or nothing if that isn't an object: files get edited by hand, and shared profiles by anyone. */
@@ -231,14 +251,17 @@ public final class Config {
     /** From someone else, text is left out as it is when sharing: it can be a message the game sends, or a command. */
     private static void loadSettings(Module module, JsonObject json, boolean shared) {
         for (Setting<?> setting : module.settings()) {
-            if (shared && setting.isPersonal()) continue;
-            JsonElement value = json.get(setting.id);
-            if (value == null) continue;
-            try {
-                setting.load(value);
-            } catch (RuntimeException e) {
-                Gooseify.LOG.warn("Ignored the saved {} of {}: {}", setting.id, module.id, value);
-            }
+            if (!setting.isEverywhere() && !(shared && setting.isPersonal())) load(module, setting, json);
+        }
+    }
+
+    private static void load(Module module, Setting<?> setting, JsonObject json) {
+        JsonElement value = json.get(setting.id);
+        if (value == null) return;
+        try {
+            setting.load(value);
+        } catch (RuntimeException e) {
+            Gooseify.LOG.warn("Ignored the saved {} of {}: {}", setting.id, module.id, value);
         }
     }
 
@@ -250,7 +273,9 @@ public final class Config {
     private static void replace(JsonObject json, boolean shared) {
         loading = true;
         try {
+            JsonObject everywhere = everywhereJson();
             Modules.all().forEach(Module::resetAll);
+            loadEverywhere(everywhere);
             loadModules(json, shared);
         } finally {
             loading = false;
@@ -410,7 +435,7 @@ public final class Config {
         for (Module module : Modules.all()) {
             JsonObject json = new JsonObject(), settings = new JsonObject();
             for (Setting<?> setting : module.settings()) {
-                if (!setting.isInitial() && !setting.isPersonal()) settings.add(setting.id, setting.save());
+                if (!setting.isInitial() && !setting.isPersonal() && !setting.isEverywhere()) settings.add(setting.id, setting.save());
             }
             if (module.isOn() != module.isInitiallyOn()) json.addProperty("on", module.isOn());
             if (module instanceof HudModule hud && hud.isMoved()) json.add("place", hud.savePlace());

@@ -292,6 +292,14 @@ public final class Harness {
             }
             // listen <file>, then listen end: every sound from now on, when it was and where from the ears
             case "listen" -> Sounds.listen(a[1], OUT);
+            // apps <name ...>: made-up apps that play a tone each, from now on, instead of this computer's own. With none they all stop
+            case "apps" -> FakeApps.play(Arrays.copyOfRange(a, 1, a.length));
+            // apps-real: that this computer's own are being listened to, on Windows
+            case "apps-real" -> FakeApps.real();
+            // speaker <file>, then speaker end: how far the other apps' sound is from the replay's time, in every frame
+            case "speaker" -> FakeApps.watch(a[1], OUT.toPath());
+            // apps-clock: where in the recording this moment is, and where in the second that the made-up apps go by
+            case "apps-clock" -> FakeApps.clock();
             // sound-file <name>: a short beep where the player's own sounds go
             case "sound-file" -> Sounds.beep(Config.folder().resolve("sounds").resolve(a[1]));
             // bad-sound <name>: a file there that isn't what its name says, and sound-gone <name>
@@ -730,6 +738,7 @@ public final class Harness {
         Trace.frame(mc);
         Duel.frame(mc);
         Bridge.frame(mc);
+        FakeApps.frame();
         long now = System.nanoTime();
         if (fpsLabel != null) {
             // By the clock, so every run sees the same view at the same moment however fast it draws.

@@ -157,6 +157,8 @@ public final class Recorder {
         if (now && MC.player != null && !MC.getNetworkHandler().getConnection().isLocal()) start(false);
         // Seen here and not when it's switched, because changing profiles switches every mod off for a moment.
         if (!Replays.MOD.isOn() && current != null) stop();
+        // In menus too, so what's switched off there is off before the next world.
+        Overheard.want(Replays.MOD.apps.on(), Replays.MOD.microphone.on(), Replays.MOD.without.get());
         if (MC.player == null || Playback.on()) return;
         boolean second = ++ticks % 20 == 0;
         // Between games too: Hypixel only says it in a lobby.
@@ -260,6 +262,11 @@ public final class Recorder {
 
     public static boolean running() {
         return current != null;
+    }
+
+    /** The one that's running, or null. */
+    static Recording current() {
+        return current;
     }
 
     static boolean running(Path file) {

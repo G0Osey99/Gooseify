@@ -13,6 +13,7 @@ public abstract class Setting<T> {
     private String about = "";
     private String group = "";
     private BooleanSupplier shown = () -> true;
+    private boolean everywhere;
     private Runnable changed = () -> {
     };
 
@@ -61,6 +62,11 @@ public abstract class Setting<T> {
         return false;
     }
 
+    /** The same in every profile, so it's in none, nor in one that's shared. */
+    public final boolean isEverywhere() {
+        return everywhere;
+    }
+
     public final String about() {
         return about;
     }
@@ -79,6 +85,10 @@ public abstract class Setting<T> {
             before.run();
             action.run();
         };
+    }
+
+    final void setEverywhere() {
+        everywhere = true;
     }
 
     final void setAbout(String text) {

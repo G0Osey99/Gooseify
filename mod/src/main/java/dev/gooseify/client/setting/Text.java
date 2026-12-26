@@ -40,6 +40,11 @@ public final class Text extends Setting<String> {
         return this;
     }
 
+    public Text everywhere() {
+        setEverywhere();
+        return this;
+    }
+
     /** Shown as dots and never written to a profile file. */
     public Text secret() {
         secret = true;

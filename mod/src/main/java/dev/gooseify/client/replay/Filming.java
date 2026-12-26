@@ -135,6 +135,11 @@ public final class Filming {
         return Minecraft.getInstance().gameDir.toPath().resolve("clips");
     }
 
+    /** Whether other apps' sound is in a clip that's so fast. */
+    public static boolean hearsApps(double speed) {
+        return Tapes.hears(speed);
+    }
+
     public static boolean on() {
         return now != null;
     }
@@ -253,7 +258,7 @@ public final class Filming {
         for (int y = 0; y < tall; y++) pixels.get((tall - 1 - y) * wide, frame.picture, y * wide, wide);
         taken++;
         frame.samples = (int) (taken * (long) Mp4Writer.SAMPLE_RATE / RATE - (taken - 1) * (long) Mp4Writer.SAMPLE_RATE / RATE);
-        mixer.mix(frame.sound, frame.samples, replay.lens);
+        mixer.mix(frame.sound, frame.samples, replay.lens, replay.tapes, (plan.from + (taken - 1) * 1000.0 * plan.speed / RATE) * Mp4Writer.SAMPLE_RATE / 1000, plan.speed);
         full.add(frame);
     }
 

@@ -238,7 +238,10 @@ class StepsTest {
                         float yaw = Self.look(step.body())[0];
                         if (yaw == 0) continue;
                         assertEquals(1, step.own().size());
-                        assertEquals((int) yaw, Unpooled.wrappedBuffer(step.own().getFirst()).getInt(1));
+                        Steps.Own own = step.own().getFirst();
+                        assertEquals(0x23, own.type());
+                        assertEquals((int) yaw, Unpooled.wrappedBuffer(own.body()).getInt(0));
+                        assertEquals(step.time() - 5, own.time());
                         seen++;
                     }
                     if (tick == 40 && round == 0) mark = steps.mark();
@@ -246,6 +249,35 @@ class StepsTest {
                 assertEquals(round == 0 ? 60 : 39, seen, 2);
                 steps.back(mark);
             }
+        }
+    }
+
+    /** Only what a player's game does by itself can come as that, and only numbers a camera can be at. */
+    @Test
+    void nonsenseIsLeftOut() throws IOException {
+        Records records = new Records(16);
+        records.add(0, Packets.SELF, step(0, 0));
+        records.add(1000, Packets.OWN, Unpooled.buffer());
+        for (int type : new int[]{0x02, 0x21, 0x26, 0x2B, 0x33, 0x40, 0xFF}) records.add(0, Packets.OWN, Unpooled.buffer().writeByte(type).writeLong(5));
+        records.add(0, Packets.OWN, Unpooled.buffer().writeByte(0x25).writeInt(7));
+        records.add(0, Packets.GLANCE, Unpooled.buffer().writeFloat(Float.NaN).writeFloat(0).writeFloat(0));
+        records.add(5, Packets.SELF, step(10, 0));
+        records.add(50, Packets.SELF, step(Float.NaN, 0));
+        records.add(50, Packets.SELF, step(20, Float.POSITIVE_INFINITY));
+        records.add(50, Packets.SELF, step(30, 0));
+        try (ReplayFile file = written(records)) {
+            Steps steps = new Steps(file);
+            int own = 0;
+            for (int tick = 0; tick < 60; tick++) {
+                steps.to(tick);
+                for (Steps.Step step : steps.take(tick)) {
+                    own += step.own().size();
+                    assertNull(step.glance());
+                }
+                Steps.Look look = steps.look(tick - 1, 0.5f);
+                assertTrue(look == null || Float.isFinite(look.yaw()) && Float.isFinite(look.pitch()));
+            }
+            assertEquals(1, own);
         }
     }
 }

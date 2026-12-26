@@ -12,11 +12,14 @@ import java.util.List;
 /** What the player who recorded did, tick by tick, and where they'll be looking next. It reads a little ahead of the rest. */
 final class Steps {
     /** With what their own game did in that tick, and what their screen showed on the way to it, or null. */
-    private record Move(int time, byte[] body, List<byte[]> own, Glance glance) {
+    private record Move(int time, byte[] body, List<Own> own, Glance glance) {
     }
 
-    /** The number of a packet is the first byte of what their own game did. */
-    record Step(int tick, int time, double shift, byte[] body, List<byte[]> own, Glance glance) {
+    /** One thing their own game did, as a packet under its number. */
+    record Own(int time, int type, byte[] body) {
+    }
+
+    record Step(int tick, int time, double shift, byte[] body, List<Own> own, Glance glance) {
     }
 
     /** Frames are how the mouse got there, or null if nobody wrote that down. */
@@ -24,7 +27,7 @@ final class Steps {
     }
 
     /** Everything about where it is, to come back to. */
-    record Mark(Track.Spot spot, int read, boolean ended, Pace.State pace, double shift, List<byte[]> own, Glance glance, List<Move> moves, List<Step> steps, List<Look> looks, List<Sights.Mark> others, List<Told.Sound> told, List<Aims.Act> aims) {
+    record Mark(Track.Spot spot, int read, boolean ended, Pace.State pace, double shift, List<Own> own, Glance glance, List<Move> moves, List<Step> steps, List<Look> looks, List<Sights.Mark> others, List<Told.Sound> told, List<Aims.Act> aims) {
     }
 
     final Sights others = new Sights();
@@ -43,7 +46,7 @@ final class Steps {
     private boolean ended;
     private double shift;
     /** Read, but whose move is still to come. */
-    private List<byte[]> own = new ArrayList<>();
+    private List<Own> own = new ArrayList<>();
     private Glance glance;
 
     Steps(ReplayFile file) {
@@ -95,8 +98,11 @@ final class Steps {
                 glance = null;
             }
             case Packets.OWN -> {
-                own.add(Arrays.copyOfRange(bytes, from, from + size));
+                if (size == 0 || !Packets.isOwn(bytes[from])) return;
+                own.add(new Own(read, bytes[from], Arrays.copyOfRange(bytes, from + 1, from + size)));
                 told.read(bytes[from], read, bytes, from + 1, size - 1);
+            }
+            case Packets.APP -> {
             }
             case Packets.GLANCE -> glance = Glance.read(Unpooled.wrappedBuffer(bytes, from, size));
             default -> {

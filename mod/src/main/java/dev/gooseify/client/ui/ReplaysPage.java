@@ -86,7 +86,7 @@ final class ReplaysPage implements Page {
         c.rect(x, y, w, 56, 10, Theme.CARD);
         c.border(x, y, w, 56, 10, 1, Theme.HAIRLINE);
         c.text("Your games aren't being recorded", x + 16, y + 20, 14, Weight.STRONG, Theme.TEXT);
-        c.text("A replay takes 1 MB a minute at most, and stays on this computer", x + 16, y + 38, 12, Theme.SOFT);
+        c.text(Replays.MOD.recordsApps() ? "A replay takes 1 MB a minute, and 1 MB more for each app you hear" : "A replay takes 1 MB a minute at most, and stays on this computer", x + 16, y + 38, 12, Theme.SOFT);
         if (ui.button("replay-on", "Record my games", x + w - 156, y + 11, 140, 34, Ui.Style.ACCENT)) Replays.MOD.setOn(true);
         return 72;
     }
