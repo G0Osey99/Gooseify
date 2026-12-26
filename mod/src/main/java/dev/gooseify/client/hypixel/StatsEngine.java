@@ -66,7 +66,7 @@ public final class StatsEngine {
 
     /** Another account plays from here on. */
     public static void playerChanged() {
-        if (core != null) core.setSelf(MC.getSession().getUsername());
+        if (core != null) core.setSelf(MC.getSession().getUsername(), MC.getSession().getUuid());
     }
 
     public static Settings settings() {

@@ -15,6 +15,7 @@ import dev.gooseify.core.game.PartyJoin;
 import dev.gooseify.core.game.Rows;
 import dev.gooseify.core.game.Snapshot;
 import dev.gooseify.core.game.SteadyOrder;
+import dev.gooseify.core.parse.Place;
 import dev.gooseify.core.stats.Bedwars;
 import dev.gooseify.core.stats.GameMode;
 import dev.gooseify.core.stats.Playing;
@@ -82,7 +83,7 @@ final class PlayerTable extends PanelHud {
 
     @Override
     protected boolean wanted() {
-        boolean game = StatsEngine.snapshot().place() == dev.gooseify.core.parse.Place.GAME;
+        boolean game = StatsEngine.snapshot().place() == Place.GAME;
         if (game != inGame) {
             inGame = game;
             gameSince = System.currentTimeMillis();
@@ -127,6 +128,8 @@ final class PlayerTable extends PanelHud {
         if (!now.parties().isEmpty()) parties(panel, now.parties());
         if (teams.on()) teams(panel, now, settings, soft);
         if (!rows.isEmpty()) table(panel, rows, playing, settings, text, soft, sample);
+        // So far that's whoever has talked: Hypixel hides the other names.
+        if (!rows.isEmpty() && now.place() == Place.PREGAME) panel.line().add("The others fill in when the game starts", soft);
         return true;
     }
 

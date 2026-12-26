@@ -38,6 +38,7 @@ public final class Rosters {
 
         private static final class Seen {
             String uuid = "";
+            boolean account;
             int times;
             boolean here;
         }
@@ -52,7 +53,10 @@ public final class Rosters {
                 Seen s = players.computeIfAbsent(p.name(), k -> new Seen());
                 s.here = true;
                 ++s.times;
-                if (!p.uuid().isEmpty()) s.uuid = p.uuid();
+                // Nobody turns into a nick in the middle of a game, even if a server lists them under a made-up UUID.
+                if (p.uuid().isEmpty() || s.account && !p.account()) continue;
+                s.uuid = p.uuid();
+                s.account = p.account();
             }
             players.values().removeIf(s -> !s.here && s.times < SURE);
             List<Hypixel.Seen> all = new ArrayList<>();

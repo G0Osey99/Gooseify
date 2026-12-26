@@ -51,6 +51,9 @@ final class Match {
         return sidebarServer.isEmpty() && !leftServer.isEmpty();
     }
 
+    /** In the lobby of a game, and not on the way out of it. */
+    boolean waiting(long now) { return place == Place.PREGAME && !arriving(now); }
+
     /** The lobby list and its parties are stale. */
     void forgetPlayers() {
         players.clear();

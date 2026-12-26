@@ -49,6 +49,14 @@ final class PlayerLookup {
         return ask(blank.withIdentity(uuid, tabUuid, 0), key);
     }
 
+    /** An account that's known for sure, so whatever a server lists under this name, it isn't a nick. */
+    Answer lookupAccount(Hypixel.Seen account) {
+        String key = keys.key();
+        PlayerStats s = PlayerStats.blank(account.name(), State.PENDING).withIdentity(account.uuid(), "", 0);
+        if (key.isEmpty() || keys.refused(key)) return done(s.withOutcome(State.NO_KEY, key.isEmpty() ? "" : REFUSED, false), key);
+        return ask(s, key);
+    }
+
     private static Answer done(PlayerStats stats, String key) {
         return new Answer(stats, JsonNull.INSTANCE, key);
     }

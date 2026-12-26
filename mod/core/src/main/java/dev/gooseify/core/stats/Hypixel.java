@@ -21,7 +21,10 @@ public final class Hypixel implements AutoCloseable {
     public enum Priority { LOBBY, CHAT }
 
     /** A player in your game, with the tab list's UUID ("" if unknown, undashed). */
-    public record Seen(String name, String uuid) {}
+    public record Seen(String name, String uuid) {
+        /** Whether that's a real account's UUID. */
+        public boolean account() { return PlayerLookup.accountUuid(uuid); }
+    }
 
     private static final long WANTED_MS = 5000, TAGS_AGAIN_MS = 60_000, TAGS_GOOD_MS = 30 * 60_000;
     private static final int QUIET_TRIES = 2; // failures of a service that's down before a player shows an error
@@ -44,6 +47,7 @@ public final class Hypixel implements AutoCloseable {
     private final Map<String, String> lobbyUuids = new ConcurrentHashMap<>();
     private volatile boolean closed;
     private String ownName = "", ownUuid = "";
+    private volatile Seen account = new Seen("", "");
 
     public Hypixel(Clock clock, Http http, Store store, Supplier<Settings> settings, Executor executor) {
         this.clock = clock;
@@ -70,6 +74,14 @@ public final class Hypixel implements AutoCloseable {
         enqueue(name, priority);
         pump();
     }
+
+    /** The account you play with, by the client's own word. uuid: "" if it isn't a real one. */
+    public void setAccount(String name, String uuid) {
+        Seen you = new Seen(name, uuid.replace("-", ""));
+        account = you.account() ? you : new Seen("", "");
+    }
+
+    private boolean isYou(String name) { return !account.name().isEmpty() && account.name().equalsIgnoreCase(name); }
 
     /** The players of your game. */
     public void setLobby(List<Seen> players) {
@@ -128,7 +140,7 @@ public final class Hypixel implements AutoCloseable {
     /** A lookup past the cache, on the calling thread (Session Stats). */
     public Fresh lookupNow(String name) {
         checkSettings();
-        var answer = lookups.lookup(name, knownUuid(name));
+        var answer = lookup(name, knownUuid(name));
         // Your own UUID, once known, so refreshes don't ask Mojang every time.
         if (answer.stats().resolved()) remember(name, answer.stats().uuid());
         return new Fresh(answer.stats(), answer.player());
@@ -193,7 +205,9 @@ public final class Hypixel implements AutoCloseable {
     private PlayerStats forgetIfSomeoneElse(String name, String key) {
         PlayerStats s = cache.get(name);
         String tab = lobbyUuids.get(key);
-        boolean other = s != null && tab != null && s.resolved() && !s.uuid().equals(tab) && !s.tabUuid().equals(tab);
+        // Your own name was never a nick.
+        boolean other = isYou(name) ? s != null && s.state() == State.NICKED
+                : s != null && tab != null && s.resolved() && !s.uuid().equals(tab) && !s.tabUuid().equals(tab);
         if (!other || !keys.usable()) return s;
         cache.remove(name);
         retries.remove(key);
@@ -234,7 +248,7 @@ public final class Hypixel implements AutoCloseable {
     private void run(LookupQueue.Job job) {
         PlayerLookup.Answer answer = null;
         try {
-            answer = lookups.lookup(job.name(), lobbyUuids.getOrDefault(StatsCache.key(job.name()), ""));
+            answer = lookup(job.name(), lobbyUuids.getOrDefault(StatsCache.key(job.name()), ""));
         } catch (RuntimeException e) {
             keys.trouble("unexpected reply");
         }
@@ -243,6 +257,11 @@ public final class Hypixel implements AutoCloseable {
         finish(job, s, answer == null ? keys.key() : answer.key());
         pump();
         services.pump();
+    }
+
+    private PlayerLookup.Answer lookup(String name, String tabUuid) {
+        Seen you = account;
+        return isYou(name) ? lookups.lookupAccount(new Seen(name, you.uuid())) : lookups.lookup(name, tabUuid);
     }
 
     private void finish(LookupQueue.Job job, PlayerStats s, String usedKey) {

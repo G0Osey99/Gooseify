@@ -6,6 +6,7 @@ import dev.gooseify.core.TestKit;
 import dev.gooseify.core.data.Note;
 import dev.gooseify.core.net.Http;
 import dev.gooseify.core.parse.Place;
+import dev.gooseify.core.stats.PlayerStats;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -94,11 +95,68 @@ class LookupTest {
         assertTrue(h.core.tabName("Bob", "\u00a7cBob").orElseThrow().contains("10.00"));
         assertTrue(h.core.tabName("Stranger", "Stranger").isEmpty());
         h.go("mini1B", Place.PREGAME, "m1B");
-        assertTrue(h.core.chatTagSender("[VIP] Cat: hi").isEmpty()); // scrambled
+        assertTrue(h.core.chatTagSender("\u00a77\u00a7kqwerty\u00a7f: hi").isEmpty()); // a name the server hides
+        assertTrue(h.core.chatTagSender("[VIP] Cat: hi").isPresent());
         assertTrue(h.core.chatTagSender("Party > [VIP] Cat: hi").isPresent());
         h.go("lobby1", Place.HUB, "L1");
         assertTrue(h.core.chatTagSender("[VIP] Dee: hi").isEmpty()); // would cost a request
         assertTrue(h.core.chatTagSender("[VIP] Bob: hi").isPresent()); // already known
+    }
+
+    @Test
+    void whoeverTalksInTheLobbyIsLookedUp() {
+        h.core.notes().set(Note.of("Foe", Note.Mark.AVOID, "camps"));
+        h.go("mini1A", Place.PREGAME, "m1A");
+        h.say("qwerty has joined (3/8)!");
+        assertTrue(h.players().isEmpty()); // scrambled
+        h.say("\u00a7b[MVP\u00a7c+\u00a7b] Bob\u00a7f: hi");
+        h.say("\u00a77Foe\u00a77: hello");
+        h.say("[MVP+] Bob: anyone?");
+        h.say("[VIP] Goose: hey");
+        h.say("Party > [VIP] Mate: ready");
+        h.say("Guild > Member: gg");
+        h.say("From [VIP] Friend: yo");
+        h.say("\u00a77\u00a7kqwerty\u00a7f: hi");
+        h.say("Tip: buy wool");
+        h.pass(3000);
+        assertEquals(List.of("Bob", "Foe"), h.players());
+        assertEquals(PlayerStats.State.OK, h.core.row("Bob").stats().state());
+        assertTrue(h.did.stream().anyMatch(d -> d.startsWith("notify Foe is tagged")), h.did.toString());
+
+        // Everyone, once it starts.
+        h.startTab("m1A", "Goose", "Bob", "Cat", "Dee");
+        assertEquals(List.of("Bob", "Cat", "Dee", "Goose"), h.players());
+    }
+
+    @Test
+    void nobodyTurnsIntoANickDuringAGame() {
+        h.startTab("m1A", "Goose", "Bob", "Cat");
+        h.pass(500);
+        assertEquals(PlayerStats.State.OK, h.core.row("Bob").stats().state());
+        var listed = List.of(Harness.entry("Goose"), Harness.entry("Cat"),
+                new TabEntry("Bob", "aaaaaaaa-aaaa-1aaa-aaaa-aaaaaaaaaaaa", "\u00a77Bob", 1));
+        h.core.tabList(listed);
+        h.place(Place.GAME, "m1A");
+        h.pass(500);
+        assertEquals(PlayerStats.State.OK, h.core.row("Bob").stats().state());
+    }
+
+    @Test
+    void talkersStayInTheirLobby() {
+        h.go("mini1A", Place.PREGAME, "m1A");
+        h.say("Bob: hi");
+        assertEquals(List.of("Bob"), h.players());
+        h.say("Sending you to mini1B!");
+        h.say("Late: bye"); // said in the lobby you're leaving
+        assertTrue(h.players().isEmpty());
+        h.place(Place.PREGAME, "m1B");
+        h.say("Cat: hi");
+        assertEquals(List.of("Cat"), h.players());
+        h.say("Sending you to lobby1!");
+        h.place(Place.HUB, "L1");
+        h.say("Dee: selling rank");
+        assertTrue(h.players().isEmpty());
+        assertTrue(h.core.chatTagSender("Dee: selling rank").isEmpty());
     }
 
     @Test

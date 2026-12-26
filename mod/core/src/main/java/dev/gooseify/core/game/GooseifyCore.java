@@ -103,7 +103,13 @@ public final class GooseifyCore implements AutoCloseable {
     // ---- what the game feeds in ----
 
     /** Your username. */
-    public void setSelf(String name) { services.session().setSelf(name); }
+    public void setSelf(String name) { setSelf(name, ""); }
+
+    /** uuid: the account's, or "" if it isn't known. */
+    public void setSelf(String name, String uuid) {
+        services.hypixel().setAccount(name, uuid);
+        services.session().setSelf(name);
+    }
 
     /** Your name on this server, which a nick changes. */
     public void setListedAs(String name) { services.session().setListedAs(name); }

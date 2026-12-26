@@ -12,6 +12,7 @@ import dev.gooseify.client.module.Modules;
 import dev.gooseify.client.setting.Picks;
 import dev.gooseify.core.Settings;
 import dev.gooseify.core.game.LobbyRow;
+import dev.gooseify.core.parse.Place;
 import dev.gooseify.core.stats.GameMode;
 import dev.gooseify.core.stats.PlayerStats;
 import dev.gooseify.core.stats.Playing;
@@ -180,6 +181,17 @@ public final class StatsList {
                     cells, stripe(row), spectating || row != null && row.respawnIn() > 0 ? 0.5f : 1));
             teams.add(row == null ? 0 : row.teamLetter());
             if (row != null) known.add(row);
+        }
+        // Before a game Hypixel hides the names in the list, but not those of players who talk. So they go on top.
+        if (stats && StatsEngine.snapshot().place() == Place.PREGAME) {
+            int at = 0;
+            for (LobbyRow row : StatsEngine.snapshot().players()) {
+                if (listed.contains(row.name())) continue;
+                Runs name = new Runs().add(row.name(), style.text.argb(), 0, Runs.Mark.NONE);
+                rows.add(at, new Row(DefaultSkinUtils.getDefaultSkin(), marks(name, row), cells(columns, row, playing, settings, style, 0), 0, 1));
+                teams.add(at++, (char) 0);
+                known.add(row);
+            }
         }
         // The game takes dead players off the list. Those about to respawn go back, after their teammates.
         if (stats && StatsEngine.inBedWars()) {

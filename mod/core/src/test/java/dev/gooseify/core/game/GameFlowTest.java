@@ -122,9 +122,12 @@ class GameFlowTest {
         h.pass(500);
         assertEquals(1, h.did.stream().filter(d -> d.startsWith("print Bob said your name")).count());
         h.go("mini9A", Place.PREGAME, "m9A");
+        h.say("\u00a77\u00a7kqwerty\u00a7f: goose"); // a name the server hides
+        h.pass(500);
+        assertTrue(h.did.isEmpty());
         h.say("Cat: goose");
         h.pass(500);
-        assertTrue(h.did.isEmpty()); // scrambled names
+        assertEquals(1, h.did.stream().filter(d -> d.startsWith("print Cat said your name")).count());
 
         duel("9B");
         assertFalse(h.did.stream().anyMatch(d -> d.startsWith("print Rival")));

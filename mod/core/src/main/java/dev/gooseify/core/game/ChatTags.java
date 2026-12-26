@@ -26,10 +26,10 @@ final class ChatTags {
         var settings = services.settings();
         if (!settings.chatTags() || name.isEmpty()) return Optional.empty();
         if (!ChatLines.isPrivate(plain)) {
-            // Hypixel scrambles names in pregame lobbies, so its public chat has nobody to look up.
-            if (match.place == Place.PREGAME) return Optional.empty();
+            if (ChatLines.hidesSender(line)) return Optional.empty();
             // Everyone who talks in a hub would cost a request, which your next lobby needs.
-            if (match.place != Place.GAME && !settings.chatTagsInHubs()) {
+            boolean playing = match.place == Place.GAME || match.waiting(services.clock().millis());
+            if (!playing && !settings.chatTagsInHubs()) {
                 return known(services.player(name)) ? Optional.of(name) : Optional.empty();
             }
         }

@@ -46,6 +46,12 @@ public final class ChatLines {
         return m.group(1).isEmpty() && SERVER_WORDS.contains(m.group(2)) ? "" : m.group(2);
     }
 
+    /** Whether the server drew the sender as moving gibberish, as it does with names it hides. */
+    public static boolean hidesSender(String formatted) {
+        int said = formatted.indexOf(": ");
+        return said >= 0 && Text.lower(formatted.substring(0, said)).contains("\u00a7k");
+    }
+
     public static boolean isPrivate(String plain) {
         return List.of("Party > ", "Guild > ", "Officer > ", "From ", "To ").stream().anyMatch(plain::startsWith);
     }

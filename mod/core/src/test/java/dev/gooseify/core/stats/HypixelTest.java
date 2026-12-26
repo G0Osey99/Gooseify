@@ -165,6 +165,33 @@ class HypixelTest {
     }
 
     @Test
+    void youAreNeverANick() {
+        String madeUp = "aaaaaaaaaaaa1aaaaaaaaaaaaaaaaaaa", dashed = TestKit.uuid("You").replaceFirst("(.{8})(.{4})(.{4})(.{4})(.{12})", "$1-$2-$3-$4-$5");
+        http.answer = r -> r.url().contains("mojang") ? Http.Response.of(404, "") : TestKit.api(r);
+        // Before the client says who you are, it's a name like any other, and that's kept on disk.
+        var before = make();
+        before.setLobby(List.of(new Hypixel.Seen("Real", TestKit.uuid("Real")), new Hypixel.Seen("You", madeUp)));
+        assertEquals(PlayerStats.State.NICKED, state(before, "You"));
+        before.close();
+
+        var h = make();
+        h.setAccount("You", dashed);
+        h.request("you", Hypixel.Priority.CHAT);
+        assertEquals(PlayerStats.State.OK, state(h, "You"));
+        assertEquals(TestKit.uuid("You"), h.get("You").uuid());
+        h.setLobby(List.of(new Hypixel.Seen("Real", TestKit.uuid("Real")), new Hypixel.Seen("You", madeUp)));
+        assertEquals(PlayerStats.State.OK, state(h, "You"));
+        assertEquals(PlayerStats.State.OK, h.lookupNow("You").stats().state());
+        // Under a nick, the list has your account with another name.
+        h.setLobby(List.of(new Hypixel.Seen("Disguise", TestKit.uuid("You"))));
+        assertEquals(PlayerStats.State.NICKED, state(h, "Disguise"));
+        // Someone else's name, once another account plays.
+        h.setAccount("Other", TestKit.uuid("Other"));
+        h.retry("You");
+        assertEquals(PlayerStats.State.NICKED, state(h, "You"));
+    }
+
+    @Test
     void knownByNameThenSeenAsSomeoneElse() {
         var h = make();
         h.request("Twin", Hypixel.Priority.CHAT);

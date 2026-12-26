@@ -53,7 +53,8 @@ final class ChatFlow {
         alerts.chat(msg);
         match.party.onLine(msg, services.session().self());
         // latest.log splits messages up, so invites and join groups are only seen in the game's own chat.
-        if (tick >= 0 && gameChat(msg, tick)) return false;
+        if (tick >= 0 && gameChat(text, msg, tick)) return false;
+        lobbyTalk(text, msg);
         lobbyLine(msg);
         return false;
     }
@@ -71,13 +72,13 @@ final class ChatFlow {
     }
 
     // True: nothing more to do with this line.
-    private boolean gameChat(String msg, int tick) {
+    private boolean gameChat(String text, String msg, int tick) {
         var invite = ChatLines.partyInvite(msg);
         if (invite.isPresent()) {
             lookups.invite(invite.get().from(), invite.get().leader());
             return true;
         }
-        watchForYourName(msg);
+        if (!ChatLines.hidesSender(text)) watchForYourName(msg);
         // A party is moved into the pregame lobby together, so its members' join lines share a tick. Hypixel scrambles
         // the names, but the count is all that's needed.
         Matcher joined = JOINED.matcher(msg);
@@ -132,7 +133,7 @@ final class ChatFlow {
 
     // Someone said your name: their stats, once per person every few minutes.
     private void watchForYourName(String msg) {
-        if (!services.settings().mentionStats() || match.place == Place.PREGAME) return; // names are scrambled there
+        if (!services.settings().mentionStats()) return;
         String self = services.session().self(), from = ChatLines.sender(msg);
         if (self.isEmpty() || from.isEmpty() || from.equals(self) || ChatLines.isPrivate(msg)) return;
         if (!ChatLines.hasName(Text.lower(msg), Text.lower(self), msg.indexOf(": ") + 2)) return;
@@ -141,8 +142,19 @@ final class ChatFlow {
         if (mentioned.putIfAbsent(from, now) == null) lookups.mention(from);
     }
 
+    // Hypixel scrambles the names in a pregame lobby, but not in front of what someone says there. So whoever talks is
+    // in the list at once, and the tab list brings everyone else when the game starts.
+    private void lobbyTalk(String text, String msg) {
+        if (!match.waiting(services.clock().millis()) || ChatLines.isPrivate(msg) || ChatLines.hidesSender(text)) return;
+        String name = ChatLines.sender(msg);
+        if (name.isEmpty() || match.isPlayer(name) || name.equals(services.session().self()) || name.equals(services.session().listedAs())) return;
+        match.players.add(name);
+        services.hypixel().request(name, Hypixel.Priority.LOBBY);
+    }
+
     private void lobbyLine(String msg) {
-        // Only /who gives real names: pregame join lines are scrambled, so looking those up would mark everyone as nicked.
+        // Of the server's own lines only /who gives real names: pregame join lines are scrambled, so looking those up
+        // would mark everyone as nicked.
         var who = ChatLines.whoList(msg);
         Matcher quit = QUIT.matcher(msg);
         if (who.isPresent()) {
