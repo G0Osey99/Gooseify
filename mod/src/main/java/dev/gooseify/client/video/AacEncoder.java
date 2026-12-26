@@ -6,36 +6,38 @@ import java.util.List;
 
 /**
  * Encodes 48 kHz stereo sound as AAC-LC (ISO/IEC 14496-3). Each frame gets the bits it needs to keep its noise from being heard, and mostly
- * some more: up to 234 kbit/s.
+ * some more: up to 234 kbit/s in a clip. {@link AacDecoder} reads it back.
  */
-final class AacEncoder {
-    static final int RATE = 48_000, FRAME = 1024;
+public final class AacEncoder {
+    public static final int RATE = 48_000, FRAME = 1024;
     /** What a decoder needs to know first: AAC-LC, 48 kHz, two channels, frames of 1024. */
     static final byte[] CONFIG = {0x11, (byte) 0x90};
     /** The most a frame may take, in bits: 6144 for each channel. */
-    private static final int LIMIT = 2 * 6144;
+    static final int LIMIT = 2 * 6144;
     /** What one takes if that's enough to hide its noise: 5 kbit come to 234 kbit/s. */
     private static final int USUAL = 5000;
     /** Noise against what could be hidden: the least that's any use, and the steps it's tried in. */
     private static final double FINEST = 0.005, STEP = 1.5;
     /** The scale factor bands at 48 kHz, from JAAD's tables (public domain), up to 20 kHz: hardly anyone hears more. */
-    private static final int[] LONG = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 88, 96, 108, 120, 132, 144, 160, 176, 196, 216, 240, 264, 292,
+    static final int[] LONG = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 88, 96, 108, 120, 132, 144, 160, 176, 196, 216, 240, 264, 292,
             320, 352, 384, 416, 448, 480, 512, 544, 576, 608, 640, 672, 704, 736, 768, 800, 832, 864};
-    private static final int[] SHORT = {0, 4, 8, 12, 16, 20, 28, 36, 44, 56, 68, 80, 96, 112};
+    static final int[] SHORT = {0, 4, 8, 12, 16, 20, 28, 36, 44, 56, 68, 80, 96, 112};
     /** The kinds of frame. A start goes before short windows and a stop after them. */
-    private static final int ONLY_LONG = 0, START = 1, EIGHT_SHORT = 2, STOP = 3;
+    static final int ONLY_LONG = 0, START = 1, EIGHT_SHORT = 2, STOP = 3;
     /** By how much a sound must rise within 3 ms to be coded with short windows. */
     private static final double ATTACK = 10;
-    private static final double[] SINE = window(FRAME), SHORT_SINE = window(FRAME / 8);
+    static final double[] SINE = window(FRAME), SHORT_SINE = window(FRAME / 8);
 
     private final Mdct whole = new Mdct(FRAME), eighth = new Mdct(FRAME / 8);
     private final Hearing hearing = new Hearing(FRAME, LONG, RATE), shortHearing = new Hearing(FRAME / 8, SHORT, RATE);
     private final Channel[] channels = {new Channel(), new Channel()};
     private final List<byte[]> frames = new ArrayList<>();
+    /** How many bits a frame may take while its noise stays hidden, and how many if it can't. */
+    private final int usual, most;
     private final Bits out = new Bits(2048);
     private final double[] block = new double[2 * FRAME];
     private int filled;
-    private long samples;
+    private long samples, taken;
     private boolean started, attackNow, wasShort;
     private double ease = 1;
 
@@ -45,30 +47,56 @@ final class AacEncoder {
     private int each, used;
     private boolean[] middle = new boolean[0];
 
+    /** For a clip. */
+    AacEncoder() {
+        usual = USUAL;
+        most = LIMIT;
+    }
+
+    /** Takes about so many bits a second, 32,000 or more. Sound that can't hide its noise in that takes up to twice as many. */
+    public AacEncoder(int bitRate) {
+        if (bitRate < 32_000) throw new IllegalArgumentException("Can't encode at " + bitRate + " bit/s");
+        usual = (int) Math.min(LIMIT, (long) bitRate * FRAME / RATE);
+        most = Math.min(LIMIT, 2 * usual);
+    }
+
+    /** Takes the next encoded frame out, or gives null if there's none yet. For sound that goes on for long, instead of {@link #frames}. */
+    public byte[] next() {
+        if (frames.isEmpty()) return null;
+        taken++;
+        return frames.removeFirst();
+    }
+
+    /** Whether there's nothing but silence in a frame. Without a single band it's shorter than any other can be. */
+    public static boolean silent(byte[] frame) {
+        return frame.length <= 7;
+    }
+
     /** Encoded frames so far. The first one's sound is only complete with the second, so decoded sound starts a frame late. */
     List<byte[]> frames() {
         return frames;
     }
 
-    long samples() {
+    /** How many it has been given, for each ear. */
+    public long samples() {
         return samples;
     }
 
     /** Takes interleaved samples, left first. */
-    void add(short[] stereo, int length) {
+    public void add(short[] stereo, int length) {
         samples += length / 2;
         for (int i = 0; i + 1 < length; i += 2) put(stereo[i], stereo[i + 1]);
     }
 
     /** Makes it last for so many samples, with silence or by leaving off the end. */
-    void finish(long length) {
+    public void finish(long length) {
         while (samples < length) {
             samples++;
             put(0, 0);
         }
         int count = (int) ((length + FRAME - 1) / FRAME) + 1;
-        while (frames.size() < count) put(0, 0);
-        frames.subList(count, frames.size()).clear();
+        while (taken + frames.size() < count) put(0, 0);
+        frames.subList((int) Math.max(0, count - taken), frames.size()).clear();
     }
 
     private void put(double left, double right) {
@@ -100,17 +128,21 @@ final class AacEncoder {
         pairUp();
         for (Channel c : channels) c.powers();
         // Bits to spare go into less noise than need be, as sites encode the sound once more. Mostly it's as much as the last time.
-        // Short windows get twice as many, since a sudden sound needs them.
-        int usual = kind == EIGHT_SHORT ? 2 * USUAL : USUAL;
         byte[] frame = code(kind, ease);
-        while (frame.length * 8 > (ease < 1 ? usual : LIMIT)) frame = code(kind, ease *= STEP);
+        while (frame.length * 8 > room(kind, ease)) frame = code(kind, ease *= STEP);
         while (ease > FINEST) {
             byte[] finer = code(kind, ease / STEP);
-            if (finer.length * 8 > (ease / STEP < 1 ? usual : LIMIT)) break;
+            if (finer.length * 8 > room(kind, ease / STEP)) break;
             ease /= STEP;
             frame = finer;
         }
         return frame;
+    }
+
+    /** How many bits a frame may take. Short windows get twice as many, since a sudden sound needs them. */
+    private int room(int kind, double ease) {
+        int bits = ease < 1 ? usual : most;
+        return kind == EIGHT_SHORT ? Math.min(LIMIT, 2 * bits) : bits;
     }
 
     private byte[] code(int kind, double ease) {
