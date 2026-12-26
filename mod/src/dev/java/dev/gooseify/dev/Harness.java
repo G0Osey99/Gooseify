@@ -33,6 +33,7 @@ import dev.gooseify.core.stats.GameMode;
 import dev.gooseify.dev.mixin.MinecraftInvoker;
 import dev.gooseify.dev.mixin.ScreenInvoker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.sound.instance.SoundInstance;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.game.ChatScreen;
@@ -285,6 +286,8 @@ public final class Harness {
             case "silent" -> {
                 if (Sounds.heard(a[1]) > 0) say("CHECK FAILED: heard " + a[1]);
             }
+            // listen <file>, then listen end: every sound from now on, when it was and where from the ears
+            case "listen" -> Sounds.listen(a[1], OUT);
             // sound-file <name>: a short beep where the player's own sounds go
             case "sound-file" -> Sounds.beep(Config.folder().resolve("sounds").resolve(a[1]));
             // bad-sound <name>: a file there that isn't what its name says, and sound-gone <name>
@@ -710,6 +713,10 @@ public final class Harness {
     private static void hold(int key, boolean on) {
         KeyBinding.set(key, on);
         Key.test(on ? key : Key.NONE);
+    }
+
+    public static void heard(SoundInstance sound) {
+        Sounds.heard(sound);
     }
 
     public static void frame(Minecraft mc) {

@@ -15,6 +15,8 @@ import dev.gooseify.client.ui.ReplayScreen;
 import io.netty.channel.local.LocalAddress;
 import net.minecraft.block.Block;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.block.entity.EnderChestBlockEntity;
 import net.minecraft.block.state.BlockState;
 import net.minecraft.client.ClientPlayerInteractionManager;
 import net.minecraft.client.Minecraft;
@@ -35,8 +37,11 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.PacketFlow;
 import net.minecraft.client.network.handler.ClientPlayPacketHandler;
 import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.AddEntityS2CPacket;
 import net.minecraft.network.packet.s2c.play.AddPlayerS2CPacket;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.BlocksUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityDataS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityEquipmentS2CPacket;
@@ -153,6 +158,7 @@ public final class Playback {
     private final Map<UUID, PlayerInfo> known = new HashMap<>();
     private final Map<LivingEntity, Float> heads = new HashMap<>();
     private final Trails trails = new Trails();
+    private final Noise noise;
     private long last = System.nanoTime(), lastUpkeep = last;
     private int warnings;
 
@@ -174,6 +180,7 @@ public final class Playback {
         }
         length = Math.max(1, file.blocks().getLast().end());
         lens = new Lens(id);
+        noise = new Noise(world, lens, steps.told);
         debug = MC.options.debugEnabled;
         hidden = MC.options.hideGui;
         perspective = MC.options.perspective;
@@ -441,6 +448,7 @@ public final class Playback {
         // The world has just made each head's last way to look the one it has now. So this is a turn that takes a tick.
         heads.forEach((entity, yaw) -> entity.headYaw = entity.lastHeadYaw + MathHelper.wrapDegrees(yaw - entity.lastHeadYaw));
         heads.clear();
+        noise.tick();
         trails.add(world.getEntities());
         lens.copy(lens.target == id ? null : view(1));
         MC.gui.tick();
@@ -462,6 +470,7 @@ public final class Playback {
     /** One tick nobody sees: only what the server said. */
     private void skip() throws IOException {
         trails.clear();
+        noise.clear();
         records(true);
         heads.forEach((entity, yaw) -> entity.headYaw = entity.lastHeadYaw = yaw);
         heads.clear();
@@ -485,6 +494,8 @@ public final class Playback {
         before = until;
         until = Math.max(0, done * TICK - steps.shift());
         steps.others.after(before);
+        steps.told.after(before);
+        noise.begin(self, until, quiet || done == 0);
         while (waiting || track.next()) {
             waiting = track.time() > until;
             if (waiting) break;
@@ -525,6 +536,7 @@ public final class Playback {
 
     /** Takes away everything but the blocks. */
     private void empty() {
+        noise.clear();
         for (Entity entity : List.copyOf(world.getEntities())) {
             if (entity == MC.player) continue;
             world.updateBlockMiningProgress(entity.getNetworkId(), BlockPos.ORIGIN, -1);
@@ -535,6 +547,16 @@ public final class Playback {
         world.globalEntities.clear();
         heads.clear();
         trails.clear();
+        // Nobody says who has a chest open. One that stayed open wouldn't make a sound when it's opened again.
+        for (BlockEntity block : world.blockEntities) {
+            if (block instanceof ChestBlockEntity chest) {
+                chest.viewerCount = 0;
+                chest.animationProgress = chest.lastAnimationProgress = 0;
+            } else if (block instanceof EnderChestBlockEntity chest) {
+                chest.viewerCount = 0;
+                chest.animationProgress = chest.lastAnimationProgress = 0;
+            }
+        }
         ((WorldInvoker) world).gooseify$scoreboard(new Scoreboard());
         ((ClientPlayNetworkHandlerAccessor) handler).gooseify$onlinePlayers().clear();
         world.getData().setRaining(false);
@@ -665,8 +687,12 @@ public final class Playback {
                 if (head.getEntity(world) instanceof LivingEntity living && living != self) heads.put(living, head.getHeadYaw() * 360 / 256f);
                 return true;
             }
-            // Another game mode, the credits, and the demo's messages.
+            // An arrow of theirs that hit. The game would play it at the camera. Then another game mode, the credits, and the demo's messages.
             case GameEventS2CPacket event -> {
+                if (event.getEvent() == 6) {
+                    world.playSound(self.x, self.y + self.getEyeHeight(), self.z, "random.successful_hit", 0.18f, 0.45f, false);
+                    return true;
+                }
                 return event.getEvent() >= 3 && event.getEvent() <= 5;
             }
             case ChatMessageS2CPacket said -> {
@@ -679,6 +705,18 @@ public final class Playback {
             }
             case BlockEntityUpdateS2CPacket block -> {
                 changes.written(block.getPos());
+                return false;
+            }
+            case BlockUpdateS2CPacket block -> {
+                noise.change(block.getPos(), block.getBlockState());
+                return false;
+            }
+            case BlocksUpdateS2CPacket blocks -> {
+                for (var block : blocks.getUpdates()) noise.change(block.getBlockPos(), block.getBlockState());
+                return false;
+            }
+            case AddEntityS2CPacket made -> {
+                noise.appears(made);
                 return false;
             }
             case WorldChunkS2CPacket chunk -> {

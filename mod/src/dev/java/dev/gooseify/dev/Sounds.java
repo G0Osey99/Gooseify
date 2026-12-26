@@ -1,6 +1,9 @@
 package dev.gooseify.dev;
 
 import dev.gooseify.client.module.pvp.SoundFiles;
+import dev.gooseify.client.replay.Playback;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.sound.instance.SoundInstance;
 import paulscode.sound.Library;
 import paulscode.sound.Source;
 import paulscode.sound.SoundSystem;
@@ -10,11 +13,13 @@ import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -24,7 +29,33 @@ import java.util.TreeSet;
 final class Sounds {
     private static final Set<String> CHECKED = new HashSet<>();
 
+    private static StringBuilder lines;
+    private static String name;
+
     private Sounds() {
+    }
+
+    static void listen(String to, File folder) {
+        if (to.equals("end")) {
+            try {
+                Files.writeString(folder.toPath().resolve(name + ".csv"), lines);
+            } catch (IOException e) {
+                Harness.say("CHECK FAILED: " + e);
+            }
+            lines = null;
+            return;
+        }
+        name = to;
+        lines = new StringBuilder("time,sound,volume,pitch,right,up,ahead,x,y,z\n");
+    }
+
+    static void heard(SoundInstance sound) {
+        var ears = Minecraft.getInstance().player;
+        if (lines == null || ears == null) return;
+        double x = sound.getX() - ears.x, y = sound.getY() - ears.y - ears.getEyeHeight(), z = sound.getZ() - ears.z, turn = Math.toRadians(ears.yaw);
+        long time = Playback.on() ? Playback.now().time() : System.nanoTime() / 1_000_000;
+        lines.append(String.format(Locale.ROOT, "%d,%s,%.3f,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f%n", time, sound.getLocation().getPath(), sound.getVolume(), sound.getPitch(),
+                -x * Math.cos(turn) - z * Math.sin(turn), y, -x * Math.sin(turn) + z * Math.cos(turn), sound.getX(), sound.getY(), sound.getZ()));
     }
 
     private static Map<String, Source> sources() {

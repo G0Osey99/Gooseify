@@ -81,6 +81,10 @@ Then add a constant to the right list (`HudMods`, `PvpMods`); its order there is
   else's eyes that puts their crosshair beside whoever they hit. So `Sights` reads their moves ahead and has each turn end
   when the server said it did, and `Trails` draws everybody else where they were on that player's screen.
   `Trails.late` has the numbers, which were measured with two and three games playing each other over slow connections.
+- A server tells a player of a sound only within 16 blocks of them. So everywhere else `Noise` makes the sounds itself, out of
+  what a replay does have: steps, falls, being hurt, blocks placed and mined, bows, explosions, chests, eating. `Told` knows what the
+  server sent, so none is heard twice. A sound that only another player's own game got, like the ding of a kill, isn't in a
+  replay at all.
 - The mouse turns the camera like in the game, and `ReplayScreen` folds its controls away. While it looks through someone's
   eyes the mouse does nothing, and a movement key has to be held to leave, so nobody loses the view by accident.
 - What the viewer remembers (field of view, flying speed, what's shown) is in `Viewing`. It's kept in `client.json`, not in a
@@ -177,7 +181,7 @@ the way F2 does, and `screenshot-click Copy` clicks that word in the chat line i
 
 `busy <players>` sends players who run, swing and build, the way a server would. `replay` does things in a replay that's
 being watched (`Watching` lists them): `replay to 12000`, `replay around Duck`, `replay film 3000 9000 1 WIDE` and then
-`filmed`, which waits for the clip.
+`filmed`, which waits for the clip. `listen <file>` and `listen end` write down every sound, and where it was from the ears.
 
 `key` calls the open screen or the key bindings directly. To check a key that opens something, use `real-key N`, which
 goes the way a real press does: Minecraft gives the same press to the screen it just opened.
