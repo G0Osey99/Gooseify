@@ -69,12 +69,13 @@ final class Self {
         return out;
     }
 
-    /** Where they looked, or null if they didn't move. */
+    /** Where they looked, or null if they didn't move or it makes no sense. */
     static float[] look(byte[] step) {
         ByteBuffer from = ByteBuffer.wrap(step);
         int at = Short.BYTES + 3 * Double.BYTES;
         if (step.length < at + 2 * Float.BYTES || (from.getShort() & MOVED) == 0) return null;
-        return new float[]{from.getFloat(at), from.getFloat(at + Float.BYTES)};
+        float yaw = from.getFloat(at), pitch = from.getFloat(at + Float.BYTES);
+        return Float.isFinite(yaw) && Float.isFinite(pitch) ? new float[]{yaw, pitch} : null;
     }
 
     /** At once, if nothing is going to tick them there. */
@@ -83,6 +84,7 @@ final class Self {
         if ((what & MOVED) != 0) {
             double x = from.readDouble(), y = from.readDouble(), z = from.readDouble();
             float yaw = from.readFloat(), pitch = from.readFloat();
+            if (!Double.isFinite(x + y + z + yaw + pitch)) throw new IllegalArgumentException("They can't be there");
             if (atOnce) {
                 to.setPositionAndAngles(x, y, z, yaw, pitch);
                 to.lastYaw = to.headYaw = to.lastHeadYaw = yaw;

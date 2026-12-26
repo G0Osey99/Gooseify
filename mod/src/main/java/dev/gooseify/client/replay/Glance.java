@@ -14,15 +14,22 @@ record Glance(float bob, float tilt, float walked, float[] frames) {
     /** For each frame: how far it was from one tick to the next, yaw and pitch. */
     private static final int NUMBERS = 3, BYTES = 1 + 2 * Float.BYTES;
 
+    /** Throws if it makes no sense: a camera would never get over it. */
     static Glance read(ByteBuf from) {
-        float bob = from.readFloat(), tilt = from.readFloat(), walked = from.readFloat();
+        float bob = finite(from), tilt = finite(from), walked = finite(from);
         float[] frames = new float[from.readableBytes() / BYTES * NUMBERS];
         for (int i = 0; i < frames.length; i += NUMBERS) {
             frames[i] = from.readUnsignedByte() / 256f;
-            frames[i + 1] = from.readFloat();
-            frames[i + 2] = from.readFloat();
+            frames[i + 1] = finite(from);
+            frames[i + 2] = finite(from);
         }
         return new Glance(bob, tilt, walked, frames);
+    }
+
+    private static float finite(ByteBuf from) {
+        float number = from.readFloat();
+        if (!Float.isFinite(number)) throw new IllegalArgumentException("Not a number");
+        return number;
     }
 
     /** Where they looked this far from one tick, when it was here, to the next, when it was there. */

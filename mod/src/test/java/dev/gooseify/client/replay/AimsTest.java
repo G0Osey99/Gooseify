@@ -78,4 +78,17 @@ class AimsTest {
         }
         assertTrue(turned > 300, turned + " times");
     }
+
+    /** A ladder, a carpet and a fence: thinner than what's left out at the edges of a whole block. */
+    @Test
+    void thinBlocksCanBeAimedAtToo() {
+        Vec3d eye = new Vec3d(0.5, 1.62, 0.5);
+        for (Aims.Target thin : new Aims.Target[]{Aims.Target.whole(0, 1, 2.875, 1, 2, 3), Aims.Target.whole(0, 0, 2, 1, 0.0625, 3), Aims.Target.whole(0.375, 1, 2.375, 0.625, 2, 2.625)}) {
+            assertTrue(thin.x1() <= thin.x2() && thin.y1() <= thin.y2() && thin.z1() <= thin.z2(), thin.toString());
+            assertTrue(thin.away(eye) > 1 && thin.away(eye) < 3);
+            double[] turn = thin.turn(eye, 2, 30, NONE);
+            if (turn != null) assertTrue(thin.isHit(eye, 2 + turn[0], 30 + turn[1]));
+        }
+        assertEquals(new Aims.Target(0.15, 1.15, 2.15, 0.85, 1.85, 2.85), Aims.Target.whole(0, 1, 2, 1, 2, 3));
+    }
 }

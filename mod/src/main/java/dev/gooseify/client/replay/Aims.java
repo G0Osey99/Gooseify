@@ -28,9 +28,9 @@ final class Aims {
     private static final int AHEAD = 3;
     /** In degrees. More than that is missing only if it was someone else's doing. */
     private static final double MOST = 12;
-    /** In milliseconds between a swing and what it did. */
+    /** In milliseconds from a swing to the block it placed. A server says so a tick later. */
     private static final int SWING = 120;
-    /** The same, if there's no doubt of who it was. */
+    /** The same to a hit, either way. In a fight nearly everybody swings all the time, and only this tells whose it was. */
     private static final int TOGETHER = 15;
     /** From the eyes, in blocks: how far a player reaches a block, and another player who has moved on since. */
     private static final double REACH = 5.5, ARM = 4.5;
@@ -65,6 +65,16 @@ final class Aims {
                 case WEST -> new Target(x, y + in, z + in, x, y + 1 - in, z + 1 - in);
                 case EAST -> new Target(x + 1, y + in, z + in, x + 1, y + 1 - in, z + 1 - in);
             };
+        }
+
+        /** All of a block that fills this much. Many are thinner than what's left out at the edges. */
+        static Target whole(double x1, double y1, double z1, double x2, double y2, double z2) {
+            double x = inside(x1, x2), y = inside(y1, y2), z = inside(z1, z2);
+            return new Target(x1 + x, y1 + y, z1 + z, x2 - x, y2 - y, z2 - z);
+        }
+
+        private static double inside(double from, double to) {
+            return Math.clamp((to - from) / 3, 0, INSIDE);
         }
 
         double away(Vec3d eye) {
@@ -229,13 +239,13 @@ final class Aims {
             }
             case HURT -> {
                 Entity hurt = act.who == watched ? null : world.getEntity(act.who);
-                if (hurt != null && swung(act.time)) found.add(trails.seen(hurt, ahead));
+                if (hurt != null && swung(act.time - TOGETHER, act.time + TOGETHER)) found.add(trails.seen(hurt, ahead));
             }
             case BLOCK -> {
                 Block block = block(act.what), was = world.getBlockState(act.pos).getBlock();
                 if (block.getMaterial().isReplaceable()) {
                     if (mines(act)) found.add(whole(world, act.pos));
-                } else if (was.getMaterial().isReplaceable() && swung(act.time) && holds(who, block)) {
+                } else if (was.getMaterial().isReplaceable() && swung(act.time - SWING, act.time + TOGETHER) && holds(who, block)) {
                     for (Direction to : Direction.values()) {
                         BlockPos against = act.pos.offset(to);
                         if (isThere(world, against, act) && faces(eye, act.pos, to)) found.add(Target.side(against, to.getOpposite()));
@@ -259,13 +269,13 @@ final class Aims {
     private static Target whole(ClientWorld world, BlockPos pos) {
         Block block = world.getBlockState(pos).getBlock();
         block.updateShape(world, pos);
-        double x = pos.getX(), y = pos.getY(), z = pos.getZ(), in = INSIDE;
-        return new Target(x + block.getMinX() + in, y + block.getMinY() + in, z + block.getMinZ() + in, x + block.getMaxX() - in, y + block.getMaxY() - in, z + block.getMaxZ() - in);
+        double x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        return Target.whole(x + block.getMinX(), y + block.getMinY(), z + block.getMinZ(), x + block.getMaxX(), y + block.getMaxY(), z + block.getMaxZ());
     }
 
-    /** Whether they moved their arm at about this time. */
-    private boolean swung(int time) {
-        for (Act act : acts) if (act.kind == Kind.SWUNG && act.who == watched && Math.abs(act.time - time) <= SWING) return true;
+    /** Whether they moved their arm between these times. */
+    private boolean swung(int from, int to) {
+        for (Act act : acts) if (act.kind == Kind.SWUNG && act.who == watched && act.time >= from && act.time <= to) return true;
         return false;
     }
 
