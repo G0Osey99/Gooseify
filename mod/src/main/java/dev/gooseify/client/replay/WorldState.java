@@ -137,7 +137,7 @@ final class WorldState {
             if (entity != self && entity != Minecraft.getInstance().player && !entity.removed) entity(handler, entity);
         }
         try {
-            out.add(0, Packets.SELF, changes.changes(self));
+            out.add(0, Packets.SELF, changes.changes(self, false));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

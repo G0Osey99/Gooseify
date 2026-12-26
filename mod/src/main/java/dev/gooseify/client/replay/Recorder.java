@@ -15,8 +15,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.PlayerInfo;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.LoginS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -49,6 +52,10 @@ public final class Recorder {
 
     private static final PingReading PING = new PingReading();
     private static Self self = new Self();
+    private static Glance.Taker glances = new Glance.Taker();
+    /** Whether the player's game did something in this tick, and how deep it is in doing what they clicked. */
+    private static boolean did;
+    private static int acting;
     private static LiveGame.Tally before;
     private static boolean alive;
     private static int ticks;
@@ -132,6 +139,8 @@ public final class Recorder {
         PlayerInfo listed = handler.getOnlinePlayer(MC.player.getUuid());
         var who = listed == null ? MC.player.getGameProfile() : listed.getProfile();
         self = new Self();
+        glances = new Glance.Taker();
+        did = false;
         before = null;
         alive = true;
         worthwhile = false;
@@ -165,7 +174,10 @@ public final class Recorder {
 
     private static void follow(Recording recording) {
         try {
-            PacketByteBuf changes = self.changes(MC.player);
+            PacketByteBuf glance = glances.take(MC.player);
+            if (glance != null) recording.add(Packets.GLANCE, glance);
+            PacketByteBuf changes = self.changes(MC.player, did || glance != null);
+            did = false;
             if (changes != null) recording.add(Packets.SELF, changes);
         } catch (IOException | RuntimeException e) {
             broke(recording, e);
@@ -214,15 +226,34 @@ public final class Recorder {
         return true;
     }
 
-    /** What the player's own game did, which a server only tells everybody else. */
+    /** What the player's own game did, which a server only tells everybody else, or the player a moment later. */
     public static void own(Packet<?> packet) {
         Recording recording = current;
         if (recording == null || !recording.hasBegun() || Playback.on()) return;
         try {
-            recording.add(Packets.id(packet), Packets.bytes(packet));
+            PacketByteBuf body = Packets.buffer();
+            body.writeByte(Packets.id(packet));
+            packet.write(body);
+            recording.add(Packets.OWN, body);
+            did = true;
         } catch (IOException | RuntimeException e) {
             broke(recording, e);
         }
+    }
+
+    /** The game does what the player clicked, or is done with it. */
+    public static void acts(boolean begins) {
+        acting += begins ? 1 : -1;
+    }
+
+    /** A block in the player's own game is another one now. If it's by their hand they see it at once, and the server's word for it comes a whole ping later. */
+    public static void changed(World world, BlockPos pos) {
+        if (acting > 0 && running()) own(new BlockUpdateS2CPacket(world, pos));
+    }
+
+    /** The mouse has turned the player for a frame that's about to be drawn. */
+    public static void frame(float partial) {
+        if (running() && MC.player != null) glances.frame(partial, MC.player.yaw, MC.player.pitch);
     }
 
     // --- Starting and stopping ---

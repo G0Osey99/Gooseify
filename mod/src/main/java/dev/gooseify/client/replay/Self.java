@@ -20,8 +20,8 @@ final class Self {
     private boolean ground;
     private byte[] data = {};
 
-    /** Null if nothing did. */
-    PacketByteBuf changes(PlayerEntity player) throws IOException {
+    /** Null if nothing did, unless there has to be one for what belongs to this tick. */
+    PacketByteBuf changes(PlayerEntity player, boolean anyway) throws IOException {
         int what = 0;
         PacketByteBuf body = Packets.buffer();
         if (player.x != x || player.y != y || player.z != z || player.yaw != yaw || player.pitch != pitch || player.onGround != ground) {
@@ -48,7 +48,7 @@ final class Self {
             what |= ITEM << slot;
             body.writeItem(item);
         }
-        if ((what & ~GROUND) == 0) return null;
+        if ((what & ~GROUND) == 0 && !anyway) return null;
         PacketByteBuf all = Packets.buffer();
         all.writeShort(what);
         all.writeBytes(body);

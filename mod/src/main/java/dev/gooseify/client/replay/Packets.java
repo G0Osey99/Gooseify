@@ -16,6 +16,8 @@ final class Packets {
     static final int START = 100;
     /** What changed about the player who recorded it. The server never tells anyone about themself. */
     static final int SELF = 101;
+    /** A packet the player's own game made up: what it did by itself, which a server says later or only to the others. And what their screen showed. Both are about the {@link #SELF} that follows. */
+    static final int OWN = 102, GLANCE = 103;
 
     private static final boolean[] KEPT = new boolean[128];
 

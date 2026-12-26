@@ -142,6 +142,7 @@ public final class Harness {
         if (SCRIPT.isEmpty()) return;
         Busy.tick(mc);
         Duel.tick(mc);
+        Bridge.tick(mc);
         if (System.nanoTime() > DEADLINE) {
             say("TIMEOUT at: " + SCRIPT.peek());
             SCRIPT.clear();
@@ -262,6 +263,9 @@ public final class Harness {
             // duel <player or off>: fights them. aim <file> <player>, then aim end: how well a replay's camera is aimed at them
             case "duel" -> Duel.start(mc, a[1]);
             case "aim" -> Duel.aim(a[1], a.length > 2 ? a[2] : "");
+            // bridging <yaw or off>: builds a bridge backwards. crosshair <file> <player> <x> <y> <z> <dx> <dz> <blocks>, then crosshair end: where theirs is
+            case "bridging" -> Bridge.start(mc, a[1]);
+            case "crosshair" -> Bridge.watch(a);
             // busy <players>: they run, swing and build around you until you leave
             case "busy" -> Busy.start(mc, Integer.parseInt(a[1]));
             case "unlist" -> FakeHypixel.unlist(mc, a[1]);
@@ -725,6 +729,7 @@ public final class Harness {
         Labels.frame();
         Trace.frame(mc);
         Duel.frame(mc);
+        Bridge.frame(mc);
         long now = System.nanoTime();
         if (fpsLabel != null) {
             // By the clock, so every run sees the same view at the same moment however fast it draws.

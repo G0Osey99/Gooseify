@@ -18,6 +18,12 @@ final class Sights {
     private static final int STEP = 150;
     /** Two so close together were held up on the way. */
     private static final int TOGETHER = 40;
+    /** A server cuts off what's less than a step of an angle, and of a place: on the whole, half a step is missing. */
+    private static final float HALF_ANGLE = 180 / 256f;
+    private static final double HALF_PLACE = 1 / 64.0;
+    private static final int TICK = 50;
+    /** In milliseconds: how far from a tick the server's may be before it's the next one's, and how much that changes in a tick. */
+    private static final int SLACK = 8, GLIDE = 2;
     /** In blocks. Nobody walks that far in one step. */
     private static final double JUMP = 8;
 
@@ -41,7 +47,7 @@ final class Sights {
         /** Whether it was too far to walk, or from where nobody knows. */
         boolean moved(int time, boolean jump) {
             Point last = places.isEmpty() ? null : places.getLast();
-            double a = x / 32.0, b = y / 32.0, c = z / 32.0;
+            double a = x / 32.0 + HALF_PLACE, b = y / 32.0, c = z / 32.0 + HALF_PLACE;
             if (last == null || !(Math.abs(a - last.a) + Math.abs(b - last.b) + Math.abs(c - last.c) <= JUMP)) jump = true;
             add(places, new Point(time, a, b, c, jump));
             return jump;
@@ -58,6 +64,12 @@ final class Sights {
             add(looks, new Point(time, from + MathHelper.wrapDegrees((float) (yaw - from)), pitch, 0, jump));
         }
 
+        /** A server also says how far a head turned, by itself, and has that a tick later than the look. */
+        void faced(int time, float yaw) {
+            Point last = looks.getLast();
+            if (time - last.time >= TOGETHER) turned(time, yaw, (float) last.b, false);
+        }
+
         private static void add(List<Point> line, Point point) {
             Point last = line.isEmpty() ? null : line.getLast();
             if (last != null && point.time - last.time < TOGETHER) {
@@ -69,10 +81,16 @@ final class Sights {
     }
 
     private final Map<Integer, Player> players = new HashMap<>();
+    /** When in a tick of 50 ms the server said something, as a hand on a clock that points to the middle of all those times. */
+    private double beatX, beatY;
+    private int heard;
+    private double beat = TICK / 2.0;
+    private boolean found;
 
-    /** A record that's yet to be played. How far a head turned is left out: a server has that a tick later than the look. */
+    /** A record that's yet to be played. */
     void read(int type, int time, byte[] bytes, int from, int size) {
-        if (type != 0x01 && type != 0x0C && type != 0x13 && type != 0x1B && (type < 0x15 || type > 0x18)) return;
+        if (type != 0x01 && type != 0x0C && type != 0x13 && type != 0x19 && type != 0x1B && (type < 0x15 || type > 0x18)) return;
+        if (type >= 0x15 && type <= 0x19) beats(time);
         PacketByteBuf body = Packets.wrap(bytes, from, size);
         // Another server, which has its own numbers for everyone.
         if (type == 0x01) {
@@ -110,6 +128,10 @@ final class Sights {
         }
         Player player = players.get(id);
         if (player == null) return;
+        if (type == 0x19) {
+            player.faced(time - TICK, angle(body));
+            return;
+        }
         if (type == 0x18) {
             player.x = body.readInt();
             player.y = body.readInt();
@@ -124,14 +146,15 @@ final class Sights {
     }
 
     private static float angle(PacketByteBuf body) {
-        return body.readByte() * 360 / 256f;
+        return body.readByte() * 360 / 256f + HALF_ANGLE;
     }
 
     /** Forgets what was over before this time. */
     void after(double time) {
         players.values().removeIf(player -> player.gone < time);
         for (Player player : players.values()) {
-            trim(player.places, time);
+            // They're drawn up to a tick late.
+            trim(player.places, time - 2 * TICK);
             trim(player.looks, time);
         }
     }
@@ -142,12 +165,56 @@ final class Sights {
         if (gone > 0) line.subList(0, gone).clear();
     }
 
-    /** Null for anyone who isn't a player, or isn't here yet. */
+    /** Whether the server said anything new of where they look, after one time and up to another. */
+    boolean turned(int id, double after, double to) {
+        Player player = players.get(id);
+        if (player == null) return true;
+        for (Point look : player.looks) if (look.time > after + beat && look.time <= to + beat) return true;
+        return false;
+    }
+
+    /** Everything that moved in one of the server's ticks is said at once. */
+    private void beats(int time) {
+        if (time == heard) return;
+        heard = time;
+        double angle = Math.toRadians(time % TICK * 360.0 / TICK);
+        beatX = beatX * 0.95 + Math.cos(angle);
+        beatY = beatY * 0.95 + Math.sin(angle);
+    }
+
+    /** Once a tick: how long after it begins the server's own ticks come. */
+    void tick(double before) {
+        if (Math.hypot(beatX, beatY) < 1e-3) return;
+        double is = Math.toDegrees(Math.atan2(beatY, beatX)) * TICK / 360 - before;
+        // Whichever of the server's ticks is nearest to the one it was: a little before the replay's own is as good.
+        double off = Math.IEEEremainder(is - beat, TICK);
+        if (beat + off < -SLACK) off += TICK;
+        if (beat + off > TICK + SLACK) off -= TICK;
+        beat += found ? Math.clamp(off, -GLIDE, GLIDE) : off;
+        found = true;
+    }
+
+    /** After a jump to another time. */
+    void clear() {
+        found = false;
+        beat = TICK / 2.0;
+    }
+
+    /** In milliseconds, as {@link #tick} found it. */
+    double beat() {
+        return beat;
+    }
+
+    /**
+     * What they had on their screen when the replay is at a time. Null for anyone who isn't a player, or isn't here yet.
+     * What a server passes on in a tick is what they did in one of theirs. The look they did it with is said with it. But
+     * where they are is said as of the end of that tick, and their game draws the way there only in the next.
+     */
     View at(int id, double time) {
         Player player = players.get(id);
-        if (player == null || player.places.getFirst().time > time) return null;
-        double[] place = at(player.places, time), look = at(player.looks, time);
-        return new View(place[0], place[1], place[2], (float) look[0], (float) look[1]);
+        if (player == null || player.places.getFirst().time > time + beat) return null;
+        double[] place = at(player.places, Math.max(player.places.getFirst().time, time + beat - TICK)), look = at(player.looks, time + beat);
+        return new View(place[0], place[1], place[2], (float) look[0], (float) Math.clamp(look[1], -90, 90));
     }
 
     private static double[] at(List<Point> line, double time) {

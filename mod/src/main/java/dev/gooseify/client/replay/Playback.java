@@ -89,7 +89,7 @@ public final class Playback {
     private static Playback now;
 
     /** Somewhere to go back to: everything but the blocks, and how many of their changes there had been. */
-    private record Place(int tick, Track.Spot spot, Steps.Mark steps, int changes, int lines, byte[] state, int length) {
+    private record Place(int tick, Track.Spot spot, Steps.Mark steps, Glance glance, int changes, int lines, byte[] state, int length) {
     }
 
     private record Line(int tick, Text text) {
@@ -147,6 +147,8 @@ public final class Playback {
     private boolean waiting;
     /** What had come by the last tick and the one before, in milliseconds of the recording. */
     private double until, before;
+    /** The last their screen showed, or null in a replay that doesn't say. */
+    private Glance glance;
     /** The rest of the file can't be read, so this is as far as it goes. */
     private boolean broken;
     /** Nothing makes a sound or a particle while it jumps. */
@@ -158,6 +160,7 @@ public final class Playback {
     private final Map<UUID, PlayerInfo> known = new HashMap<>();
     private final Map<LivingEntity, Float> heads = new HashMap<>();
     private final Trails trails = new Trails();
+    private final Pings pings = new Pings();
     private final Noise noise;
     private long last = System.nanoTime(), lastUpkeep = last;
     private int warnings;
@@ -369,7 +372,10 @@ public final class Playback {
 
     /** Where whoever is watched is and looks, this far from a tick to the next, or null if the game knows best. */
     private Sights.View view(float partial) {
-        if (lens.target != id) return steps.others.at(lens.target, before + (until - before) * partial);
+        if (lens.target != id) {
+            Sights.View said = steps.others.at(lens.target, before + (until - before) * partial);
+            return said == null || !steps.aims.isFor(lens.target) ? said : steps.aims.correct(said, partial);
+        }
         Steps.Look look = steps.look(done - 1, partial);
         return look == null ? null : new Sights.View(Double.NaN, 0, 0, look.yaw(), look.pitch());
     }
@@ -377,9 +383,16 @@ public final class Playback {
     /** Through someone else's eyes, everything is where it was on their screen. */
     private void asTheySawIt() {
         if (!lens.throughEyes() || lens.target == id) return;
-        int theirs = lens.watched() instanceof PlayerEntity player ? ping(player.getUuid()) : -1, own = ping(who.getId());
-        if (own <= 1) own = replay.info().ping;
-        trails.show(lens.watched(), self, Trails.late(theirs, own, true), Trails.late(theirs, own, false));
+        UUID watched = lens.watched().getUuid();
+        float more = (float) (pings.of(watched, ping(watched) > 1) / TICK);
+        trails.show(lens.watched(), self, late(watched, true) + more, late(watched, false) + more);
+    }
+
+    /** How many ticks later than in the recording they're thought to have seen someone. */
+    private float late(UUID watched, boolean seesRecorder) {
+        int own = ping(who.getId());
+        // Their look is drawn that much further on than what the replay has got to.
+        return Trails.late(ping(watched), own <= 1 ? replay.info().ping : own, seesRecorder) - (float) (steps.others.beat() / TICK);
     }
 
     /** What the server said, or -1. */
@@ -450,7 +463,9 @@ public final class Playback {
         heads.clear();
         noise.tick();
         trails.add(world.getEntities());
-        lens.copy(lens.target == id ? null : view(1));
+        steps.aims.hits(world, steps.others, trails, pings, before, until, (player, seen) -> late(player.getUuid(), Trails.isRecorder(seen, self)));
+        if (lens.throughEyes() && lens.target != id) steps.aims.tick(world, lens.watched(), steps.others, trails, until);
+        lens.copy(lens.target == id ? null : view(1), lens.target == id ? glance : null);
         MC.gui.tick();
         HudMods.SCOREBOARD.tick();
         HudMods.BOSS_BAR.tick();
@@ -471,6 +486,8 @@ public final class Playback {
     private void skip() throws IOException {
         trails.clear();
         noise.clear();
+        steps.aims.clear();
+        steps.others.clear();
         records(true);
         heads.forEach((entity, yaw) -> entity.headYaw = entity.lastHeadYaw = yaw);
         heads.clear();
@@ -482,7 +499,7 @@ public final class Playback {
     private void after() {
         if (places.isEmpty() || done - places.getLast().tick >= EVERY) {
             Records state = WorldState.withoutBlocks(handler, world, self, who);
-            places.add(new Place(done, spot(), steps.mark(), changes.size(), lines.size(), Arrays.copyOf(state.bytes, state.length), state.length));
+            places.add(new Place(done, spot(), steps.mark(), glance, changes.size(), lines.size(), Arrays.copyOf(state.bytes, state.length), state.length));
         }
         done++;
     }
@@ -494,14 +511,35 @@ public final class Playback {
         before = until;
         until = Math.max(0, done * TICK - steps.shift());
         steps.others.after(before);
+        steps.others.tick(before);
         steps.told.after(before);
+        steps.aims.after(before);
         noise.begin(self, until, quiet || done == 0);
+        List<Steps.Step> theirs = steps.take(done);
+        // Their own game's doing comes first. If the server disagreed, it said so after that.
+        for (Steps.Step step : theirs) own(step.own());
+        // What had come before their game's tick was in it. For anyone else's eyes the server's own beat matters more.
+        double by = theirs.isEmpty() || lens.target != id ? until : Math.clamp(theirs.getLast().time(), until - TICK / 2.0, until + TICK / 2.0);
         while (waiting || track.next()) {
-            waiting = track.time() > until;
+            waiting = track.time() > by;
             if (waiting) break;
-            if (track.type() != Packets.SELF) apply(track.type(), track.bytes(), track.from(), track.size(), skipping);
+            if (track.type() < Packets.SELF) apply(track.type(), track.bytes(), track.from(), track.size(), skipping);
         }
-        for (byte[] step; (step = steps.take(done)) != null; ) apply(Packets.SELF, step, 0, step.length, skipping);
+        for (Steps.Step step : theirs) {
+            apply(Packets.SELF, step.body(), 0, step.body().length, skipping);
+            if (step.glance() != null) glance = step.glance();
+        }
+    }
+
+    private void own(List<byte[]> packets) {
+        for (byte[] bytes : packets) {
+            try {
+                Packet<ClientPlayPacketHandler> packet = Packets.read(bytes[0], Packets.wrap(bytes, 1, bytes.length - 1));
+                if (packet != null) packet.handle(handler);
+            } catch (IOException | RuntimeException e) {
+                warn(bytes[0], e);
+            }
+        }
     }
 
     // --- Going back ---
@@ -528,6 +566,7 @@ public final class Playback {
         }
         track.to(place.spot);
         steps.back(place.steps);
+        glance = place.glance;
         waiting = broken = false;
         // That tick again, but nothing the server said is left of it. Until then nobody has a place they came from.
         done = place.tick;
@@ -547,6 +586,8 @@ public final class Playback {
         world.globalEntities.clear();
         heads.clear();
         trails.clear();
+        steps.aims.clear();
+        steps.others.clear();
         // Nobody says who has a chest open. One that stayed open wouldn't make a sound when it's opened again.
         for (BlockEntity block : world.blockEntities) {
             if (block instanceof ChestBlockEntity chest) {
@@ -661,8 +702,12 @@ public final class Playback {
             // The server takes its own characters off the list of players soon after, and their skins with it.
             else if (packet instanceof AddPlayerS2CPacket player && world.getEntity(player.getId()) instanceof ClientPlayerEntity made) made.hasInfo();
         } catch (IOException | RuntimeException e) {
-            if (warnings++ < 5) Gooseify.LOG.warn("Can't play a record of type {}", type, e);
+            warn(type, e);
         }
+    }
+
+    private void warn(int type, Exception e) {
+        if (warnings++ < 5) Gooseify.LOG.warn("Can't play a record of type {}", type, e);
     }
 
     /** Takes a packet out of the game's hands: for what it means elsewhere, or what's done another way here. */

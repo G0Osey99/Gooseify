@@ -16,7 +16,7 @@ import java.util.Map;
  */
 final class Trails {
     /** Ticks that are kept, the present one with them. */
-    static final int KEPT = 16;
+    static final int KEPT = 24;
     /**
      * In milliseconds, on top of the ping: how much later than in the recording a player saw the others, and whoever
      * recorded it. Measured with three games on one server. The first is the server's: it passes moves on every other
@@ -26,7 +26,11 @@ final class Trails {
     private static final int OTHERS = 80, RECORDER = 225;
     /** The ping of someone it isn't known of. Hypixel says 1 for everyone. */
     private static final int USUAL = 50, SLOWEST = 300;
-    private static final int NUMBERS = 26;
+    private static final int NUMBERS = 26, FIRST_ANGLE = 9, LAST_ANGLE = 16;
+    /** In ticks a tick. */
+    private static final float GLIDE = 0.04f;
+    /** In blocks. Whoever goes that far in a tick wasn't seen on the way. */
+    private static final double JUMP = 4;
 
     private static final class Trail {
         final double[][] places = new double[KEPT][NUMBERS];
@@ -36,10 +40,12 @@ final class Trails {
     }
 
     private final Map<Entity, Trail> trails = new IdentityHashMap<>();
+    private final double[] between = new double[NUMBERS];
     private int tick;
     private boolean shown;
-    private Entity through;
-    private int recorderLate, othersLate;
+    private Entity through, recorder;
+    /** In ticks: now, and where that's going. */
+    private float recorderLate, othersLate, recorderIs, othersAre;
 
     /** How many ticks later than in the recording a player saw another, by how long the server took to answer them. */
     static float late(int watcher, int recorder, boolean seesRecorder) {
@@ -47,9 +53,9 @@ final class Trails {
         return Math.min(KEPT - 1, late / (float) Playback.TICK);
     }
 
-    /** As it was, unless that's clearly wrong by now: everyone hops when it changes. */
-    static int steady(int was, float late) {
-        return Math.abs(late - was) < 0.8f ? was : Math.round(late);
+    /** A little on from what it was, once a tick. Everyone would hop if it changed at once. */
+    static float glide(float was, float late) {
+        return was + Math.clamp(late - was, -GLIDE, GLIDE);
     }
 
     private static int ping(int known) {
@@ -59,6 +65,8 @@ final class Trails {
     /** After each tick of the world. */
     void add(Iterable<Entity> entities) {
         tick++;
+        recorderLate = glide(recorderLate, recorderIs);
+        othersLate = glide(othersLate, othersAre);
         for (Entity entity : entities) {
             if (entity == Minecraft.getInstance().player) continue;
             Trail trail = trails.computeIfAbsent(entity, each -> new Trail());
@@ -79,19 +87,65 @@ final class Trails {
     void show(Entity watched, Entity recorder, float recorderIs, float othersAre) {
         present();
         shown = true;
-        recorderLate = watched == through ? steady(recorderLate, recorderIs) : Math.round(recorderIs);
-        othersLate = watched == through ? steady(othersLate, othersAre) : Math.round(othersAre);
+        this.recorderIs = recorderIs = Math.max(0, recorderIs);
+        this.othersAre = othersAre = Math.max(0, othersAre);
+        if (watched != through) {
+            recorderLate = recorderIs;
+            othersLate = othersAre;
+        }
         through = watched;
+        this.recorder = recorder;
         trails.forEach((entity, trail) -> {
             // What they ride goes with them.
             if (entity == watched || entity == watched.vehicle) return;
             read(entity, trail.present);
             trail.shape = entity.getShape();
-            // On a horse the recorder is where the server says the horse is, like everyone else.
-            int late = Math.min(entity == recorder && recorder.vehicle == null ? recorderLate : othersLate, trail.count - 1);
-            write(entity, trail.places[Math.floorMod(tick - late, KEPT)]);
+            write(entity, at(trail, late(entity)));
             entity.setShape(trail.shape.moved(entity.x - trail.present[0], entity.y - trail.present[1], entity.z - trail.present[2]));
         });
+    }
+
+    /** The middle of someone's body as the one who's watched will see it, so many ticks from now. That's in the past already, if they see it late enough. */
+    Aims.Target seen(Entity entity, int ahead) {
+        Trail trail = trails.get(entity);
+        if (trail == null) return null;
+        float late = late(entity) - ahead;
+        // A tick is drawn from where they were before it.
+        double[] at = at(trail, Math.max(0, late));
+        int from = late < 0 ? 0 : 3;
+        double wide = entity.width / 2 * 0.7, tall = entity.height;
+        return new Aims.Target(at[from] - wide, at[from + 1] + tall * 0.1, at[from + 2] - wide, at[from] + wide, at[from + 1] + tall * 0.95, at[from + 2] + wide);
+    }
+
+    private float late(Entity entity) {
+        return isRecorder(entity, recorder) ? recorderLate : othersLate;
+    }
+
+    /** On a horse the recorder is where the server says the horse is, like everyone else. */
+    static boolean isRecorder(Entity entity, Entity recorder) {
+        return entity == recorder && entity.vehicle == null;
+    }
+
+    /** As {@link #read} has it, so many ticks ago, or null if nobody knows. Only until the next one is asked for. */
+    double[] ago(Entity entity, float late) {
+        Trail trail = trails.get(entity);
+        return trail == null ? null : at(trail, Math.max(0, late));
+    }
+
+    /** What it was so many ticks ago, or as long ago as it's known. */
+    private double[] at(Trail trail, float late) {
+        late = Math.min(late, trail.count - 1);
+        int ago = (int) late;
+        double part = late - ago;
+        double[] after = trail.places[Math.floorMod(tick - ago, KEPT)];
+        if (part == 0) return after;
+        double[] before = trail.places[Math.floorMod(tick - ago - 1, KEPT)];
+        if (Math.abs(before[0] - after[0]) + Math.abs(before[1] - after[1]) + Math.abs(before[2] - after[2]) > JUMP) return after;
+        for (int i = 0; i < NUMBERS; i++) {
+            double back = before[i] - after[i];
+            between[i] = after[i] + part * (i >= FIRST_ANGLE && i <= LAST_ANGLE ? Math.IEEEremainder(back, 360) : back);
+        }
+        return between;
     }
 
     /** Puts everything back where it is. */

@@ -100,7 +100,7 @@ class StepsTest {
             List<Float> yaws = new ArrayList<>();
             for (int tick = 0; tick < 100; tick++) {
                 steps.to(tick);
-                while (steps.take(tick) != null) ;
+                steps.take(tick);
                 if (tick < 5) continue;
                 for (int part = 0; part < 10; part++) yaws.add(steps.look(tick, part / 10f).yaw());
             }
@@ -117,15 +117,15 @@ class StepsTest {
             List<Steps.Look> looks = new ArrayList<>(), looksAgain = new ArrayList<>();
             for (int tick = 0; tick < 400; tick++) {
                 steps.to(tick);
-                for (byte[] step; (step = steps.take(tick)) != null; ) if (tick > 50) first.add(step);
+                for (Steps.Step step : steps.take(tick)) if (tick > 50) first.add(step.body());
                 if (tick > 50) looks.add(steps.look(tick, 0.3f));
                 if (tick == 50) mark = steps.mark();
             }
-            assertNull(steps.take(1000));
+            assertTrue(steps.take(1000).isEmpty());
             steps.back(mark);
             for (int tick = 51; tick < 400; tick++) {
                 steps.to(tick);
-                for (byte[] step; (step = steps.take(tick)) != null; ) again.add(step);
+                for (Steps.Step step : steps.take(tick)) again.add(step.body());
                 looksAgain.add(steps.look(tick, 0.3f));
             }
             assertTrue(first.size() > 200);
@@ -143,6 +143,109 @@ class StepsTest {
             float value = Steps.curve(0, 0, 90, 90, at);
             assertTrue(value >= 0 && value <= 90);
             assertEquals(10 + 10 * at, Steps.curve(0, 10, 20, 30, at), 1e-3);
+        }
+    }
+
+    private ReplayFile written(Records records) throws IOException {
+        Path path = folder.resolve("written" + ReplayFile.EXTENSION);
+        try (ReplayFile file = ReplayFile.create(path, new ReplayInfo())) {
+            file.add(records.bytes, records.length, 0, 10_000);
+        }
+        return ReplayFile.open(path);
+    }
+
+    /** What the mouse did between two ticks is seen as it was, not guessed. */
+    @Test
+    void theViewIsWhereEachFrameHadIt() throws IOException {
+        Records records = new Records(16);
+        Glance.Taker taker = new Glance.Taker();
+        Random random = new Random(3);
+        records.add(0, Packets.SELF, step(0, 0));
+        float[][][] frames = new float[100][6][];
+        for (int i = 0; i < 100; i++) {
+            float yaw = 0, pitch = 0;
+            for (int frame = 0; frame < 6; frame++) {
+                float part = (frame * 40 + random.nextInt(40)) / 256f;
+                yaw = 170 + random.nextFloat() * 20;
+                pitch = random.nextFloat() * 60;
+                taker.frame(part, yaw, pitch);
+                frames[i][frame] = new float[]{part, yaw, pitch};
+            }
+            records.add(i == 0 ? 1000 : 50, Packets.GLANCE, taker.take(yaw, pitch, 0.1f, 0, i));
+            records.add(0, Packets.SELF, step(yaw, pitch));
+        }
+        try (ReplayFile file = written(records)) {
+            Steps steps = new Steps(file);
+            int first = -1, seen = 0;
+            for (int tick = 0; tick < 130; tick++) {
+                steps.to(tick);
+                for (Steps.Step step : steps.take(tick)) {
+                    if (step.glance() == null) continue;
+                    if (first < 0) first = tick;
+                    int i = tick - first;
+                    assertEquals(i, step.glance().walked());
+                    // Frames that are almost one are only written once.
+                    float before = -1;
+                    for (float[] frame : frames[i]) {
+                        if (frame[0] - before < 1 / 28f) continue;
+                        before = frame[0];
+                        Steps.Look look = steps.look(tick - 1, frame[0]);
+                        assertEquals(frame[1], look.yaw(), 1e-3);
+                        assertEquals(frame[2], look.pitch(), 1e-3);
+                        seen++;
+                    }
+                }
+            }
+            assertTrue(seen > 500, seen + " frames");
+        }
+    }
+
+    @Test
+    void aMouseThatRestsTakesNoRoom() {
+        Glance.Taker taker = new Glance.Taker();
+        for (int frame = 0; frame < 20; frame++) taker.frame(frame / 20f, 30, 10);
+        assertEquals(3 * Float.BYTES, taker.take(30, 10, 0, 0, 5).readableBytes() - 2 * 9, "the way there from nowhere");
+        for (int frame = 0; frame < 20; frame++) taker.frame(frame / 20f, 30, 10);
+        assertNull(taker.take(30, 10, 0, 0, 5));
+        // It still says so if only the steps rock the view.
+        for (int frame = 0; frame < 20; frame++) taker.frame(frame / 20f, 30, 10);
+        assertEquals(0, Glance.read(taker.take(30, 10, 0.1f, 0, 6)).frames().length);
+        // A flick there and back ends where it began, and was still one.
+        taker.frame(0.2f, 30, 10);
+        taker.frame(0.5f, 60, 10);
+        taker.frame(0.8f, 30, 10);
+        assertEquals(9, Glance.read(taker.take(30, 10, 0.1f, 0, 6)).frames().length);
+    }
+
+    /** A block they placed belongs to the tick they placed it in, whenever the disk or the network got its turn. */
+    @Test
+    void theirOwnGameKeepsToTheirTicks() throws IOException {
+        Records records = new Records(16);
+        records.add(0, Packets.SELF, step(0, 0));
+        for (int i = 1; i <= 60; i++) {
+            records.add(i == 1 ? 1000 : 45, Packets.OWN, Unpooled.buffer().writeByte(0x23).writeInt(i));
+            records.add(3, 0x03, Unpooled.buffer().writeLong(i));
+            records.add(2, Packets.SELF, step(i, 0));
+        }
+        try (ReplayFile file = written(records)) {
+            Steps steps = new Steps(file);
+            Steps.Mark mark = null;
+            for (int round = 0; round < 2; round++) {
+                int seen = 0;
+                for (int tick = round == 0 ? 0 : 41; tick < 100; tick++) {
+                    steps.to(tick);
+                    for (Steps.Step step : steps.take(tick)) {
+                        float yaw = Self.look(step.body())[0];
+                        if (yaw == 0) continue;
+                        assertEquals(1, step.own().size());
+                        assertEquals((int) yaw, Unpooled.wrappedBuffer(step.own().getFirst()).getInt(1));
+                        seen++;
+                    }
+                    if (tick == 40 && round == 0) mark = steps.mark();
+                }
+                assertEquals(round == 0 ? 60 : 39, seen, 2);
+                steps.back(mark);
+            }
         }
     }
 }

@@ -171,8 +171,8 @@ public final class Lens {
         return Math.max(0.3, least);
     }
 
-    /** Once a tick: the arm, the item and the way they walk of whoever it looks through, or none of it. Known as for place. */
-    void copy(Sights.View known) {
+    /** Once a tick: the arm, the item and the way they walk of whoever it looks through, or none of it. Known as for place. Glance is how their steps rocked the view, if that was written down. */
+    void copy(Sights.View known, Glance glance) {
         LocalClientPlayerEntity player = MC.player;
         LivingEntity from = throughEyes() ? watched() : null;
         PlayerEntityAccessor using = (PlayerEntityAccessor) player;
@@ -204,9 +204,17 @@ public final class Lens {
         // What Minecraft works out from its own player's speed. Of others it only knows where they are.
         double across = Math.hypot(from.x - from.prevX, from.z - from.prevZ), up = from.y - from.prevY;
         if (across > 4) across = 0;
-        player.walkDistance += (float) (across * 0.6);
-        player.bob += ((from.onGround ? (float) Math.min(0.1, across * 0.546) : 0) - player.bob) * 0.4f;
-        player.tilt += ((from.onGround ? 0 : (float) Math.atan(-up * 0.2) * 15) - player.tilt) * 0.8f;
+        if (glance != null) {
+            player.walkDistance = glance.walked();
+            // After a jump to another time, or from someone else.
+            if (Math.abs(player.walkDistance - player.lastWalkDistance) > 2) player.lastWalkDistance = player.walkDistance;
+            player.bob = glance.bob();
+            player.tilt = glance.tilt();
+        } else {
+            player.walkDistance += (float) (across * 0.6);
+            player.bob += ((from.onGround ? (float) Math.min(0.1, across * 0.546) : 0) - player.bob) * 0.4f;
+            player.tilt += ((from.onGround ? 0 : (float) Math.atan(-up * 0.2) * 15) - player.tilt) * 0.8f;
+        }
         float yaw = known == null ? from.yaw : from.yaw + near(known.yaw() - from.yaw), pitch = known == null ? from.pitch : known.pitch();
         player.easedYaw = yaw - near(yaw - player.easedYaw) * 0.5f;
         player.lastEasedYaw = player.easedYaw - near(player.easedYaw - player.lastEasedYaw);

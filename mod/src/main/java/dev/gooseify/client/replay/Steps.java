@@ -1,29 +1,35 @@
 package dev.gooseify.client.replay;
 
+import io.netty.buffer.Unpooled;
 import net.minecraft.util.math.MathHelper;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /** What the player who recorded did, tick by tick, and where they'll be looking next. It reads a little ahead of the rest. */
 final class Steps {
-    private record Move(int time, byte[] body) {
+    /** With what their own game did in that tick, and what their screen showed on the way to it, or null. */
+    private record Move(int time, byte[] body, List<byte[]> own, Glance glance) {
     }
 
-    private record Step(int tick, double shift, byte[] body) {
+    /** The number of a packet is the first byte of what their own game did. */
+    record Step(int tick, int time, double shift, byte[] body, List<byte[]> own, Glance glance) {
     }
 
-    record Look(int tick, float yaw, float pitch) {
+    /** Frames are how the mouse got there, or null if nobody wrote that down. */
+    record Look(int tick, float yaw, float pitch, float[] frames) {
     }
 
     /** Everything about where it is, to come back to. */
-    record Mark(Track.Spot spot, int read, boolean ended, Pace.State pace, double shift, List<Move> moves, List<Step> steps, List<Look> looks, List<Sights.Mark> others, List<Told.Sound> told) {
+    record Mark(Track.Spot spot, int read, boolean ended, Pace.State pace, double shift, List<byte[]> own, Glance glance, List<Move> moves, List<Step> steps, List<Look> looks, List<Sights.Mark> others, List<Told.Sound> told, List<Aims.Act> aims) {
     }
 
     final Sights others = new Sights();
     final Told told = new Told();
+    final Aims aims = new Aims();
     private final Track track;
     private final Pace pace = new Pace();
     /** Read, but still without a tick. */
@@ -36,6 +42,9 @@ final class Steps {
     private int read = -1;
     private boolean ended;
     private double shift;
+    /** Read, but whose move is still to come. */
+    private List<byte[]> own = new ArrayList<>();
+    private Glance glance;
 
     Steps(ReplayFile file) {
         track = new Track(file);
@@ -54,14 +63,10 @@ final class Steps {
             }
             if (ended) break;
             read = track.time();
-            if (track.type() == Packets.SELF) moves.add(new Move(read, Arrays.copyOfRange(track.bytes(), track.from(), track.from() + track.size())));
-            else {
-                try {
-                    others.read(track.type(), read, track.bytes(), track.from(), track.size());
-                    told.read(track.type(), read, track.bytes(), track.from(), track.size());
-                } catch (RuntimeException e) {
-                    // A record that makes no sense. Whoever plays it says so.
-                }
+            try {
+                read(track.type(), track.bytes(), track.from(), track.size());
+            } catch (RuntimeException e) {
+                // A record that makes no sense. Whoever plays it says so.
             }
         }
         while (!moves.isEmpty() && moves.getFirst().time <= needed) {
@@ -73,11 +78,33 @@ final class Steps {
             Move move = moves.poll();
             // The first is how it all began, before any tick.
             int at = move.time == 0 ? 0 : pace.next(times, count);
-            steps.add(new Step(at, pace.shift(), move.body));
-            float[] look = Self.look(move.body);
-            if (look != null) looks.add(new Look(at, look[0], look[1]));
+            steps.add(new Step(at, move.time, pace.shift(), move.body, move.own, move.glance));
+            float[] look = Self.look(move.body), frames = move.glance == null || move.glance.frames().length == 0 ? null : move.glance.frames();
+            if (look != null) looks.add(new Look(at, look[0], look[1], frames));
+            // It turned and came back.
+            else if (frames != null && !looks.isEmpty()) looks.add(new Look(at, looks.getLast().yaw, looks.getLast().pitch, frames));
         }
         while (looks.size() > 1 && second().tick < tick) looks.poll();
+    }
+
+    private void read(int type, byte[] bytes, int from, int size) {
+        switch (type) {
+            case Packets.SELF -> {
+                moves.add(new Move(read, Arrays.copyOfRange(bytes, from, from + size), own, glance));
+                own = new ArrayList<>();
+                glance = null;
+            }
+            case Packets.OWN -> {
+                own.add(Arrays.copyOfRange(bytes, from, from + size));
+                told.read(bytes[from], read, bytes, from + 1, size - 1);
+            }
+            case Packets.GLANCE -> glance = Glance.read(Unpooled.wrappedBuffer(bytes, from, size));
+            default -> {
+                others.read(type, read, bytes, from, size);
+                aims.read(type, read, bytes, from, size);
+                told.read(type, read, bytes, from, size);
+            }
+        }
     }
 
     private Look second() {
@@ -86,12 +113,14 @@ final class Steps {
         return each.next();
     }
 
-    /** What they did in this tick, one thing after another. Null when that's all. */
-    byte[] take(int tick) {
-        if (steps.isEmpty() || steps.getFirst().tick > tick) return null;
-        Step step = steps.poll();
-        shift = step.shift;
-        return step.body;
+    /** What they did in this tick, one thing after another. */
+    List<Step> take(int tick) {
+        List<Step> taken = new ArrayList<>(1);
+        while (!steps.isEmpty() && steps.getFirst().tick <= tick) {
+            taken.add(steps.poll());
+            shift = taken.getLast().shift;
+        }
+        return taken;
     }
 
     /** How long after it happened something is seen, in milliseconds. */
@@ -112,8 +141,9 @@ final class Steps {
             if (d == null || look.tick <= tick + 2) d = look;
         }
         if (a == null) return null;
+        if (c.tick == tick + 1 && c.frames != null) return Glance.between(b, c, partial);
         float yaw = curve(near(a.yaw - b.yaw), 0, near(c.yaw - b.yaw), near(c.yaw - b.yaw) + near(d.yaw - c.yaw), partial);
-        return new Look(tick, b.yaw + yaw, curve(a.pitch, b.pitch, c.pitch, d.pitch, partial));
+        return new Look(tick, b.yaw + yaw, curve(a.pitch, b.pitch, c.pitch, d.pitch, partial), null);
     }
 
     /** A smooth line through four points, from the second to the third. It never goes past either. */
@@ -128,12 +158,12 @@ final class Steps {
         return Math.clamp((before + after) / 2, -least, least);
     }
 
-    private static float near(float degrees) {
+    static float near(float degrees) {
         return MathHelper.wrapDegrees(degrees);
     }
 
     Mark mark() {
-        return new Mark(track.spot(), read, ended, pace.state(), shift, List.copyOf(moves), List.copyOf(steps), List.copyOf(looks), others.mark(), told.mark());
+        return new Mark(track.spot(), read, ended, pace.state(), shift, List.copyOf(own), glance, List.copyOf(moves), List.copyOf(steps), List.copyOf(looks), others.mark(), told.mark(), aims.mark());
     }
 
     void back(Mark mark) throws IOException {
@@ -142,6 +172,8 @@ final class Steps {
         ended = mark.ended;
         pace.to(mark.pace);
         shift = mark.shift;
+        own = new ArrayList<>(mark.own);
+        glance = mark.glance;
         moves.clear();
         moves.addAll(mark.moves);
         steps.clear();
@@ -150,5 +182,6 @@ final class Steps {
         looks.addAll(mark.looks);
         others.back(mark.others);
         told.back(mark.told);
+        aims.back(mark.aims);
     }
 }

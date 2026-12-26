@@ -53,7 +53,7 @@ final class Duel {
     }
 
     static void frame(Minecraft mc) {
-        if (lines != null && Playback.on()) watch(mc);
+        if (lines != null) watch(mc);
         Entity other = with == null || mc.player == null || mc.world == null ? null : named(mc, with);
         if (other == null) return;
         float part = ((MinecraftInvoker) mc).dev$timer().partialTick;
@@ -85,10 +85,29 @@ final class Duel {
     private static String target;
 
     private static void watch(Minecraft mc) {
-        var lens = Playback.now().lens;
-        if (!(named(mc, target) instanceof LivingEntity other)) return;
+        if (mc.player == null || !(named(mc, target) instanceof LivingEntity other)) return;
         float part = ((MinecraftInvoker) mc).dev$timer().partialTick;
-        lines.append(String.format(Locale.ROOT, "%d,%.4f,%.4f,%.4f,%.3f,%.3f,%.4f,%.4f,%.4f,%d,%.3f%n", Playback.now().time(), lens.x, lens.y, lens.z, lens.yaw, lens.pitch,
+        double x, y, z;
+        float yaw, pitch;
+        long time;
+        if (Playback.on()) {
+            var lens = Playback.now().lens;
+            x = lens.x;
+            y = lens.y;
+            z = lens.z;
+            yaw = lens.yaw;
+            pitch = lens.pitch;
+            time = Playback.now().time();
+        } else {
+            // What the frame that was just drawn had in the middle.
+            x = at(mc.player.prevX, mc.player.x, part);
+            y = at(mc.player.prevY, mc.player.y, part) + mc.player.getEyeHeight();
+            z = at(mc.player.prevZ, mc.player.z, part);
+            yaw = mc.player.yaw;
+            pitch = mc.player.pitch;
+            time = System.nanoTime() / 1_000_000;
+        }
+        lines.append(String.format(Locale.ROOT, "%d,%.4f,%.4f,%.4f,%.3f,%.3f,%.4f,%.4f,%.4f,%d,%.3f%n", time, x, y, z, yaw, pitch,
                 at(other.prevX, other.x, part), at(other.prevY, other.y, part), at(other.prevZ, other.z, part), other.damagedTimer, mc.player.attackAnimationProgress));
     }
 
